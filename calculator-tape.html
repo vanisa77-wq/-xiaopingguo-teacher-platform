@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小蘋果計算機</title>
+<style>
+/* ══════ 主題A：暖調莫蘭迪 ══════ */
+body.theme-a{
+  --bg:#F4F1EA; --case:#ECE7DC; --screen:#DCE3D4; --screen-edge:#B9C2AE;
+  --ink:#3E3A36; --ink-soft:#5C5650; --result-color:#4F6F52;
+  --key-num:#FFFFFF; --key-num-text:#3E3A36;
+  --key-op:#C9AE8C; --key-op-text:#4A3A22;
+  --key-func:#A9BFC7; --key-func-text:#2E4146;
+  --key-ans:#B9D4B7; --key-ans-text:#FFFFFF;
+  --key-eq:#8FA876; --key-eq-text:#FFFFFF;
+  --key-ac:#C9908A; --key-ac-text:#FFFFFF;
+  --key-blank:#E4DDD0; --key-blank-text:#B0A898;
+  --brand-color:#5C5650; --theme-active:#8FA876;
+  --copy-btn-bg:#B9D4B7; --copy-btn-text:#FFFFFF;
+}
+/* ══════ 主題B：夕陽珊瑚 ══════ */
+body.theme-b{
+  --bg:#FBF0E8; --case:#EDDDCC; --screen:#EDD8C0; --screen-edge:#C4A878;
+  --ink:#3D2810; --ink-soft:#7A5A40; --result-color:#8B5A30;
+  --key-num:#FFFAF4; --key-num-text:#3D2810;
+  --key-op:#C4785A; --key-op-text:#FFFFFF;
+  --key-func:#A9C4A0; --key-func-text:#2E4A2E;
+  --key-ans:#D4A870; --key-ans-text:#FFFFFF;
+  --key-eq:#8B5A30; --key-eq-text:#FFFFFF;
+  --key-ac:#B05040; --key-ac-text:#FFFFFF;
+  --key-blank:#E4D4C0; --key-blank-text:#B09878;
+  --brand-color:#8B5A30; --theme-active:#C4785A;
+  --copy-btn-bg:#D4A870; --copy-btn-text:#FFFFFF;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{
+  margin:0; background:var(--bg);
+  font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  color:var(--ink); display:flex; flex-direction:column; align-items:center;
+  padding:24px 14px; min-height:100vh; transition:background 0.3s;
+}
+.theme-bar{ display:flex; gap:10px; margin-bottom:16px; }
+.theme-btn{
+  border:2px solid transparent; border-radius:20px; padding:6px 18px;
+  font-size:14px; font-weight:600; cursor:pointer;
+  background:var(--case); color:var(--ink);
+  font-family:"PingFang TC","Noto Sans TC",sans-serif; transition:all 0.2s;
+}
+.theme-btn.active{ background:var(--theme-active); color:#fff; }
+
+.calc{
+  width:100%; max-width:400px; background:var(--case);
+  border-radius:24px; padding:18px;
+  box-shadow:0 6px 24px rgba(62,58,54,0.12); transition:background 0.3s;
+}
+.brand{ font-size:18px; letter-spacing:2px; color:var(--brand-color); margin:2px 4px 12px; font-weight:700; }
+
+/* ── 螢幕 ── */
+.screen{
+  background:var(--screen); border:1px solid var(--screen-edge);
+  border-radius:14px; padding:12px 14px;
+  display:flex; flex-direction:column; height:240px; transition:background 0.3s;
+}
+.tape{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px; }
+.tape::-webkit-scrollbar{width:5px;}
+.tape::-webkit-scrollbar-thumb{background:var(--screen-edge);border-radius:5px;}
+.tape-empty{color:var(--ink-soft);font-size:15px;margin:auto;text-align:center;}
+.entry{
+  padding:2px 0;
+  font-family:"Helvetica Neue",Arial,"PingFang TC",sans-serif;
+  font-size:18px; line-height:1.5;
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:5px;
+}
+.entry-expr{color:var(--ink-soft);word-break:break-all;}
+.entry-eq{color:var(--ink-soft);}
+.entry-result{font-weight:700;color:var(--result-color);}
+.entry-result.err{color:#A6645E;font-weight:600;}
+
+/* 目前輸入列 */
+.current-wrap{
+  border-top:1px solid var(--screen-edge); margin-top:8px; padding-top:8px;
+  min-height:44px; display:flex; align-items:center; gap:8px;
+}
+.copy-side{ display:none; flex-direction:column; gap:4px; flex-shrink:0; }
+.copy-side.show{ display:flex; }
+.copy-side-btn{
+  border:none; border-radius:8px; padding:4px 10px;
+  font-size:15px; font-weight:700; cursor:pointer;
+  font-family:"PingFang TC","Noto Sans TC",sans-serif;
+  background:var(--copy-btn-bg); color:var(--copy-btn-text);
+  white-space:nowrap; line-height:1.4;
+}
+.copy-side-btn:active{opacity:0.7;}
+.current-text{
+  flex:1; text-align:right;
+  font-family:"Helvetica Neue",Arial,"PingFang TC",sans-serif;
+  word-break:break-all; line-height:1.3;
+}
+.current-input{font-size:26px;font-weight:700;color:var(--ink);}
+.current-result{font-size:26px;font-weight:700;color:var(--result-color);}
+.current-result.err{color:#A6645E;}
+.cursor{
+  display:inline-block; width:2px; height:24px; background:var(--ink);
+  margin-left:2px; vertical-align:middle;
+  animation:blink 1s steps(1) infinite;
+}
+@keyframes blink{50%{opacity:0;}}
+
+/* ── 鍵盤 ── */
+.keypad{ margin-top:16px; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+button.key{
+  border:none; border-radius:12px; font-weight:700; padding:15px 0;
+  cursor:pointer; font-family:"PingFang TC","Noto Sans TC",sans-serif;
+  box-shadow:0 2px 0 rgba(62,58,54,0.12);
+  transition:transform 0.05s ease, background 0.3s; line-height:1;
+}
+button.key:active{transform:translateY(2px);box-shadow:none;}
+
+.key-num { background:var(--key-num);  color:var(--key-num-text);  font-size:28px; }
+.key-op  { background:var(--key-op);   color:var(--key-op-text);   font-size:32px; }
+.key-func{ background:var(--key-func); color:var(--key-func-text); font-size:28px; font-weight:800; }
+.key-ans { background:var(--key-ans);  color:var(--key-ans-text);  font-size:19px; padding:15px 0; }
+.key-del { background:var(--key-func); color:var(--key-func-text); font-size:30px; padding:15px 0; }
+.key-ac  { background:var(--key-ac);   color:var(--key-ac-text);   font-size:27px; }
+.key-eq  { background:var(--key-eq);   color:var(--key-eq-text);   font-size:26px; }
+.key-blank{ background:var(--key-blank); color:var(--key-blank-text); font-size:18px; cursor:default; box-shadow:none; opacity:0.5; }
+.key-dot { background:var(--key-num);  color:var(--key-num-text);  font-size:32px; font-weight:900; padding-bottom:18px; }
+
+.hint{margin-top:12px;font-size:13px;color:var(--ink-soft);text-align:center;line-height:1.6;}
+</style>
+</head>
+<body class="theme-b">
+
+<div class="theme-bar">
+  <button class="theme-btn" data-theme="theme-a">🌿 莫蘭迪</button>
+  <button class="theme-btn active" data-theme="theme-b">🌄 夕陽珊瑚</button>
+</div>
+
+<div class="calc">
+  <div class="brand">小蘋果計算機 <span style="font-size:12px;opacity:0.5;">v2</span></div>
+  <div class="screen">
+    <div class="tape" id="tape">
+      <div class="tape-empty">按「=」後結果直接顯示，紀錄留在這裡</div>
+    </div>
+    <div class="current-wrap">
+      <div class="copy-side" id="copySide"></div>
+      <div class="current-text">
+        <span id="currentDisplay" class="current-input"></span><span class="cursor" id="cursor"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="keypad">
+    <button class="key key-ans" data-action="ans-floor">⌊ANS⌋</button>
+    <button class="key key-ans" data-action="ans">ANS</button>
+    <button class="key key-ans" data-action="ans-round">ANS〜</button>
+    <button class="key key-del" data-action="backspace">⌫</button>
+
+    <button class="key key-func" data-action="smart-paren">( )</button>
+    <button class="key key-blank" disabled>　</button>
+    <button class="key key-ac"   data-action="clear-all">AC</button>
+    <button class="key key-op"   data-val="÷">÷</button>
+
+    <button class="key key-num" data-val="7">7</button>
+    <button class="key key-num" data-val="8">8</button>
+    <button class="key key-num" data-val="9">9</button>
+    <button class="key key-op"  data-val="×">×</button>
+
+    <button class="key key-num" data-val="4">4</button>
+    <button class="key key-num" data-val="5">5</button>
+    <button class="key key-num" data-val="6">6</button>
+    <button class="key key-op"  data-val="−">−</button>
+
+    <button class="key key-num" data-val="1">1</button>
+    <button class="key key-num" data-val="2">2</button>
+    <button class="key key-num" data-val="3">3</button>
+    <button class="key key-op"  data-val="+">+</button>
+
+    <button class="key key-num" data-action="double-zero">00</button>
+    <button class="key key-num" data-val="0">0</button>
+    <button class="key key-dot" data-val=".">·</button>
+    <button class="key key-eq"  data-action="equals">＝</button>
+  </div>
+
+
+</div>
+
+<script>
+'use strict';
+let current = '';
+let lastAnswer = null;   // 供下一步計算用
+let origAnswer = null;   // 永遠是最後一次按=的原始結果
+let justCalculated = false;
+const calcHistory = [];
+
+const tapeEl      = document.getElementById('tape');
+const displayEl   = document.getElementById('currentDisplay');
+const cursorEl    = document.getElementById('cursor');
+const copySideEl  = document.getElementById('copySide');
+
+/* ── 格式化 ── */
+function addCommas(n){
+  if(!isFinite(n)) return '錯誤';
+  const parts = (Math.round(n * 1e8) / 1e8).toString().split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return parts.join('.');
+}
+function rawStr(n){
+  if(!isFinite(n)) return '錯誤';
+  if(Number.isInteger(n)) return String(n);
+  return String(Math.round(n * 1e8) / 1e8);
+}
+// 四捨五入到小數第2位
+function round2(n){
+  return parseFloat(n.toFixed(2));
+}
+
+/* ── 複製 ── */
+function doCopy(text, btn){
+  const orig = btn.textContent;
+  navigator.clipboard.writeText(text)
+    .catch(()=>{
+      const t=document.createElement('textarea');
+      t.value=text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); document.body.removeChild(t);
+    });
+  btn.textContent='✓ 已複製';
+  setTimeout(()=>{ btn.textContent=orig; }, 1400);
+}
+
+function buildCopyBtns(ans){
+  copySideEl.innerHTML='';
+  const src = origAnswer;
+  if(src===null){ copySideEl.classList.remove('show'); return; }
+  copySideEl.classList.add('show');
+  const isDecimal = !Number.isInteger(src);
+  let items;
+  if(isDecimal){
+    items = [
+      { label:'⌊ANS⌋', val: String(Math.round(src)) },
+      { label:'ANS',    val: String(round2(src)) },
+      { label:'ANS〜',  val: String(Math.ceil(src)) },
+    ];
+  } else {
+    items = [{ label:'複製', val: String(src) }];
+  }
+  items.forEach(({label, val})=>{
+    const b = document.createElement('button');
+    b.className = 'copy-side-btn';
+    b.textContent = label;
+    b.addEventListener('click', ()=>{ doCopy(val, b); });
+    copySideEl.appendChild(b);
+  });
+}
+
+/* ── 渲染目前輸入列 ── */
+function render(mode, text){
+  displayEl.className = mode==='input'  ? 'current-input'
+                      : mode==='result' ? 'current-result'
+                      : 'current-result err';
+  displayEl.textContent = text;
+  cursorEl.style.display = mode==='input' ? 'inline-block' : 'none';
+  if(mode==='result'){ buildCopyBtns(lastAnswer); }
+  else { copySideEl.innerHTML=''; copySideEl.classList.remove('show'); }
+}
+
+/* ── 渲染紙帶 ── */
+function renderTape(){
+  if(!calcHistory.length){
+    tapeEl.innerHTML='<div class="tape-empty">按「=」後結果直接顯示，紀錄留在這裡</div>';
+    return;
+  }
+  tapeEl.innerHTML='';
+  calcHistory.forEach(item=>{
+    const d=document.createElement('div');
+    d.className='entry';
+    if(item.error){
+      d.innerHTML=`<span class="entry-expr">${esc(item.expr)}</span>
+                   <span class="entry-result err">⚠ ${esc(item.error)}</span>`;
+    } else {
+      d.innerHTML=`<span class="entry-expr">${esc(item.expr)}</span>
+                   <span class="entry-eq">=</span>
+                   <span class="entry-result">${addCommas(item.result)}</span>`;
+    }
+    tapeEl.appendChild(d);
+  });
+  tapeEl.scrollTop=tapeEl.scrollHeight;
+}
+function esc(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ── 計算引擎 ── */
+function tokenize(expr){
+  expr = expr.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/·/g,'.').replace(/\s/g,'');
+  if(!expr) throw new Error('請先輸入算式');
+  const toks=[]; let i=0;
+  while(i<expr.length){
+    const c=expr[i];
+    if('+-*/()'.includes(c)){toks.push({t:'op',v:c});i++;}
+    else if(/[0-9.]/.test(c)){
+      let j=i; while(j<expr.length&&/[0-9.]/.test(expr[j]))j++;
+      const ns=expr.slice(i,j);
+      if(isNaN(+ns)) throw new Error('數字格式錯誤');
+      toks.push({t:'num',v:+ns}); i=j;
+    } else throw new Error('無法辨識的字元：'+c);
+  }
+  return toks;
+}
+function calc(toks){
+  // 補缺少的開頭括號
+  let op=0,cl=0;
+  toks.forEach(t=>{ if(t.t==='op'&&t.v==='(')op++; if(t.t==='op'&&t.v===')')cl++; });
+  if(cl>op){ const pad=[]; for(let i=0;i<cl-op;i++)pad.push({t:'op',v:'('}); toks=pad.concat(toks); }
+
+  function rp(toks){
+    const res=[]; let i=0;
+    while(i<toks.length){
+      if(toks[i].t==='op'&&toks[i].v==='('){
+        let depth=1,j=i+1;
+        while(j<toks.length&&depth>0){
+          if(toks[j].t==='op'&&toks[j].v==='(')depth++;
+          if(toks[j].t==='op'&&toks[j].v===')')depth--;
+          if(!depth)break; j++;
+        }
+        if(depth) throw new Error('括號不成對');
+        res.push({t:'num',v:flat(rp(toks.slice(i+1,j)))}); i=j+1;
+      } else { res.push(toks[i]); i++; }
+    }
+    return res;
+  }
+  function flat(toks){
+    if(!toks.length) throw new Error('缺少運算元');
+    // unary minus
+    const norm=[];
+    for(let k=0;k<toks.length;k++){
+      if(toks[k].t==='op'&&toks[k].v==='-'&&(k===0||norm[norm.length-1]?.t==='op')){
+        const nx=toks[k+1]; if(!nx||nx.t!=='num') throw new Error('算式錯誤');
+        norm.push({t:'num',v:-nx.v}); k++;
+      } else norm.push(toks[k]);
+    }
+    // pass1: * /
+    const p1=[norm[0]];
+    if(p1[0]?.t!=='num') throw new Error('算式錯誤');
+    for(let k=1;k<norm.length;k+=2){
+      const op=norm[k],num=norm[k+1];
+      if(!op||op.t!=='op'||!num||num.t!=='num') throw new Error('算式錯誤');
+      if(op.v==='*'||op.v==='/'){
+        const L=p1.pop();
+        if(op.v==='/'&&num.v===0) throw new Error('除數不能為 0');
+        p1.push({t:'num',v:op.v==='*'?L.v*num.v:L.v/num.v});
+      } else { p1.push(op); p1.push(num); }
+    }
+    // pass2: + -
+    let acc=p1[0].v;
+    for(let k=1;k<p1.length;k+=2){
+      const op=p1[k],num=p1[k+1];
+      acc=op.v==='+'?acc+num.v:acc-num.v;
+    }
+    return acc;
+  }
+  return flat(rp(toks));
+}
+
+/* ── 按鍵處理 ── */
+function press(e){
+  const btn=e.currentTarget;
+  const val=btn.dataset.val;
+  const action=btn.dataset.action;
+
+  if(val!==undefined){
+    if(justCalculated){current='';justCalculated=false;}
+    current+=val; render('input',current); return;
+  }
+
+  switch(action){
+    case 'double-zero':
+      if(justCalculated){current='';justCalculated=false;}
+      current+='00'; render('input',current); break;
+
+    case 'clear-all':
+      current=''; justCalculated=false; render('input',''); break;
+
+    case 'backspace':
+      current=justCalculated?'':current.slice(0,-1);
+      justCalculated=false; render('input',current); break;
+
+    case 'smart-paren':
+      if(justCalculated){current='';justCalculated=false;}
+      current += ((current.match(/\(/g)||[]).length > (current.match(/\)/g)||[]).length) ? ')' : '(';
+      render('input',current); break;
+
+    case 'ans':                              // 四捨五入到小數第2位
+      if(origAnswer===null)break;
+      { const r2=round2(origAnswer);
+        calcHistory.push({expr:'ANS', result:r2, error:null});
+        lastAnswer=r2;
+        render('result','ANS = '+addCommas(r2));
+        renderTape(); justCalculated=true; }
+      break;
+
+    case 'ans-round':                        // 無條件進位到整數
+      if(origAnswer===null)break;
+      { const cl=Math.ceil(origAnswer);
+        calcHistory.push({expr:'ANS〜', result:cl, error:null});
+        lastAnswer=cl;
+        render('result','ANS〜 = '+addCommas(cl));
+        renderTape(); justCalculated=true; }
+      break;
+
+    case 'ans-floor':                        // 四捨五入到整數
+      if(origAnswer===null)break;
+      { const fl=Math.round(origAnswer);
+        calcHistory.push({expr:'⌊ANS⌋', result:fl, error:null});
+        lastAnswer=fl;
+        render('result','⌊ANS⌋ = '+addCommas(fl));
+        renderTape(); justCalculated=true; }
+      break;
+
+    case 'equals':
+      if(!current.trim())return;
+      try{
+        const result=calc(tokenize(current));
+        calcHistory.push({expr:current, result, error:null});
+        lastAnswer=result;
+        origAnswer=result;
+        render('result', current+' = '+addCommas(result));
+      }catch(err){
+        calcHistory.push({expr:current, result:null, error:err.message});
+        render('error','⚠ '+err.message);
+      }
+      renderTape(); justCalculated=true; break;
+  }
+}
+
+document.querySelectorAll('button.key').forEach(b=>b.addEventListener('click',press));
+
+/* 主題切換 */
+document.querySelectorAll('.theme-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.body.className=b.dataset.theme;
+    document.querySelectorAll('.theme-btn').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+  });
+});
+
+/* 實體鍵盤 */
+window.addEventListener('keydown',e=>{
+  const map={'*':'×','/':'÷','-':'−'};
+  if(justCalculated&&/[0-9]/.test(e.key)){current='';justCalculated=false;}
+  if(/[0-9.]/.test(e.key)){current+=e.key;render('input',current);}
+  else if(map[e.key]){current+=map[e.key];render('input',current);if(e.key==='/')e.preventDefault();}
+  else if(e.key==='+'){current+='+';render('input',current);}
+  else if(e.key==='('){current+='(';render('input',current);}
+  else if(e.key===')'){current+=')';render('input',current);}
+  else if(e.key==='Enter'||e.key==='='){document.querySelector('[data-action="equals"]').click();e.preventDefault();}
+  else if(e.key==='Backspace'){current=current.slice(0,-1);render('input',current);}
+  else if(e.key==='Escape'){current='';justCalculated=false;render('input','');}
+});
+
+render('input','');
+renderTape();
+</script>
+</body>
+</html>
