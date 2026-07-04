@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>小蘋果老師行政平台</title>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root { --red:#ed2430; --green:#85b900; --ink:#2d342d; --muted:#69736a; --soft:#f7f8f3; --line:#e5e8df; --coral:#ff776d; --morandi:#E6B5BC; }
     * { box-sizing:border-box; } body { margin:0; background:var(--soft); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
@@ -59,16 +60,37 @@
     .location-check.checking { background:#fff8e5; color:#795f15; }
     .location-check.allowed { background:#eff7dc; color:#527000; }
     .location-check.denied { background:#fff0ed; color:#a34038; }
+    .identity-gate { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(247,248,243,.96); }
+    .identity-gate.hidden { display:none; }
+    .identity-panel { width:min(440px,100%); padding:24px; border:1px solid var(--line); border-radius:20px; background:#fff; box-shadow:0 18px 50px rgba(35,55,25,.14); }
+    .identity-panel h2 { margin-bottom:9px; font-size:22px; }
+    .identity-panel p { margin:0 0 16px; color:var(--muted); line-height:1.6; }
+    .identity-panel select { width:100%; padding:14px; border:1px solid #dfe4d9; border-radius:12px; background:#fff; color:var(--ink); font:inherit; }
+    .identity-account { padding:12px 14px; margin-bottom:15px; border-radius:12px; background:#f5fae8; color:#526e00; font-size:14px; }
+    .identity-error { color:#a34038 !important; }
     @media (min-width:620px) { .shell { margin:26px auto; min-height:calc(100vh - 52px); border-radius:24px; overflow:hidden; box-shadow:0 18px 54px rgba(38,52,25,.12); } main { padding:28px; } }
   </style>
 </head>
 <body>
+  <div id="identityGate" class="identity-gate">
+    <div class="identity-panel">
+      <h2>老師身分確認</h2>
+      <p id="identityMessage">正在連接 LINE 帳號，請稍候……</p>
+      <div id="bindingPanel" hidden>
+        <div id="lineAccount" class="identity-account"></div>
+        <p>第一次使用請完成一次綁定，以後開啟會自動顯示您的姓名。</p>
+        <label for="teacherSelect">選擇本人姓名</label>
+        <select id="teacherSelect"><option value="">請選擇姓名</option></select>
+        <button id="confirmBinding" class="primary" type="button">確認綁定</button>
+      </div>
+    </div>
+  </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
     <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="director">主任查看</button></nav>
     <main>
       <section id="teacher" class="view active">
-        <div class="card hello"><div><h1>早安，王小美老師</h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
+        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
         <div class="notice">每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
         <form id="healthForm" class="card">
           <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
@@ -88,7 +110,7 @@
         </form>
       </section>
       <section id="attendance" class="view">
-        <div class="card hello"><div><h1>王小美老師</h1><p>請於實際到班及離班時打卡</p></div><span class="badge">本人打卡</span></div>
+        <div class="card hello"><div><h1><span data-teacher-name>老師</span></h1><p>請於實際到班及離班時打卡</p></div><span class="badge">本人打卡</span></div>
         <div class="card clock-status">
           <div id="clockNow" class="clock-now">--:--:--</div>
           <div id="clockDate" class="clock-date"></div>
@@ -120,20 +142,73 @@
     </main>
   </div>
   <script>
-    const today = new Date(); const dateText = today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+    const LIFF_ID = '2010502859-Lw8Btj2R';
+    const teacherRoster = [
+      {code:'T001',name:'廖偉翔'},{code:'T002',name:'陳雪利'},{code:'T003',name:'張婉君'},
+      {code:'T004',name:'陳旎詩'},{code:'T005',name:'楊文喬'},{code:'T006',name:'戴薇'},
+      {code:'T007',name:'邱婉婷'},{code:'T008',name:'卓億欣'},{code:'T009',name:'陳未夏'},
+      {code:'T010',name:'黃俐婷'},{code:'T011',name:'黃怡綺'},{code:'T012',name:'林素卿'},
+      {code:'T013',name:'林育儀'},{code:'T014',name:'蕭明圓'},{code:'T015',name:'黃美侖'}
+    ];
+    const today = new Date();
+    const dateKey = today.toISOString().slice(0,10);
+    const dateText = today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
     document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText;
-    const stored = JSON.parse(localStorage.getItem('apple-health-report') || 'null'); let report = stored;
-    const attendanceKey = `apple-attendance-${today.toISOString().slice(0,10)}`;
-    let attendance = JSON.parse(localStorage.getItem(attendanceKey) || 'null') || {name:'王小美老師',date:today.toISOString().slice(0,10),clockIn:'',clockOut:''};
+    let currentTeacher = null;
+    let healthKey = '';
+    let attendanceKey = '';
+    let report = null;
+    let attendance = {name:'',date:dateKey,clockIn:'',clockOut:''};
     const centerLocation = {latitude:24.1867241, longitude:120.6185212, radius:50};
-    const teachers = ['王小美老師','林怡君老師','陳思妤老師','張雅婷老師'];
+    const teachers = teacherRoster.map(teacher=>`${teacher.name}老師`);
+    const teacherSelect = document.querySelector('#teacherSelect');
+    teacherSelect.insertAdjacentHTML('beforeend',teacherRoster.map(teacher=>`<option value="${teacher.code}">${teacher.name}老師</option>`).join(''));
+    function applyTeacher(teacher){
+      currentTeacher=teacher;
+      const displayName=`${teacher.name}老師`;
+      document.querySelectorAll('[data-teacher-name]').forEach(element=>element.textContent=displayName);
+      healthKey=`apple-health-report-${dateKey}-${teacher.code}`;
+      attendanceKey=`apple-attendance-${dateKey}-${teacher.code}`;
+      report=JSON.parse(localStorage.getItem(healthKey) || 'null');
+      attendance=JSON.parse(localStorage.getItem(attendanceKey) || 'null') || {name:displayName,date:dateKey,clockIn:'',clockOut:''};
+      if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
+      drawAttendance();
+      drawReports();
+    }
+    async function initIdentity(){
+      const gate=document.querySelector('#identityGate');
+      const message=document.querySelector('#identityMessage');
+      const bindingPanel=document.querySelector('#bindingPanel');
+      try{
+        await liff.init({liffId:LIFF_ID});
+        if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
+        const profile=await liff.getProfile();
+        const bindingKey=`apple-teacher-binding-${profile.userId}`;
+        const boundCode=localStorage.getItem(bindingKey);
+        const teacher=teacherRoster.find(item=>item.code===boundCode);
+        if(teacher){applyTeacher(teacher);gate.classList.add('hidden');return;}
+        message.textContent='請完成第一次身分綁定。';
+        document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
+        bindingPanel.hidden=false;
+        document.querySelector('#confirmBinding').onclick=()=>{
+          const selected=teacherRoster.find(item=>item.code===teacherSelect.value);
+          if(!selected){alert('請先選擇您的姓名。');return;}
+          if(!confirm(`確定綁定為「${selected.name}老師」嗎？`))return;
+          localStorage.setItem(bindingKey,selected.code);
+          applyTeacher(selected);
+          gate.classList.add('hidden');
+        };
+      }catch(error){
+        message.textContent='目前無法連接 LINE 身分，請從官方帳號的老師行政平台按鈕重新開啟。';
+        message.classList.add('identity-error');
+      }
+    }
     function drawReports() { const records = report ? [report] : []; const attention = records.filter(r => r.status !== '正常' || Number(r.temperature) >= 37.5).length; document.querySelector('#reportedCount').textContent=records.length; document.querySelector('#missingCount').textContent=teachers.length-records.length; document.querySelector('#attentionCount').textContent=attention;
       const q=document.querySelector('#search').value || ''; const rows = teachers.filter(n=>n.includes(q)).map(name=>{const r=records.find(x=>x.name===name); if(!r) return `<tr><td>${name}</td><td><span class="pill missing">尚未回報</span></td><td>—</td></tr>`; const warn=r.status!=='正常'||Number(r.temperature)>=37.5; const detail=r.treatment?`${r.status}・${r.treatment}`:r.status; return `<tr><td>${name}</td><td>${r.temperature}°C<br><span class="pill ${warn?'warn':''}">${detail}</span></td><td>${r.time}</td></tr>`;}).join(''); document.querySelector('#reportRows').innerHTML=rows; }
     document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));btn.classList.add('active');document.querySelector('#'+btn.dataset.view).classList.add('active');drawReports();}));
     document.querySelector('#search').addEventListener('input',drawReports);
-    if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
     document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
-    document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}field.value=normalized;const status=document.querySelector('input[name="status"]:checked').value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:'王小美老師',temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem('apple-health-report',JSON.stringify(report));document.querySelector('#todayBadge').textContent='已完成回報';const message=`已於 ${report.time} 完成今日回報。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');drawReports();});
+    document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();if(!currentTeacher)return;const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}field.value=normalized;const status=document.querySelector('input[name="status"]:checked').value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:`${currentTeacher.name}老師`,teacherCode:currentTeacher.code,temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem(healthKey,JSON.stringify(report));document.querySelector('#todayBadge').textContent='已完成回報';const message=`已於 ${report.time} 完成今日回報。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');drawReports();});
     function currentTime(){return new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});}
     function drawAttendance(){
       document.querySelector('#clockDate').textContent=dateText;
@@ -185,8 +260,7 @@
     document.querySelector('#clockOutButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockOut=currentTime();attendance.clockOutLocation=location;saveAttendance(`下班打卡成功，時間為 ${attendance.clockOut}。今日辛苦了！`);}));
     setInterval(()=>{document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});},1000);
     document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
-    drawAttendance();
-    drawReports();
+    initIdentity();
   </script>
 </body>
 </html>
