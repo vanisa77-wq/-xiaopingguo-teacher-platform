@@ -1,5 +1,192 @@
-￼
-老師行政平台
-老師專用的內部行政與訊息服務
-
-正在驗證身分…
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小蘋果老師行政平台</title>
+  <style>
+    :root { --red:#ed2430; --green:#85b900; --ink:#2d342d; --muted:#69736a; --soft:#f7f8f3; --line:#e5e8df; --coral:#ff776d; --morandi:#E6B5BC; }
+    * { box-sizing:border-box; } body { margin:0; background:var(--soft); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
+    .shell { max-width:760px; margin:0 auto; min-height:100vh; background:#fff; }
+    header { padding:14px 20px; color:var(--ink); background:#fff; border-bottom:5px solid var(--green); }
+    .brand { display:flex; align-items:center; gap:14px; font-weight:750; font-size:19px; }
+    .brand-logo { width:132px; height:52px; object-fit:contain; }
+    .brand-copy strong { display:block; font-size:20px; } .brand-copy span { display:block; margin-top:4px; color:var(--muted); font-size:13px; font-weight:600; }
+    nav { display:flex; padding:10px 16px; gap:8px; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:2; }
+    nav button { flex:1; border:0; border-radius:10px; padding:11px 7px; color:var(--muted); background:#f1f3ed; font-size:14px; font-weight:700; }
+    nav button.active { background:#e8f2c9; color:#587900; }
+    main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
+    .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
+    .hello { display:flex; justify-content:space-between; align-items:flex-start; } .hello h1 { margin:0; font-size:24px; } .hello p { margin:7px 0 0; color:var(--muted); }
+    .badge { padding:6px 10px; border-radius:999px; background:#fff0e8; color:#bb4a24; font-weight:700; font-size:12px; }
+    .notice { padding:14px; border-radius:13px; background:#f5fae8; color:#526e00; font-size:14px; line-height:1.55; margin-bottom:18px; }
+    h2 { font-size:19px; margin:0 0 5px; } .sub { color:var(--muted); font-size:14px; margin:0 0 18px; }
+    label { display:block; margin:17px 0 7px; font-weight:700; font-size:15px; } .required { color:var(--red); }
+    input, textarea { width:100%; border:1px solid #dfe4d9; border-radius:12px; padding:14px; font:inherit; color:var(--ink); background:#fff; }
+    input:focus, textarea:focus { outline:3px solid #edf5d6; border-color:var(--green); } textarea { min-height:82px; resize:vertical; }
+    .choices { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } .choices label { margin:0; font-weight:600; }
+    .choices input { display:none; } .choices span { display:block; text-align:center; padding:13px 7px; border:1px solid #dfe4d9; border-radius:12px; color:#506050; background:#fff; }
+    .status-choices .status-normal { background:#f1f7df; border-color:#dce8bf; color:#556b2f; }
+    .status-choices .status-symptom { background:#fbeeee; border-color:#efd1d1; color:#875f62; }
+    .choices input:checked + span { border-color:var(--green); color:#4e7000; background:#f1f8d9; box-shadow:inset 0 0 0 1px var(--green); }
+    .status-choices input[value="有症狀"]:checked + span { border-color:var(--morandi); color:#7d4f56; background:#f7dfe3; box-shadow:inset 0 0 0 1px var(--morandi); }
+    .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
+    .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
+    .symptoms input:checked + span { background:#fff0ed; border-color:var(--coral); color:#a93e38; }
+    .primary { width:100%; border:0; border-radius:13px; padding:15px; margin-top:22px; color:#fff; background:var(--morandi); font-size:16px; font-weight:800; cursor:pointer; } .primary:active { transform:scale(.99); }
+    .success { display:none; padding:18px; color:#286a37; background:#eff9ec; border-radius:14px; line-height:1.65; margin-top:16px; } .success.show { display:block; }
+    .filter { display:flex; gap:10px; align-items:center; margin:12px 0 16px; } .filter input { padding:10px; }
+    .stat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:14px 0 18px; } .stat { padding:13px 9px; text-align:center; border-radius:13px; background:#f5f7f2; } .stat b { display:block; font-size:25px; color:var(--red); } .stat span { font-size:12px; color:var(--muted); }
+    table { border-collapse:collapse; width:100%; font-size:14px; } th { text-align:left; color:var(--muted); font-size:12px; padding:0 8px 10px; } td { padding:13px 8px; border-top:1px solid var(--line); vertical-align:top; } .pill { display:inline-block; border-radius:999px; padding:5px 8px; background:#eff8dc; color:#4d7200; font-size:12px; font-weight:700; } .pill.warn { background:#fff0ed; color:#ad4036; } .pill.missing { background:#f0f1ef; color:#6b716b; }
+    .tip { margin-top:18px; padding:14px; background:#fff9e6; color:#7a5b08; border-radius:12px; font-size:14px; line-height:1.55; }
+    .clock-status { text-align:center; padding:22px 16px; background:#fbf8f5; }
+    .clock-now { font-size:38px; font-weight:800; letter-spacing:1px; color:#684f53; }
+    .clock-date { margin-top:5px; color:var(--muted); font-size:14px; }
+    .attendance-state { display:inline-block; margin-top:16px; padding:7px 12px; border-radius:999px; background:#f0f1ef; color:#687068; font-size:13px; font-weight:750; }
+    .attendance-state.working { background:#edf5d8; color:#567400; }
+    .attendance-state.finished { background:#f4e4e7; color:#875a62; }
+    .punch-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+    .punch-button { border:0; border-radius:16px; padding:18px 10px; font:inherit; font-size:17px; font-weight:800; cursor:pointer; }
+    .punch-button.start { background:#dfecc0; color:#4e6e00; }
+    .punch-button.end { background:#efd7dc; color:#82545d; }
+    .punch-button:disabled { cursor:not-allowed; opacity:.42; }
+    .punch-time { display:block; margin-top:5px; font-size:13px; font-weight:650; opacity:.85; }
+    .attendance-list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; }
+    .attendance-item { padding:14px; border-radius:13px; background:#f6f7f3; }
+    .attendance-item span { display:block; color:var(--muted); font-size:12px; }
+    .attendance-item b { display:block; margin-top:5px; font-size:20px; }
+    .location-check { margin-top:14px; padding:13px 14px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:13px; line-height:1.55; }
+    .location-check.checking { background:#fff8e5; color:#795f15; }
+    .location-check.allowed { background:#eff7dc; color:#527000; }
+    .location-check.denied { background:#fff0ed; color:#a34038; }
+    @media (min-width:620px) { .shell { margin:26px auto; min-height:calc(100vh - 52px); border-radius:24px; overflow:hidden; box-shadow:0 18px 54px rgba(38,52,25,.12); } main { padding:28px; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
+    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="director">主任查看</button></nav>
+    <main>
+      <section id="teacher" class="view active">
+        <div class="card hello"><div><h1>早安，王小美老師</h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
+        <div class="notice">每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
+        <form id="healthForm" class="card">
+          <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
+          <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
+          <label>身體狀況 <span class="required">＊</span></label>
+          <div class="choices status-choices">
+            <label><input type="radio" name="status" value="正常" required><span class="status-normal">♡ 正常</span></label>
+            <label><input type="radio" name="status" value="有症狀"><span class="status-symptom">✚ 有症狀</span></label>
+          </div>
+          <div id="symptomBox" class="symptom-box"><label>症狀類別（可複選）</label>
+            <div class="symptoms"><label><input type="checkbox" value="發燒"><span>發燒</span></label><label><input type="checkbox" value="咳嗽"><span>咳嗽</span></label><label><input type="checkbox" value="喉嚨痛"><span>喉嚨痛</span></label><label><input type="checkbox" value="流鼻水"><span>流鼻水</span></label><label><input type="checkbox" value="腸胃不適"><span>腸胃不適</span></label><label><input type="checkbox" value="其他"><span>其他</span></label></div>
+            <label>就醫狀況 <span class="required">＊</span></label>
+            <div class="choices"><label><input type="radio" name="treatment" value="尚未就診"><span>尚未就診</span></label><label><input type="radio" name="treatment" value="已就診服藥中"><span>已就診服藥中</span></label></div>
+            <label for="note">補充說明（選填）</label><textarea id="note"></textarea>
+          </div>
+          <button class="primary" type="submit">送出今日回報</button><div id="success" class="success"></div>
+        </form>
+      </section>
+      <section id="attendance" class="view">
+        <div class="card hello"><div><h1>王小美老師</h1><p>請於實際到班及離班時打卡</p></div><span class="badge">本人打卡</span></div>
+        <div class="card clock-status">
+          <div id="clockNow" class="clock-now">--:--:--</div>
+          <div id="clockDate" class="clock-date"></div>
+          <div id="attendanceState" class="attendance-state">今日尚未上班打卡</div>
+        </div>
+        <div class="card">
+          <h2>今日出勤</h2>
+          <p class="sub">打卡後會立即記錄時間；若有誤請聯繫主任協助更正。</p>
+          <div class="punch-grid">
+            <button id="clockInButton" class="punch-button start" type="button">○ 上班打卡<span id="clockInTime" class="punch-time">尚未打卡</span></button>
+            <button id="clockOutButton" class="punch-button end" type="button">◇ 下班打卡<span id="clockOutTime" class="punch-time">尚未打卡</span></button>
+          </div>
+          <div id="locationCheck" class="location-check">定位範圍：小蘋果托嬰中心周圍50公尺。按下打卡後才會取得目前位置。</div>
+          <div id="attendanceSuccess" class="success"></div>
+        </div>
+        <div class="card">
+          <h2>今日打卡紀錄</h2>
+          <div class="attendance-list">
+            <div class="attendance-item"><span>上班時間</span><b id="clockInRecord">—</b></div>
+            <div class="attendance-item"><span>下班時間</span><b id="clockOutRecord">—</b></div>
+          </div>
+        </div>
+      </section>
+      <section id="director" class="view">
+        <div class="card"><h2>今日健康回報</h2><p class="sub" id="directorDate"></p><div class="stat-grid"><div class="stat"><b id="reportedCount">0</b><span>已回報</span></div><div class="stat"><b id="missingCount">3</b><span>尚未回報</span></div><div class="stat"><b id="attentionCount">0</b><span>需關心</span></div></div></div>
+        <div class="card"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+        <div class="tip">正式版會以 LINE 登入資料辨識老師身分，並提供未回報提醒、查詢歷史紀錄與 Excel 匯出。</div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const today = new Date(); const dateText = today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+    document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText;
+    const stored = JSON.parse(localStorage.getItem('apple-health-report') || 'null'); let report = stored;
+    const attendanceKey = `apple-attendance-${today.toISOString().slice(0,10)}`;
+    let attendance = JSON.parse(localStorage.getItem(attendanceKey) || 'null') || {name:'王小美老師',date:today.toISOString().slice(0,10),clockIn:'',clockOut:''};
+    const centerLocation = {latitude:24.1867241, longitude:120.6185212, radius:50};
+    const teachers = ['王小美老師','林怡君老師','陳思妤老師','張雅婷老師'];
+    function drawReports() { const records = report ? [report] : []; const attention = records.filter(r => r.status !== '正常' || Number(r.temperature) >= 37.5).length; document.querySelector('#reportedCount').textContent=records.length; document.querySelector('#missingCount').textContent=teachers.length-records.length; document.querySelector('#attentionCount').textContent=attention;
+      const q=document.querySelector('#search').value || ''; const rows = teachers.filter(n=>n.includes(q)).map(name=>{const r=records.find(x=>x.name===name); if(!r) return `<tr><td>${name}</td><td><span class="pill missing">尚未回報</span></td><td>—</td></tr>`; const warn=r.status!=='正常'||Number(r.temperature)>=37.5; const detail=r.treatment?`${r.status}・${r.treatment}`:r.status; return `<tr><td>${name}</td><td>${r.temperature}°C<br><span class="pill ${warn?'warn':''}">${detail}</span></td><td>${r.time}</td></tr>`;}).join(''); document.querySelector('#reportRows').innerHTML=rows; }
+    document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));btn.classList.add('active');document.querySelector('#'+btn.dataset.view).classList.add('active');drawReports();}));
+    document.querySelector('#search').addEventListener('input',drawReports);
+    if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
+    document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
+    document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}field.value=normalized;const status=document.querySelector('input[name="status"]:checked').value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:'王小美老師',temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem('apple-health-report',JSON.stringify(report));document.querySelector('#todayBadge').textContent='已完成回報';const message=`已於 ${report.time} 完成今日回報。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');drawReports();});
+    function currentTime(){return new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});}
+    function drawAttendance(){
+      document.querySelector('#clockDate').textContent=dateText;
+      document.querySelector('#clockInTime').textContent=attendance.clockIn || '尚未打卡';
+      document.querySelector('#clockOutTime').textContent=attendance.clockOut || '尚未打卡';
+      document.querySelector('#clockInRecord').textContent=attendance.clockIn || '—';
+      document.querySelector('#clockOutRecord').textContent=attendance.clockOut || '—';
+      document.querySelector('#clockInButton').disabled=Boolean(attendance.clockIn);
+      document.querySelector('#clockOutButton').disabled=!attendance.clockIn || Boolean(attendance.clockOut);
+      const state=document.querySelector('#attendanceState');
+      state.className='attendance-state';
+      if(attendance.clockOut){state.textContent='今日上下班打卡已完成';state.classList.add('finished');}
+      else if(attendance.clockIn){state.textContent='已上班，尚未下班打卡';state.classList.add('working');}
+      else state.textContent='今日尚未上班打卡';
+    }
+    function saveAttendance(message){
+      localStorage.setItem(attendanceKey,JSON.stringify(attendance));
+      const success=document.querySelector('#attendanceSuccess');
+      success.textContent=message;success.classList.add('show');drawAttendance();
+    }
+    function distanceInMeters(latitude,longitude){
+      const earthRadius=6371000;
+      const toRadians=degrees=>degrees*Math.PI/180;
+      const latDifference=toRadians(latitude-centerLocation.latitude);
+      const lonDifference=toRadians(longitude-centerLocation.longitude);
+      const a=Math.sin(latDifference/2)**2+Math.cos(toRadians(centerLocation.latitude))*Math.cos(toRadians(latitude))*Math.sin(lonDifference/2)**2;
+      return earthRadius*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+    }
+    function updateLocationMessage(message,state){
+      const box=document.querySelector('#locationCheck');
+      box.textContent=message;box.className=`location-check ${state || ''}`.trim();
+    }
+    function verifyLocation(onAllowed){
+      if(!navigator.geolocation){updateLocationMessage('此手機無法使用定位功能，請聯繫主任協助補登。','denied');return;}
+      updateLocationMessage('正在確認您的打卡位置，請稍候……','checking');
+      navigator.geolocation.getCurrentPosition(position=>{
+        const distance=Math.round(distanceInMeters(position.coords.latitude,position.coords.longitude));
+        const accuracy=Math.round(position.coords.accuracy);
+        if(accuracy>50){updateLocationMessage(`目前定位誤差約${accuracy}公尺，精確度不足。請移至較空曠處後重新按打卡。`,'denied');return;}
+        if(distance>centerLocation.radius){updateLocationMessage(`目前距離小蘋果托嬰中心約${distance}公尺，超出50公尺打卡範圍。`,'denied');return;}
+        updateLocationMessage(`位置確認成功：距離托嬰中心約${distance}公尺（定位誤差約${accuracy}公尺）。`,'allowed');
+        onAllowed({distance,accuracy,latitude:position.coords.latitude,longitude:position.coords.longitude});
+      },error=>{
+        const messages={1:'您尚未允許定位。請到手機設定允許LINE取用位置後再試一次。',2:'目前無法取得位置，請確認手機定位功能已開啟。',3:'定位等待時間過久，請重新按一次打卡。'};
+        updateLocationMessage(messages[error.code] || '定位失敗，請重新嘗試或聯繫主任。','denied');
+      },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    }
+    document.querySelector('#clockInButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockIn=currentTime();attendance.clockInLocation=location;saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);}));
+    document.querySelector('#clockOutButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockOut=currentTime();attendance.clockOutLocation=location;saveAttendance(`下班打卡成功，時間為 ${attendance.clockOut}。今日辛苦了！`);}));
+    setInterval(()=>{document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});},1000);
+    document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
+    drawAttendance();
+    drawReports();
+  </script>
+</body>
+</html>
