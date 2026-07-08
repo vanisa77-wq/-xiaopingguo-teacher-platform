@@ -106,7 +106,7 @@
         <div class="notice">每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
         <form id="healthForm" class="card">
           <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
-          <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
+          <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="decimal" pattern="[0-9.]*" maxlength="4" placeholder="輸入三位數（368）或直接打 36.8" required />
           <label>身體狀況 <span class="required">＊</span></label>
           <div class="choices status-choices">
             <label><input type="radio" name="status" value="正常"><span class="status-normal">♡ 正常</span></label>
