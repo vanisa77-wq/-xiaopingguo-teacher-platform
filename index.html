@@ -6,7 +6,7 @@
   <title>小蘋果老師行政平台</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     :root { --red:#ed2430; --green:#85b900; --ink:#2d342d; --muted:#69736a; --soft:#f7f8f3; --line:#e5e8df; --coral:#ff776d; --morandi:#E6B5BC; }
     * { box-sizing:border-box; } body { margin:0; background:var(--soft); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
@@ -583,12 +583,51 @@
       sheet4.push(['體溫異常人次',totalAbnormal,'體溫達 37.5°C 以上的次數','']);
       sheet4.push(['有症狀回報人次',symptomaticCount,'詳見「有症狀回報紀錄」分頁','']);
 
-      const workbook=XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet1), '老師體溫月報表');
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet2), '有症狀回報紀錄');
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet3), '免填日期');
-      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet4), '主任摘要');
-      XLSX.writeFile(workbook, `小蘋果健康回報月報表_${year}年${pad2(month)}月.xlsx`);
+      const REPORT_FONT = { name: 'Microsoft JhengHei', size: 11 }; // Mac 與 Windows 都有內建的跨平台字型
+      const THIN_BORDER = { style:'thin', color:{argb:'FF000000'} };
+      const THICK_BORDER = { style:'medium', color:{argb:'FF000000'} };
+      function styleTable(worksheet, firstRow, headerRowCount, dataRowCount, colCount){
+        const lastRow = firstRow + headerRowCount + dataRowCount - 1;
+        for(let r=firstRow; r<=lastRow; r++){
+          for(let c=1; c<=colCount; c++){
+            const cell=worksheet.getCell(r,c);
+            cell.border={
+              top: r===firstRow ? THICK_BORDER : THIN_BORDER,
+              bottom: r===firstRow+headerRowCount-1 || r===lastRow ? THICK_BORDER : THIN_BORDER,
+              left: c===1 ? THICK_BORDER : THIN_BORDER,
+              right: c===colCount ? THICK_BORDER : THIN_BORDER,
+            };
+            if(r<firstRow+headerRowCount) cell.font={...REPORT_FONT, bold:true};
+          }
+        }
+      }
+      function applyPageSetup(worksheet, colCount){
+        worksheet.pageSetup={ orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:1, margins:{left:0.3,right:0.3,top:0.4,bottom:0.4,header:0.2,footer:0.2} };
+        worksheet.pageSetup.horizontalCentered=true;
+      }
+      const workbook=new ExcelJS.Workbook();
+      const sheetConfigs=[
+        {name:'老師體溫月報表', rows:sheet1, headerRowCount:2, dataRowCount:activeTeachers.length, colWidths:[10,10,...workingDays.map(()=>5.5),9,9,16]},
+        {name:'有症狀回報紀錄', rows:sheet2, headerRowCount:1, dataRowCount:sheet2.length-4, colWidths:[10,6,10,10,7,9,16,12,20,9,16]},
+        {name:'免填日期', rows:sheet3, headerRowCount:1, dataRowCount:sheet3.length-4, colWidths:[12,6,10,18]},
+        {name:'主任摘要', rows:sheet4, headerRowCount:1, dataRowCount:sheet4.length-4, colWidths:[14,8,28,12]},
+      ];
+      sheetConfigs.forEach(config=>{
+        const worksheet=workbook.addWorksheet(config.name);
+        worksheet.addRows(config.rows);
+        worksheet.eachRow({includeEmpty:false},row=>{ row.font=REPORT_FONT; });
+        worksheet.columns=config.colWidths.map(width=>({width}));
+        styleTable(worksheet, 4, config.headerRowCount, Math.max(config.dataRowCount,0), config.colWidths.length);
+        applyPageSetup(worksheet, config.colWidths.length);
+      });
+      const buffer=await workbook.xlsx.writeBuffer();
+      const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=`小蘋果健康回報月報表_${year}年${pad2(month)}月.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
       messageBox.textContent=`已產生 ${year} 年 ${month} 月的月報表，請查看下載的檔案。`;
       messageBox.classList.add('show');
     }
