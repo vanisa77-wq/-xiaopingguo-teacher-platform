@@ -161,6 +161,12 @@
           <div class="card"><h2>今日健康回報</h2><p class="sub" id="directorDate"></p><div class="stat-grid"><div class="stat"><b id="reportedCount">0</b><span>已回報</span></div><div class="stat"><b id="missingCount">0</b><span>尚未回報</span></div><div class="stat"><b id="attentionCount">0</b><span>需關心</span></div></div></div>
           <div class="card"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
           <div class="card">
+            <h2>今日出勤打卡</h2>
+            <p class="sub" id="attendanceDirectorDate"></p>
+            <div class="stat-grid"><div class="stat"><b id="clockedInCount">0</b><span>已上班</span></div><div class="stat"><b id="clockedOutCount">0</b><span>已下班</span></div><div class="stat"><b id="notClockedCount">0</b><span>尚未打卡</span></div></div>
+            <table><thead><tr><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceRows"></tbody></table>
+          </div>
+          <div class="card">
             <h2>老師名單管理</h2>
             <p class="sub">老師到職或離職時，直接在這裡新增或停用，不需要改程式碼或重新上傳網站。</p>
             <div id="teacherManageList"></div>
@@ -195,7 +201,7 @@
     const today = new Date();
     const dateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; // 用本機（台灣）日期，不要用 UTC，避免半夜 0~8 點日期算錯
     const dateText = today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
-    document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText;
+    document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText; document.querySelector('#attendanceDirectorDate').textContent = dateText;
 
     // 老師名單改為從 Supabase 動態讀取，老師到職/離職時主任可直接在「主任查看」管理，不用改程式碼
     let activeTeachers = [];   // 目前在職老師，給健康回報/打卡的姓名選單使用
@@ -363,7 +369,40 @@
     async function showDirectorPanel(){
       document.querySelector('#directorLoginCard').hidden=true;
       document.querySelector('#directorPanel').hidden=false;
-      await Promise.all([loadDirectorReports(), loadAllTeachers()]);
+      await Promise.all([loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance()]);
+    }
+    let directorAttendance = [];
+    async function loadDirectorAttendance(){
+      const { data, error } = await sb
+        .from('attendance_records')
+        .select('clock_type, clock_time, teachers(name, teacher_code)')
+        .eq('work_date', dateKey)
+        .order('clock_time');
+      if(error){console.error('讀取打卡紀錄失敗：',error);directorAttendance=[];}
+      else directorAttendance = data || [];
+      drawDirectorAttendance();
+    }
+    function drawDirectorAttendance(){
+      const byTeacher = new Map();
+      directorAttendance.forEach(record=>{
+        if(!record.teachers) return;
+        const code=record.teachers.teacher_code;
+        const entry=byTeacher.get(code) || {name:record.teachers.name, clockIn:'', clockOut:''};
+        const time=new Date(record.clock_time).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+        if(record.clock_type==='clock_in') entry.clockIn=time; else entry.clockOut=time;
+        byTeacher.set(code, entry);
+      });
+      let clockedIn=0, clockedOut=0;
+      const rows = activeTeachers.map(teacher=>{
+        const entry=byTeacher.get(teacher.teacher_code);
+        if(entry && entry.clockIn) clockedIn++;
+        if(entry && entry.clockOut) clockedOut++;
+        return `<tr><td>${teacher.name}老師</td><td>${entry && entry.clockIn ? entry.clockIn : '<span class="pill missing">尚未打卡</span>'}</td><td>${entry && entry.clockOut ? entry.clockOut : '<span class="pill missing">尚未打卡</span>'}</td></tr>`;
+      }).join('');
+      document.querySelector('#clockedInCount').textContent=clockedIn;
+      document.querySelector('#clockedOutCount').textContent=clockedOut;
+      document.querySelector('#notClockedCount').textContent=Math.max(activeTeachers.length-clockedIn,0);
+      document.querySelector('#attendanceRows').innerHTML=rows;
     }
     async function loadDirectorReports(){
       const { data, error } = await sb
