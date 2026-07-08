@@ -463,7 +463,7 @@
       const defaults=HOLIDAYS_BY_MONTH[e.target.value];
       if(defaults) holidaysInput.value=defaults.join(',');
     });
-    const WEEKDAY_NAMES = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+    const WEEKDAY_NAMES = ['日','一','二','三','四','五','六'];
     function pad2(n){ return String(n).padStart(2,'0'); }
     function toDateKey(y,m,d){ return `${y}-${pad2(m)}-${pad2(d)}`; }
     async function generateMonthlyReport(){
