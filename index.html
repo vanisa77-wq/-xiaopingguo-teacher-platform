@@ -190,7 +190,7 @@
     // ===== Supabase 設定 =====
     const SUPABASE_URL = 'https://pispcttvyadsdcfhrjon.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_OXe6MJ1SGMwTtTjEEfN9Hw_p0XcJplk';
-    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const today = new Date();
     const dateKey = today.toISOString().slice(0,10);
@@ -209,7 +209,7 @@
     const teacherSelect = document.querySelector('#teacherSelect');
 
     async function loadActiveTeachers() {
-      const { data, error } = await supabase
+      const { data, error } = await sb
         .from('teachers')
         .select('id, teacher_code, name, is_active')
         .eq('is_active', true)
@@ -242,7 +242,7 @@
         await liff.init({liffId:LIFF_ID});
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
         const profile=await liff.getProfile();
-        const { data: boundRow } = await supabase.from('teachers').select('id, teacher_code, name').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
+        const { data: boundRow } = await sb.from('teachers').select('id, teacher_code, name').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
         if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');return;}
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
@@ -251,7 +251,7 @@
           const selected=activeTeachers.find(item=>item.id===teacherSelect.value);
           if(!selected){alert('請先選擇您的姓名。');return;}
           if(!confirm(`確定綁定為「${selected.name}老師」嗎？`))return;
-          const { error } = await supabase.from('teachers').update({ line_user_id: profile.userId }).eq('id', selected.id);
+          const { error } = await sb.from('teachers').update({ line_user_id: profile.userId }).eq('id', selected.id);
           if(error){alert('綁定失敗，請確認網路連線後再試一次。');console.error(error);return;}
           applyTeacher(selected);
           gate.classList.add('hidden');
@@ -267,7 +267,7 @@
     document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
 
     async function submitHealthReportToSupabase(reportData){
-      const { error } = await supabase.from('health_reports').insert({
+      const { error } = await sb.from('health_reports').insert({
         teacher_id: currentTeacher.id,
         report_date: dateKey,
         temperature: Number(reportData.temperature),
@@ -302,7 +302,7 @@
       success.textContent=message;success.classList.add('show');drawAttendance();
     }
     async function submitAttendanceToSupabase(clockType,location){
-      const { error } = await supabase.from('attendance_records').insert({
+      const { error } = await sb.from('attendance_records').insert({
         teacher_id: currentTeacher.id,
         work_date: dateKey,
         clock_type: clockType,
@@ -351,12 +351,12 @@
       const password=document.querySelector('#directorPassword').value;
       const errorBox=document.querySelector('#directorLoginError');
       errorBox.classList.remove('show');
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await sb.auth.signInWithPassword({ email, password });
       if(error){errorBox.textContent='登入失敗，請確認帳號密碼是否正確。';errorBox.classList.add('show');return;}
       showDirectorPanel();
     }
     async function directorLogout(){
-      await supabase.auth.signOut();
+      await sb.auth.signOut();
       document.querySelector('#directorPanel').hidden=true;
       document.querySelector('#directorLoginCard').hidden=false;
     }
@@ -366,7 +366,7 @@
       await Promise.all([loadDirectorReports(), loadAllTeachers()]);
     }
     async function loadDirectorReports(){
-      const { data, error } = await supabase
+      const { data, error } = await sb
         .from('health_reports')
         .select('temperature, condition, symptoms, medical_status, note, submitted_at, teachers(name)')
         .eq('report_date', dateKey);
@@ -400,7 +400,7 @@
     document.querySelector('#search').addEventListener('input',drawDirectorReports);
 
     async function loadAllTeachers(){
-      const { data, error } = await supabase.from('teachers').select('id, teacher_code, name, is_active').order('name');
+      const { data, error } = await sb.from('teachers').select('id, teacher_code, name, is_active').order('name');
       if(error){console.error('讀取老師名單失敗：',error);return;}
       allTeachers = data || [];
       drawTeacherManageList();
@@ -415,7 +415,7 @@
       list.querySelectorAll('button[data-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
           const isActive = button.dataset.active === 'true';
-          const { error } = await supabase.from('teachers').update({ is_active: !isActive }).eq('id', button.dataset.id);
+          const { error } = await sb.from('teachers').update({ is_active: !isActive }).eq('id', button.dataset.id);
           if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
           await Promise.all([loadAllTeachers(), loadActiveTeachers()]);
         });
@@ -432,7 +432,7 @@
       const messageBox=document.querySelector('#teacherManageMessage');
       if(!name){alert('請輸入姓名。');return;}
       const teacherCode=nextTeacherCode();
-      const { error } = await supabase.from('teachers').insert({ teacher_code: teacherCode, name, is_active: true });
+      const { error } = await sb.from('teachers').insert({ teacher_code: teacherCode, name, is_active: true });
       if(error){alert('新增失敗，請確認網路連線後再試一次。');console.error(error);return;}
       nameInput.value='';
       messageBox.textContent=`已新增「${name}老師」（代碼 ${teacherCode}）。`;
@@ -442,7 +442,7 @@
     document.querySelector('#directorLoginButton').addEventListener('click',directorLogin);
     document.querySelector('#directorLogoutButton').addEventListener('click',directorLogout);
     document.querySelector('#addTeacherButton').addEventListener('click',addTeacher);
-    supabase.auth.getSession().then(({data})=>{ if(data.session) showDirectorPanel(); });
+    sb.auth.getSession().then(({data})=>{ if(data.session) showDirectorPanel(); });
 
     // ===== 月報表匯出（老師體溫月報表／有症狀回報紀錄／免填日期／主任摘要） =====
     // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
@@ -490,7 +490,7 @@
 
       const firstDay=toDateKey(year,month,1);
       const lastDay=toDateKey(year,month,daysInMonth);
-      const { data: reports, error } = await supabase
+      const { data: reports, error } = await sb
         .from('health_reports')
         .select('report_date, temperature, condition, symptoms, medical_status, note, submitted_at, teachers(teacher_code, name)')
         .gte('report_date', firstDay)
