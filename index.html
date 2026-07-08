@@ -87,6 +87,7 @@
     <div class="identity-panel">
       <h2>老師身分確認</h2>
       <p id="identityMessage">正在連接 LINE 帳號，請稍候……</p>
+      <button id="skipToDirectorButton" class="secondary" type="button">我是主任，直接前往主任查看</button>
       <div id="bindingPanel" hidden>
         <div id="lineAccount" class="identity-account"></div>
         <p>第一次使用請完成一次綁定，以後開啟會自動顯示您的姓名。</p>
@@ -591,6 +592,14 @@
       messageBox.classList.add('show');
     }
     document.querySelector('#generateReportButton').addEventListener('click',()=>{ generateMonthlyReport().catch(err=>{console.error(err);document.querySelector('#reportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#reportError').classList.add('show');}); });
+
+    document.querySelector('#skipToDirectorButton').addEventListener('click',()=>{
+      document.querySelector('#identityGate').classList.add('hidden');
+      document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+      document.querySelector('nav button[data-view="director"]').classList.add('active');
+      document.querySelector('#director').classList.add('active');
+    });
 
     initIdentity();
   </script>
