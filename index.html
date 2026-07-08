@@ -6,6 +6,7 @@
   <title>小蘋果老師行政平台</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root { --red:#ed2430; --green:#85b900; --ink:#2d342d; --muted:#69736a; --soft:#f7f8f3; --line:#e5e8df; --coral:#ff776d; --morandi:#E6B5BC; }
     * { box-sizing:border-box; } body { margin:0; background:var(--soft); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
@@ -166,6 +167,17 @@
             <input id="newTeacherName" placeholder="輸入姓名，例如：王小明" />
             <button id="addTeacherButton" class="primary" type="button">新增老師</button>
             <div id="teacherManageMessage" class="success"></div>
+          </div>
+          <div class="card">
+            <h2>月報表匯出</h2>
+            <p class="sub">依「托育人員每日健康狀況監測表」格式，匯出當月體溫月報表、有症狀回報紀錄與主任摘要。</p>
+            <label for="reportMonth">選擇月份</label>
+            <input id="reportMonth" type="month" />
+            <label for="reportHolidays">國定假日（選好月份會自動帶入 2026 年官方假日；如有臨時休園日請自行用逗號加在後面，例如：2026-07-28,2026-07-29,2026-07-30）</label>
+            <input id="reportHolidays" placeholder="選擇月份後會自動帶入" />
+            <button id="generateReportButton" class="primary" type="button">產生並下載月報表</button>
+            <div id="reportMessage" class="success"></div>
+            <div id="reportError" class="error-box"></div>
           </div>
           <button id="directorLogoutButton" class="secondary" type="button">登出</button>
           <div class="tip">停用的老師不會再出現在「健康回報／打卡」的姓名選單中，但過去的紀錄仍會保留。</div>
@@ -430,6 +442,155 @@
     document.querySelector('#directorLogoutButton').addEventListener('click',directorLogout);
     document.querySelector('#addTeacherButton').addEventListener('click',addTeacher);
     supabase.auth.getSession().then(({data})=>{ if(data.session) showDirectorPanel(); });
+
+    // ===== 月報表匯出（老師體溫月報表／有症狀回報紀錄／免填日期／主任摘要） =====
+    // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
+    // 週六日本來就會自動排除，不用重複列在這裡。之後若有官方調整或本中心臨時休園日，仍可在畫面上手動增修。
+    const HOLIDAYS_BY_MONTH = {
+      '2026-01': ['2026-01-01'],
+      '2026-02': ['2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27'],
+      '2026-04': ['2026-04-03','2026-04-06'],
+      '2026-05': ['2026-05-01'],
+      '2026-06': ['2026-06-19'],
+      '2026-09': ['2026-09-25','2026-09-28'],
+      '2026-10': ['2026-10-09','2026-10-26'],
+      '2026-12': ['2026-12-25'],
+    };
+    document.querySelector('#reportMonth').addEventListener('change', e=>{
+      const holidaysInput=document.querySelector('#reportHolidays');
+      if(holidaysInput.value.trim()) return; // 已經手動輸入過的內容不覆蓋
+      const defaults=HOLIDAYS_BY_MONTH[e.target.value];
+      if(defaults) holidaysInput.value=defaults.join(',');
+    });
+    const WEEKDAY_NAMES = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+    function pad2(n){ return String(n).padStart(2,'0'); }
+    function toDateKey(y,m,d){ return `${y}-${pad2(m)}-${pad2(d)}`; }
+    async function generateMonthlyReport(){
+      const messageBox=document.querySelector('#reportMessage');
+      const errorBox=document.querySelector('#reportError');
+      messageBox.classList.remove('show'); errorBox.classList.remove('show');
+      const monthValue=document.querySelector('#reportMonth').value;
+      if(!monthValue){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
+      const [yearStr,monthStr]=monthValue.split('-');
+      const year=Number(yearStr), month=Number(monthStr);
+      const daysInMonth=new Date(year,month,0).getDate();
+      const holidaySet=new Set((document.querySelector('#reportHolidays').value||'').split(',').map(s=>s.trim()).filter(Boolean));
+
+      const workingDays=[]; const offDays=[];
+      for(let d=1; d<=daysInMonth; d++){
+        const dateObj=new Date(year,month-1,d);
+        const key=toDateKey(year,month,d);
+        const weekday=dateObj.getDay();
+        const weekdayName=WEEKDAY_NAMES[weekday];
+        if(weekday===0||weekday===6){ offDays.push({key,weekdayName,reason:'週六日'}); }
+        else if(holidaySet.has(key)){ offDays.push({key,weekdayName,reason:'國定假日'}); }
+        else { workingDays.push({key,weekdayName,label:`${month}/${d}`}); }
+      }
+
+      const firstDay=toDateKey(year,month,1);
+      const lastDay=toDateKey(year,month,daysInMonth);
+      const { data: reports, error } = await supabase
+        .from('health_reports')
+        .select('report_date, temperature, condition, symptoms, medical_status, note, submitted_at, teachers(teacher_code, name)')
+        .gte('report_date', firstDay)
+        .lte('report_date', lastDay)
+        .order('report_date');
+      if(error){errorBox.textContent='讀取資料失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+
+      // 同一位老師同一天若送出多筆，取最後送出的一筆
+      const latestByTeacherDate = new Map();
+      (reports||[]).forEach(r=>{
+        if(!r.teachers) return;
+        const key=`${r.teachers.teacher_code}_${r.report_date}`;
+        const existing=latestByTeacherDate.get(key);
+        if(!existing || new Date(r.submitted_at) > new Date(existing.submitted_at)) latestByTeacherDate.set(key,r);
+      });
+
+      // ---- Sheet1：老師體溫月報表 ----
+      const sheet1=[];
+      sheet1.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月老師體溫月報表`]);
+      sheet1.push(['只列需要回報的上班日；週六、週日與國定假日不列入。']);
+      sheet1.push([]);
+      sheet1.push(['老師編號','老師姓名',...workingDays.map(d=>d.label),'缺填天數','異常天數','主任備註']);
+      sheet1.push(['','',...workingDays.map(d=>d.weekdayName),'','','']);
+      activeTeachers.forEach(teacher=>{
+        let missing=0, abnormal=0;
+        const temps=workingDays.map(day=>{
+          const row=latestByTeacherDate.get(`${teacher.teacher_code}_${day.key}`);
+          if(!row || row.temperature==null){ missing++; return ''; }
+          const t=Number(row.temperature);
+          if(t>=37.5) abnormal++;
+          return t;
+        });
+        sheet1.push([teacher.teacher_code, teacher.name, ...temps, missing, abnormal, '']);
+      });
+
+      // ---- Sheet2：全體老師有症狀回報紀錄 ----
+      const sheet2=[];
+      sheet2.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月全體老師有症狀回報紀錄`]);
+      sheet2.push(['全體老師集中於同一張月表；只要有人回報有症狀，就新增一列。']);
+      sheet2.push([]);
+      sheet2.push(['日期','星期','老師編號','老師姓名','體溫','身體狀況','症狀類別','就醫狀況','補充說明','送出時間','主任處理紀錄']);
+      (reports||[]).filter(r=>r.condition==='symptomatic').forEach(r=>{
+        const dateObj=new Date(r.report_date);
+        sheet2.push([
+          r.report_date,
+          WEEKDAY_NAMES[dateObj.getDay()],
+          r.teachers ? r.teachers.teacher_code : '',
+          r.teachers ? r.teachers.name : '',
+          r.temperature,
+          '有症狀',
+          (r.symptoms||[]).join('、'),
+          r.medical_status==='treated' ? '已就診服藥中' : (r.medical_status==='not_seen' ? '尚未就診' : ''),
+          r.note || '',
+          new Date(r.submitted_at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}),
+          '',
+        ]);
+      });
+
+      // ---- Sheet3：免填日期 ----
+      const sheet3=[];
+      sheet3.push([`${year}年${pad2(month)}月免填日期`]);
+      sheet3.push(['依政府行政機關辦公日曆；週六、週日與國定假日不需填寫。']);
+      sheet3.push([]);
+      sheet3.push(['日期','星期','免填原因','備註']);
+      offDays.forEach(day=>sheet3.push([day.key,day.weekdayName,day.reason,'不列入每日回報欄位']));
+
+      // ---- Sheet4：健康回報主任摘要 ----
+      const totalMissing=activeTeachers.reduce((sum,teacher)=>{
+        const missing=workingDays.filter(day=>!latestByTeacherDate.has(`${teacher.teacher_code}_${day.key}`)).length;
+        return sum+missing;
+      },0);
+      const totalAbnormal=activeTeachers.reduce((sum,teacher)=>{
+        const abnormal=workingDays.filter(day=>{
+          const row=latestByTeacherDate.get(`${teacher.teacher_code}_${day.key}`);
+          return row && Number(row.temperature)>=37.5;
+        }).length;
+        return sum+abnormal;
+      },0);
+      const symptomaticCount=(reports||[]).filter(r=>r.condition==='symptomatic').length;
+      const sheet4=[];
+      sheet4.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月健康回報主任摘要`]);
+      sheet4.push(['月底檢核用：確認應填日、缺填、體溫異常與症狀追蹤。']);
+      sheet4.push([]);
+      sheet4.push(['項目','數量','說明','主任確認']);
+      sheet4.push(['本月應填工作日',workingDays.length,'已排除週六、週日、國定假日','']);
+      sheet4.push(['本月免填日期',offDays.length,'週六日與國定假日','']);
+      sheet4.push(['老師人數',activeTeachers.length,'依在職老師名單','']);
+      sheet4.push(['缺填人次',totalMissing,'老師人數 × 應填工作日 中沒有回報的次數','']);
+      sheet4.push(['體溫異常人次',totalAbnormal,'體溫達 37.5°C 以上的次數','']);
+      sheet4.push(['有症狀回報人次',symptomaticCount,'詳見「有症狀回報紀錄」分頁','']);
+
+      const workbook=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet1), '老師體溫月報表');
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet2), '有症狀回報紀錄');
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet3), '免填日期');
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(sheet4), '主任摘要');
+      XLSX.writeFile(workbook, `小蘋果健康回報月報表_${year}年${pad2(month)}月.xlsx`);
+      messageBox.textContent=`已產生 ${year} 年 ${month} 月的月報表，請查看下載的檔案。`;
+      messageBox.classList.add('show');
+    }
+    document.querySelector('#generateReportButton').addEventListener('click',()=>{ generateMonthlyReport().catch(err=>{console.error(err);document.querySelector('#reportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#reportError').classList.add('show');}); });
 
     initIdentity();
   </script>
