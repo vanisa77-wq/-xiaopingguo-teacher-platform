@@ -472,6 +472,7 @@
       messageBox.classList.remove('show'); errorBox.classList.remove('show');
       const monthValue=document.querySelector('#reportMonth').value;
       if(!monthValue){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
+      await loadActiveTeachers(); // 確保老師名單是最新的，不依賴其他畫面是否已經載入過
       const [yearStr,monthStr]=monthValue.split('-');
       const year=Number(yearStr), month=Number(monthStr);
       const daysInMonth=new Date(year,month,0).getDate();
