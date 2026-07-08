@@ -193,7 +193,7 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const today = new Date();
-    const dateKey = today.toISOString().slice(0,10);
+    const dateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; // 用本機（台灣）日期，不要用 UTC，避免半夜 0~8 點日期算錯
     const dateText = today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
     document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText;
 
