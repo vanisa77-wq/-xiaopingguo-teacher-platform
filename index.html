@@ -357,6 +357,17 @@
     }
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
+    // ===== 圖文選單深連結：例如 ?view=attendance 開起來直接跳到指定頁籤 =====
+    const VALID_VIEWS=['teacher','attendance','leave','director'];
+    (function captureRequestedView(){
+      const requested=new URLSearchParams(window.location.search).get('view');
+      if(requested && VALID_VIEWS.includes(requested)) sessionStorage.setItem('requestedView', requested);
+    })();
+    function applyRequestedView(){
+      const requested=sessionStorage.getItem('requestedView');
+      if(requested && VALID_VIEWS.includes(requested)){ switchView(requested); }
+      sessionStorage.removeItem('requestedView');
+    }
     async function initIdentity(){
       const gate=document.querySelector('#identityGate');
       const message=document.querySelector('#identityMessage');
@@ -367,7 +378,7 @@
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
         const profile=await liff.getProfile();
         const { data: boundRow } = await sb.from('teachers').select('id, teacher_code, name, hire_date').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
-        if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');return;}
+        if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');applyRequestedView();return;}
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
         bindingPanel.hidden=false;
@@ -379,6 +390,7 @@
           if(error){alert('綁定失敗，請確認網路連線後再試一次。');console.error(error);return;}
           applyTeacher(selected);
           gate.classList.add('hidden');
+          applyRequestedView();
         };
       }catch(error){
         message.textContent='目前無法連接 LINE 身分，請從官方帳號的老師行政平台按鈕重新開啟。';
