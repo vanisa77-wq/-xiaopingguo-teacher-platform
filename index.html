@@ -81,6 +81,14 @@
     .teacher-row button { border:0; border-radius:10px; padding:9px 14px; font-size:13px; font-weight:700; cursor:pointer; }
     .teacher-row button.deactivate { background:#fff0ed; color:#a34038; }
     .teacher-row button.activate { background:#eff8dc; color:#4d7200; }
+    .leave-calendar { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:14px; }
+    .leave-cal-weekday { text-align:center; font-size:12px; color:var(--muted); font-weight:700; padding:4px 0; }
+    .leave-cal-day { min-height:64px; border:1px solid var(--line); border-radius:8px; padding:4px; font-size:11px; }
+    .leave-cal-day.empty { border:none; }
+    .leave-cal-day.today { background:#fbf8f5; border-color:var(--coral); }
+    .leave-cal-daynum { font-size:12px; font-weight:700; color:var(--muted); }
+    .leave-cal-day.today .leave-cal-daynum { color:var(--red); }
+    .leave-cal-pill { display:block; margin-top:2px; padding:2px 4px; border-radius:6px; background:#eff8dc; color:#4d7200; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     @media (min-width:620px) { .shell { margin:26px auto; min-height:calc(100vh - 52px); border-radius:24px; overflow:hidden; box-shadow:0 18px 54px rgba(38,52,25,.12); } main { padding:28px; } }
   </style>
 </head>
@@ -161,7 +169,7 @@
         </div>
         <form id="leaveForm" class="card">
           <h2>請假申請</h2>
-          <p class="sub">送出後由主任審核，審核結果會顯示在下方「請假公佈欄」。</p>
+          <p class="sub">送出後由主任審核，審核結果會顯示在下方「請假看板」。</p>
           <label for="leaveType">假別 <span class="required">＊</span></label>
           <select id="leaveType">
             <option value="特休">特休</option>
@@ -183,9 +191,14 @@
           <div id="leaveError" class="error-box"></div>
         </form>
         <div class="card">
-          <h2>請假公佈欄</h2>
-          <p class="sub">已核准的請假紀錄，方便老師間彼此知道誰在休假。</p>
-          <table><thead><tr><th>老師</th><th>假別</th><th>日期</th></tr></thead><tbody id="leaveBoardRows"></tbody></table>
+          <h2>請假看板</h2>
+          <p class="sub">已核准的請假紀錄，像行事曆一樣，一眼看到當天有誰請假。</p>
+          <div class="filter" style="justify-content:space-between;">
+            <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
+            <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
+            <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
+          </div>
+          <div id="leaveCalendarGrid" class="leave-calendar"></div>
         </div>
       </section>
       <section id="director" class="view">
@@ -220,7 +233,7 @@
           </div>
           <div class="card">
             <h2>請假審核</h2>
-            <p class="sub">老師送出的請假申請，核准後會顯示在請假公佈欄。</p>
+            <p class="sub">老師送出的請假申請，核准後會顯示在請假看板。</p>
             <div id="leaveApprovalList"></div>
           </div>
           <div class="card">
@@ -537,22 +550,43 @@
       clearSignature();
       updateLeaveReasonField();
     });
+    // ===== 請假看板（行事曆） =====
+    let leaveCalendarYear = today.getFullYear();
+    let leaveCalendarMonth = today.getMonth()+1; // 1-12
     async function loadLeaveBoard(){
+      const daysInMonth = new Date(leaveCalendarYear, leaveCalendarMonth, 0).getDate();
+      const monthStart = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-01`;
+      const monthEnd = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
+      document.querySelector('#leaveCalMonthLabel').textContent = `${leaveCalendarYear}年${leaveCalendarMonth}月`;
       const { data, error } = await sb
         .from('leave_requests')
         .select('leave_type, start_date, end_date, teachers(name)')
         .eq('status','approved')
-        .order('start_date',{ascending:false})
-        .limit(30);
-      const rowsBody=document.querySelector('#leaveBoardRows');
-      if(error){console.error('讀取請假公佈欄失敗：',error);rowsBody.innerHTML='<tr><td colspan="3">目前無法讀取，請稍後再試。</td></tr>';return;}
-      const rows=(data||[]).map(r=>{
-        const name=r.teachers ? r.teachers.name : '';
-        const dateRange = r.start_date===r.end_date ? r.start_date : `${r.start_date} ～ ${r.end_date}`;
-        return `<tr><td>${name}老師</td><td>${r.leave_type}</td><td>${dateRange}</td></tr>`;
-      }).join('');
-      rowsBody.innerHTML = rows || '<tr><td colspan="3">目前沒有已核准的請假紀錄。</td></tr>';
+        .lte('start_date', monthEnd)
+        .gte('end_date', monthStart);
+      const grid=document.querySelector('#leaveCalendarGrid');
+      if(error){console.error('讀取請假看板失敗：',error);grid.innerHTML='<p class="sub">目前無法讀取，請稍後再試。</p>';return;}
+      const records=data||[];
+      const firstWeekday=new Date(leaveCalendarYear, leaveCalendarMonth-1, 1).getDay();
+      const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
+      for(let i=0;i<firstWeekday;i++) html+='<div class="leave-cal-day empty"></div>';
+      for(let d=1; d<=daysInMonth; d++){
+        const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
+        const pills=dayRecords.map(r=>`<span class="leave-cal-pill">${r.teachers?r.teachers.name:''}・${r.leave_type}</span>`).join('');
+        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum">${d}</div>${pills}</div>`;
+      }
+      grid.innerHTML=html;
     }
+    document.querySelector('#leaveCalPrev').addEventListener('click',()=>{
+      leaveCalendarMonth--; if(leaveCalendarMonth<1){leaveCalendarMonth=12;leaveCalendarYear--;}
+      loadLeaveBoard();
+    });
+    document.querySelector('#leaveCalNext').addEventListener('click',()=>{
+      leaveCalendarMonth++; if(leaveCalendarMonth>12){leaveCalendarMonth=1;leaveCalendarYear++;}
+      loadLeaveBoard();
+    });
     loadLeaveBoard();
 
     // ===== 主任登入與查看（Supabase Auth） =====
