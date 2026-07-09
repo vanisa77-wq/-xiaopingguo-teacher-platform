@@ -175,6 +175,9 @@
           <input id="leaveEnd" type="date" required />
           <label for="leaveReason" id="leaveReasonLabel">事由（選填）</label>
           <textarea id="leaveReason"></textarea>
+          <label>簽名 <span class="required">＊</span></label>
+          <canvas id="leaveSignatureCanvas" width="600" height="200" style="width:100%;height:160px;border:1px solid #dfe4d9;border-radius:12px;background:#fff;touch-action:none;"></canvas>
+          <button class="secondary" type="button" id="clearSignatureButton">清除簽名</button>
           <button class="primary" type="submit">送出申請</button>
           <div id="leaveSuccess" class="success"></div>
           <div id="leaveError" class="error-box"></div>
@@ -475,6 +478,25 @@
     document.querySelector('#leaveType').addEventListener('change', updateLeaveReasonField);
     updateLeaveReasonField();
 
+    // ===== 請假簽名手寫板 =====
+    const signatureCanvas=document.querySelector('#leaveSignatureCanvas');
+    const signatureCtx=signatureCanvas.getContext('2d');
+    signatureCtx.lineWidth=2.5; signatureCtx.lineCap='round'; signatureCtx.strokeStyle='#2d342d';
+    let isSigning=false, hasSignature=false;
+    function signaturePoint(e){
+      const rect=signatureCanvas.getBoundingClientRect();
+      return {
+        x:(e.clientX-rect.left)*(signatureCanvas.width/rect.width),
+        y:(e.clientY-rect.top)*(signatureCanvas.height/rect.height),
+      };
+    }
+    signatureCanvas.addEventListener('pointerdown', e=>{ isSigning=true; hasSignature=true; const p=signaturePoint(e); signatureCtx.beginPath(); signatureCtx.moveTo(p.x,p.y); e.preventDefault(); });
+    signatureCanvas.addEventListener('pointermove', e=>{ if(!isSigning) return; const p=signaturePoint(e); signatureCtx.lineTo(p.x,p.y); signatureCtx.stroke(); e.preventDefault(); });
+    signatureCanvas.addEventListener('pointerup', ()=>{ isSigning=false; });
+    signatureCanvas.addEventListener('pointerleave', ()=>{ isSigning=false; });
+    function clearSignature(){ signatureCtx.clearRect(0,0,signatureCanvas.width,signatureCanvas.height); hasSignature=false; }
+    document.querySelector('#clearSignatureButton').addEventListener('click', clearSignature);
+
     document.querySelector('#leaveForm').addEventListener('submit', async e=>{
       e.preventDefault();
       if(!currentTeacher) return;
@@ -489,6 +511,8 @@
       const days=daysBetweenInclusive(startDate,endDate);
       if(days<1){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
       if(leaveType==='其他' && !reason.trim()){errorBox.textContent='請說明假別內容。';errorBox.classList.add('show');return;}
+      if(!hasSignature){errorBox.textContent='請簽名後再送出。';errorBox.classList.add('show');return;}
+      const signature=signatureCanvas.toDataURL('image/png');
       const { error } = await sb.from('leave_requests').insert({
         teacher_id: currentTeacher.id,
         leave_type: leaveType,
@@ -496,11 +520,14 @@
         end_date: endDate,
         days,
         reason,
+        signature,
       });
       if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent=`已送出 ${leaveType} 申請（${startDate} ～ ${endDate}，共 ${days} 天），請等候主任審核。`;
       successBox.classList.add('show');
       document.querySelector('#leaveForm').reset();
+      clearSignature();
+      updateLeaveReasonField();
     });
     async function loadLeaveBoard(){
       const { data, error } = await sb
@@ -545,7 +572,7 @@
     async function loadLeavePending(){
       const { data, error } = await sb
         .from('leave_requests')
-        .select('id, leave_type, start_date, end_date, days, reason, created_at, teachers(name)')
+        .select('id, leave_type, start_date, end_date, days, reason, signature, created_at, teachers(name)')
         .eq('status','pending')
         .order('created_at');
       if(error){console.error('讀取請假申請失敗：',error);leavePending=[];}
@@ -560,6 +587,7 @@
           <div>
             <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}・${request.days}天</div>
             <div class="teacher-row-code">${request.start_date} ～ ${request.end_date}${request.reason ? '・'+request.reason : ''}</div>
+            ${request.signature ? `<img src="${request.signature}" alt="簽名" style="height:50px;margin-top:6px;border:1px solid #dfe4d9;border-radius:8px;background:#fff;" />` : ''}
           </div>
           <div style="display:flex;gap:8px;">
             <button data-id="${request.id}" data-action="approved" class="activate">核准</button>
