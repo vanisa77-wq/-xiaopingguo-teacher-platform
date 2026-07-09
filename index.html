@@ -387,7 +387,13 @@
       }
     }
 
-    document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));btn.classList.add('active');document.querySelector('#'+btn.dataset.view).classList.add('active');}));
+    function switchView(viewName){
+      document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+      document.querySelector(`nav button[data-view="${viewName}"]`).classList.add('active');
+      document.querySelector('#'+viewName).classList.add('active');
+    }
+    document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
     document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
 
     async function submitHealthReportToSupabase(reportData){
@@ -463,7 +469,7 @@
         updateLocationMessage(messages[error.code] || '定位失敗，請重新嘗試或聯繫主任。','denied');
       },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
     }
-    document.querySelector('#clockInButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockIn=currentTime();attendance.clockInLocation=location;saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);submitAttendanceToSupabase('clock_in',location);}));
+    document.querySelector('#clockInButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockIn=currentTime();attendance.clockInLocation=location;saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);submitAttendanceToSupabase('clock_in',location);if(!report){switchView('teacher');}}));
     document.querySelector('#clockOutButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockOut=currentTime();attendance.clockOutLocation=location;saveAttendance(`下班打卡成功，時間為 ${attendance.clockOut}。今日辛苦了！`);submitAttendanceToSupabase('clock_out',location);}));
     setInterval(()=>{document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});},1000);
     document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
@@ -1014,10 +1020,7 @@
 
     document.querySelector('#skipToDirectorButton').addEventListener('click',()=>{
       document.querySelector('#identityGate').classList.add('hidden');
-      document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
-      document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-      document.querySelector('nav button[data-view="director"]').classList.add('active');
-      document.querySelector('#director').classList.add('active');
+      switchView('director');
     });
 
     initIdentity();
