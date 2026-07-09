@@ -99,7 +99,7 @@
   </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="director">主任查看</button></nav>
+    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="leave">請假申請</button><button data-view="director">主任查看</button></nav>
     <main>
       <section id="teacher" class="view active">
         <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
@@ -146,6 +146,43 @@
           </div>
         </div>
       </section>
+      <section id="leave" class="view">
+        <div class="card hello"><div><h1><span data-teacher-name>老師</span></h1><p>特休依到職日自動計算，其他假別不列入特休天數</p></div></div>
+        <div class="card">
+          <h2>特休天數</h2>
+          <div class="stat-grid">
+            <div class="stat"><b id="leaveEntitled">—</b><span>本年度可休</span></div>
+            <div class="stat"><b id="leaveUsed">—</b><span>已核准使用</span></div>
+            <div class="stat"><b id="leaveRemaining">—</b><span>剩餘可休</span></div>
+          </div>
+          <p class="sub" id="leaveHireNote"></p>
+        </div>
+        <form id="leaveForm" class="card">
+          <h2>請假申請</h2>
+          <p class="sub">送出後由主任審核，審核結果會顯示在下方「請假公佈欄」。</p>
+          <label for="leaveType">假別 <span class="required">＊</span></label>
+          <select id="leaveType">
+            <option value="特休">特休</option>
+            <option value="事假">事假</option>
+            <option value="病假">病假</option>
+            <option value="其他">其他</option>
+          </select>
+          <label for="leaveStart">開始日期 <span class="required">＊</span></label>
+          <input id="leaveStart" type="date" required />
+          <label for="leaveEnd">結束日期 <span class="required">＊</span></label>
+          <input id="leaveEnd" type="date" required />
+          <label for="leaveReason">事由（選填）</label>
+          <textarea id="leaveReason"></textarea>
+          <button class="primary" type="submit">送出申請</button>
+          <div id="leaveSuccess" class="success"></div>
+          <div id="leaveError" class="error-box"></div>
+        </form>
+        <div class="card">
+          <h2>請假公佈欄</h2>
+          <p class="sub">已核准的請假紀錄，方便老師間彼此知道誰在休假。</p>
+          <table><thead><tr><th>老師</th><th>假別</th><th>日期</th></tr></thead><tbody id="leaveBoardRows"></tbody></table>
+        </div>
+      </section>
       <section id="director" class="view">
         <div id="directorLoginCard" class="card">
           <h2>主任登入</h2>
@@ -177,8 +214,13 @@
             <table><thead><tr><th>日期</th><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceQueryRows"></tbody></table>
           </div>
           <div class="card">
+            <h2>請假審核</h2>
+            <p class="sub">老師送出的請假申請，核准後會顯示在請假公佈欄。</p>
+            <div id="leaveApprovalList"></div>
+          </div>
+          <div class="card">
             <h2>老師名單管理</h2>
-            <p class="sub">老師到職或離職時，直接在這裡新增或停用，不需要改程式碼或重新上傳網站。</p>
+            <p class="sub">老師到職或離職時，直接在這裡新增或停用；到職日用於自動計算特休天數。</p>
             <div id="teacherManageList"></div>
             <label for="newTeacherName">新增老師姓名</label>
             <input id="newTeacherName" placeholder="輸入姓名，例如：王小明" />
@@ -227,7 +269,7 @@
     async function loadActiveTeachers() {
       const { data, error } = await sb
         .from('teachers')
-        .select('id, teacher_code, name, is_active')
+        .select('id, teacher_code, name, is_active, hire_date')
         .eq('is_active', true)
         .order('name');
       if (error) { console.error('讀取老師名單失敗：', error); return; }
@@ -246,6 +288,54 @@
       attendance=JSON.parse(localStorage.getItem(attendanceKey) || 'null') || {name:displayName,date:dateKey,clockIn:'',clockOut:''};
       if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
       drawAttendance();
+      loadLeaveEntitlement();
+    }
+
+    // ===== 特休天數計算（依勞基法規則，依到職日推算） =====
+    function calculateAnnualLeaveDays(hireDateStr, asOf){
+      if(!hireDateStr) return 0;
+      const hire=new Date(hireDateStr);
+      let months=(asOf.getFullYear()-hire.getFullYear())*12 + (asOf.getMonth()-hire.getMonth());
+      if(asOf.getDate() < hire.getDate()) months--;
+      if(months<6) return 0;
+      if(months<12) return 3;
+      const years=Math.floor(months/12);
+      if(years<2) return 7;
+      if(years<3) return 10;
+      if(years<5) return 14;
+      if(years<10) return 15;
+      return Math.min(15+(years-9), 30);
+    }
+    function currentLeaveCycleStart(hireDateStr, asOf){
+      const hire=new Date(hireDateStr);
+      const anniversary=new Date(asOf.getFullYear(), hire.getMonth(), hire.getDate());
+      if(asOf < anniversary) anniversary.setFullYear(anniversary.getFullYear()-1);
+      return anniversary;
+    }
+    async function loadLeaveEntitlement(){
+      if(!currentTeacher || !currentTeacher.hire_date){
+        document.querySelector('#leaveEntitled').textContent='—';
+        document.querySelector('#leaveUsed').textContent='—';
+        document.querySelector('#leaveRemaining').textContent='—';
+        document.querySelector('#leaveHireNote').textContent='尚未設定到職日，請聯繫主任補登，才能計算特休天數。';
+        return;
+      }
+      const now=new Date();
+      const entitled=calculateAnnualLeaveDays(currentTeacher.hire_date, now);
+      const cycleStart=currentLeaveCycleStart(currentTeacher.hire_date, now);
+      const cycleStartKey=`${cycleStart.getFullYear()}-${String(cycleStart.getMonth()+1).padStart(2,'0')}-${String(cycleStart.getDate()).padStart(2,'0')}`;
+      const { data, error } = await sb
+        .from('leave_requests')
+        .select('days')
+        .eq('teacher_id', currentTeacher.id)
+        .eq('leave_type','特休')
+        .eq('status','approved')
+        .gte('start_date', cycleStartKey);
+      const used = error ? 0 : (data||[]).reduce((sum,row)=>sum+Number(row.days),0);
+      document.querySelector('#leaveEntitled').textContent=entitled;
+      document.querySelector('#leaveUsed').textContent=used;
+      document.querySelector('#leaveRemaining').textContent=Math.max(entitled-used,0);
+      document.querySelector('#leaveHireNote').textContent=`到職日：${currentTeacher.hire_date}（本年度特休週期自 ${cycleStartKey} 起算）`;
     }
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
@@ -258,7 +348,7 @@
         await liff.init({liffId:LIFF_ID});
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
         const profile=await liff.getProfile();
-        const { data: boundRow } = await sb.from('teachers').select('id, teacher_code, name').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
+        const { data: boundRow } = await sb.from('teachers').select('id, teacher_code, name, hire_date').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
         if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');return;}
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
@@ -360,6 +450,55 @@
     setInterval(()=>{document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});},1000);
     document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
 
+    // ===== 請假申請與公佈欄 =====
+    function daysBetweenInclusive(startStr,endStr){
+      const start=new Date(startStr), end=new Date(endStr);
+      return Math.round((end-start)/86400000)+1;
+    }
+    document.querySelector('#leaveForm').addEventListener('submit', async e=>{
+      e.preventDefault();
+      if(!currentTeacher) return;
+      const errorBox=document.querySelector('#leaveError');
+      const successBox=document.querySelector('#leaveSuccess');
+      errorBox.classList.remove('show'); successBox.classList.remove('show');
+      const leaveType=document.querySelector('#leaveType').value;
+      const startDate=document.querySelector('#leaveStart').value;
+      const endDate=document.querySelector('#leaveEnd').value;
+      const reason=document.querySelector('#leaveReason').value;
+      if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
+      const days=daysBetweenInclusive(startDate,endDate);
+      if(days<1){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      const { error } = await sb.from('leave_requests').insert({
+        teacher_id: currentTeacher.id,
+        leave_type: leaveType,
+        start_date: startDate,
+        end_date: endDate,
+        days,
+        reason,
+      });
+      if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      successBox.textContent=`已送出 ${leaveType} 申請（${startDate} ～ ${endDate}，共 ${days} 天），請等候主任審核。`;
+      successBox.classList.add('show');
+      document.querySelector('#leaveForm').reset();
+    });
+    async function loadLeaveBoard(){
+      const { data, error } = await sb
+        .from('leave_requests')
+        .select('leave_type, start_date, end_date, teachers(name)')
+        .eq('status','approved')
+        .order('start_date',{ascending:false})
+        .limit(30);
+      const rowsBody=document.querySelector('#leaveBoardRows');
+      if(error){console.error('讀取請假公佈欄失敗：',error);rowsBody.innerHTML='<tr><td colspan="3">目前無法讀取，請稍後再試。</td></tr>';return;}
+      const rows=(data||[]).map(r=>{
+        const name=r.teachers ? r.teachers.name : '';
+        const dateRange = r.start_date===r.end_date ? r.start_date : `${r.start_date} ～ ${r.end_date}`;
+        return `<tr><td>${name}老師</td><td>${r.leave_type}</td><td>${dateRange}</td></tr>`;
+      }).join('');
+      rowsBody.innerHTML = rows || '<tr><td colspan="3">目前沒有已核准的請假紀錄。</td></tr>';
+    }
+    loadLeaveBoard();
+
     // ===== 主任登入與查看（Supabase Auth） =====
     let directorReports = [];
     async function directorLogin(){
@@ -379,7 +518,41 @@
     async function showDirectorPanel(){
       document.querySelector('#directorLoginCard').hidden=true;
       document.querySelector('#directorPanel').hidden=false;
-      await Promise.all([loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance()]);
+      await Promise.all([loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending()]);
+    }
+    let leavePending = [];
+    async function loadLeavePending(){
+      const { data, error } = await sb
+        .from('leave_requests')
+        .select('id, leave_type, start_date, end_date, days, reason, created_at, teachers(name)')
+        .eq('status','pending')
+        .order('created_at');
+      if(error){console.error('讀取請假申請失敗：',error);leavePending=[];}
+      else leavePending = data || [];
+      drawLeavePending();
+    }
+    function drawLeavePending(){
+      const list=document.querySelector('#leaveApprovalList');
+      if(!leavePending.length){ list.innerHTML='<p class="sub">目前沒有待審核的請假申請。</p>'; return; }
+      list.innerHTML = leavePending.map(request=>`
+        <div class="teacher-row">
+          <div>
+            <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}・${request.days}天</div>
+            <div class="teacher-row-code">${request.start_date} ～ ${request.end_date}${request.reason ? '・'+request.reason : ''}</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button data-id="${request.id}" data-action="approved" class="activate">核准</button>
+            <button data-id="${request.id}" data-action="rejected" class="deactivate">駁回</button>
+          </div>
+        </div>`).join('');
+      list.querySelectorAll('button[data-action]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          const { error } = await sb.from('leave_requests').update({ status: button.dataset.action, decided_at: new Date().toISOString() }).eq('id', button.dataset.id);
+          if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
+          await loadLeavePending();
+          loadLeaveBoard();
+        });
+      });
     }
     let directorAttendance = [];
     async function loadDirectorAttendance(){
@@ -449,7 +622,7 @@
     document.querySelector('#search').addEventListener('input',drawDirectorReports);
 
     async function loadAllTeachers(){
-      const { data, error } = await sb.from('teachers').select('id, teacher_code, name, is_active').order('name');
+      const { data, error } = await sb.from('teachers').select('id, teacher_code, name, is_active, hire_date').order('name');
       if(error){console.error('讀取老師名單失敗：',error);return;}
       allTeachers = data || [];
       drawTeacherManageList();
@@ -458,9 +631,18 @@
       const list=document.querySelector('#teacherManageList');
       list.innerHTML = allTeachers.map(teacher=>`
         <div class="teacher-row">
-          <div><div class="teacher-row-name">${teacher.name}老師 ${teacher.is_active?'':'<span class="pill inactive">已停用</span>'}</div><div class="teacher-row-code">${teacher.teacher_code}</div></div>
+          <div><div class="teacher-row-name">${teacher.name}老師 ${teacher.is_active?'':'<span class="pill inactive">已停用</span>'}</div><div class="teacher-row-code">${teacher.teacher_code}</div>
+            <label style="margin:6px 0 0;font-weight:600;font-size:12px;">到職日</label>
+            <input type="date" data-hire-id="${teacher.id}" value="${teacher.hire_date || ''}" style="padding:8px;margin-top:2px;" />
+          </div>
           <button data-id="${teacher.id}" data-active="${teacher.is_active}" class="${teacher.is_active?'deactivate':'activate'}">${teacher.is_active?'停用':'啟用'}</button>
         </div>`).join('');
+      list.querySelectorAll('input[data-hire-id]').forEach(input=>{
+        input.addEventListener('change', async ()=>{
+          const { error } = await sb.from('teachers').update({ hire_date: input.value || null }).eq('id', input.dataset.hireId);
+          if(error){alert('到職日更新失敗，請確認網路連線後再試一次。');console.error(error);}
+        });
+      });
       list.querySelectorAll('button[data-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
           const isActive = button.dataset.active === 'true';
