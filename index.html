@@ -485,15 +485,23 @@
     let isSigning=false, hasSignature=false;
     function signaturePoint(e){
       const rect=signatureCanvas.getBoundingClientRect();
+      const point = e.touches && e.touches.length ? e.touches[0] : (e.changedTouches && e.changedTouches.length ? e.changedTouches[0] : e);
       return {
-        x:(e.clientX-rect.left)*(signatureCanvas.width/rect.width),
-        y:(e.clientY-rect.top)*(signatureCanvas.height/rect.height),
+        x:(point.clientX-rect.left)*(signatureCanvas.width/rect.width),
+        y:(point.clientY-rect.top)*(signatureCanvas.height/rect.height),
       };
     }
-    signatureCanvas.addEventListener('pointerdown', e=>{ isSigning=true; hasSignature=true; const p=signaturePoint(e); signatureCtx.beginPath(); signatureCtx.moveTo(p.x,p.y); e.preventDefault(); });
-    signatureCanvas.addEventListener('pointermove', e=>{ if(!isSigning) return; const p=signaturePoint(e); signatureCtx.lineTo(p.x,p.y); signatureCtx.stroke(); e.preventDefault(); });
-    signatureCanvas.addEventListener('pointerup', ()=>{ isSigning=false; });
-    signatureCanvas.addEventListener('pointerleave', ()=>{ isSigning=false; });
+    function startSigning(e){ isSigning=true; hasSignature=true; const p=signaturePoint(e); signatureCtx.beginPath(); signatureCtx.moveTo(p.x,p.y); e.preventDefault(); }
+    function continueSigning(e){ if(!isSigning) return; const p=signaturePoint(e); signatureCtx.lineTo(p.x,p.y); signatureCtx.stroke(); e.preventDefault(); }
+    function stopSigning(e){ isSigning=false; if(e) e.preventDefault(); }
+    // 同時綁定觸控與滑鼠事件，並用 passive:false 明確擋掉手機瀏覽器的捲動/彈跳，避免簽名時畫面晃動
+    signatureCanvas.addEventListener('touchstart', startSigning, {passive:false});
+    signatureCanvas.addEventListener('touchmove', continueSigning, {passive:false});
+    signatureCanvas.addEventListener('touchend', stopSigning, {passive:false});
+    signatureCanvas.addEventListener('touchcancel', stopSigning, {passive:false});
+    signatureCanvas.addEventListener('mousedown', startSigning);
+    signatureCanvas.addEventListener('mousemove', continueSigning);
+    window.addEventListener('mouseup', stopSigning);
     function clearSignature(){ signatureCtx.clearRect(0,0,signatureCanvas.width,signatureCanvas.height); hasSignature=false; }
     document.querySelector('#clearSignatureButton').addEventListener('click', clearSignature);
 
