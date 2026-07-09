@@ -167,6 +167,16 @@
             <table><thead><tr><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceRows"></tbody></table>
           </div>
           <div class="card">
+            <h2>打卡歷史查詢</h2>
+            <p class="sub">選擇日期區間，查詢老師過去的上下班打卡紀錄。</p>
+            <div class="filter">
+              <input id="attendanceQueryStart" type="date" />
+              <input id="attendanceQueryEnd" type="date" />
+            </div>
+            <button id="attendanceQueryButton" class="secondary" type="button">查詢</button>
+            <table><thead><tr><th>日期</th><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceQueryRows"></tbody></table>
+          </div>
+          <div class="card">
             <h2>老師名單管理</h2>
             <p class="sub">老師到職或離職時，直接在這裡新增或停用，不需要改程式碼或重新上傳網站。</p>
             <div id="teacherManageList"></div>
@@ -483,6 +493,33 @@
     document.querySelector('#addTeacherButton').addEventListener('click',addTeacher);
     sb.auth.getSession().then(({data})=>{ if(data.session) showDirectorPanel(); });
 
+    document.querySelector('#attendanceQueryButton').addEventListener('click', async ()=>{
+      const start=document.querySelector('#attendanceQueryStart').value;
+      const end=document.querySelector('#attendanceQueryEnd').value;
+      const rowsBody=document.querySelector('#attendanceQueryRows');
+      if(!start || !end){alert('請選擇開始與結束日期。');return;}
+      const { data, error } = await sb
+        .from('attendance_records')
+        .select('work_date, clock_type, clock_time, teachers(teacher_code, name)')
+        .gte('work_date', start)
+        .lte('work_date', end)
+        .order('work_date');
+      if(error){alert('查詢失敗，請確認網路連線後再試一次。');console.error(error);return;}
+      const byKey=new Map();
+      (data||[]).forEach(r=>{
+        if(!r.teachers) return;
+        const key=`${r.work_date}_${r.teachers.teacher_code}`;
+        const entry=byKey.get(key) || {date:r.work_date, name:r.teachers.name, clockIn:'', clockOut:''};
+        const time=new Date(r.clock_time).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+        if(r.clock_type==='clock_in') entry.clockIn=time; else entry.clockOut=time;
+        byKey.set(key, entry);
+      });
+      const rows=[...byKey.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(entry=>
+        `<tr><td>${entry.date}</td><td>${entry.name}老師</td><td>${entry.clockIn||'—'}</td><td>${entry.clockOut||'—'}</td></tr>`
+      ).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="4">此區間查無打卡紀錄。</td></tr>';
+    });
+
     // ===== 月報表匯出（老師體溫月報表／有症狀回報紀錄／免填日期／主任摘要） =====
     // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
     // 週六日本來就會自動排除，不用重複列在這裡。之後若有官方調整或本中心臨時休園日，仍可在畫面上手動增修。
@@ -537,6 +574,13 @@
         .lte('report_date', lastDay)
         .order('report_date');
       if(error){errorBox.textContent='讀取資料失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      const { data: attendanceData, error: attendanceError } = await sb
+        .from('attendance_records')
+        .select('work_date, clock_type, clock_time, teachers(teacher_code, name)')
+        .gte('work_date', firstDay)
+        .lte('work_date', lastDay)
+        .order('work_date');
+      if(attendanceError){errorBox.textContent='讀取打卡資料失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(attendanceError);return;}
 
       // 同一位老師同一天若送出多筆，取最後送出的一筆
       const latestByTeacherDate = new Map();
@@ -622,6 +666,28 @@
       sheet4.push(['體溫異常人次',totalAbnormal,'體溫達 37.5°C 以上的次數','']);
       sheet4.push(['有症狀回報人次',symptomaticCount,'詳見「有症狀回報紀錄」分頁','']);
 
+      // ---- Sheet5：出勤打卡紀錄 ----
+      const attendanceByTeacherDate=new Map();
+      (attendanceData||[]).forEach(r=>{
+        if(!r.teachers) return;
+        const key=`${r.work_date}_${r.teachers.teacher_code}`;
+        const entry=attendanceByTeacherDate.get(key) || {date:r.work_date, teacherCode:r.teachers.teacher_code, name:r.teachers.name, clockIn:'', clockOut:''};
+        const time=new Date(r.clock_time).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+        if(r.clock_type==='clock_in') entry.clockIn=time; else entry.clockOut=time;
+        attendanceByTeacherDate.set(key, entry);
+      });
+      const sheet5=[];
+      sheet5.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月出勤打卡紀錄`]);
+      sheet5.push(['列出當月所有老師的上下班打卡時間。']);
+      sheet5.push([]);
+      sheet5.push(['日期','星期','老師編號','老師姓名','上班時間','下班時間']);
+      [...attendanceByTeacherDate.values()]
+        .sort((a,b)=>a.date.localeCompare(b.date) || a.teacherCode.localeCompare(b.teacherCode))
+        .forEach(entry=>{
+          const dateObj=new Date(entry.date);
+          sheet5.push([entry.date, WEEKDAY_NAMES[dateObj.getDay()], entry.teacherCode, entry.name, entry.clockIn, entry.clockOut]);
+        });
+
       const REPORT_FONT = { name: 'Microsoft JhengHei', size: 11 }; // Mac 與 Windows 都有內建的跨平台字型
       const THIN_BORDER = { style:'thin', color:{argb:'FF000000'} };
       const THICK_BORDER = { style:'medium', color:{argb:'FF000000'} };
@@ -650,6 +716,7 @@
         {name:'有症狀回報紀錄', rows:sheet2, headerRowCount:1, dataRowCount:sheet2.length-4, colWidths:[10,6,10,10,7,9,16,12,20,9,16]},
         {name:'免填日期', rows:sheet3, headerRowCount:1, dataRowCount:sheet3.length-4, colWidths:[12,6,10,18]},
         {name:'主任摘要', rows:sheet4, headerRowCount:1, dataRowCount:sheet4.length-4, colWidths:[14,8,28,12]},
+        {name:'出勤打卡紀錄', rows:sheet5, headerRowCount:1, dataRowCount:sheet5.length-4, colWidths:[12,6,10,10,10,10]},
       ];
       sheetConfigs.forEach(config=>{
         const worksheet=workbook.addWorksheet(config.name);
