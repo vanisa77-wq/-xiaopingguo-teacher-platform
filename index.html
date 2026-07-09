@@ -25,8 +25,10 @@
     .notice { padding:14px; border-radius:13px; background:#f5fae8; color:#526e00; font-size:14px; line-height:1.55; margin-bottom:18px; }
     h2 { font-size:19px; margin:0 0 5px; } .sub { color:var(--muted); font-size:14px; margin:0 0 18px; }
     label { display:block; margin:17px 0 7px; font-weight:700; font-size:15px; } .required { color:var(--red); }
-    input, textarea { width:100%; border:1px solid #dfe4d9; border-radius:12px; padding:14px; font:inherit; color:var(--ink); background:#fff; }
-    input:focus, textarea:focus { outline:3px solid #edf5d6; border-color:var(--green); } textarea { min-height:82px; resize:vertical; }
+    input, textarea, select { width:100%; border:1px solid #dfe4d9; border-radius:12px; padding:14px; font:inherit; color:var(--ink); background:#fff; }
+    input:focus, textarea:focus, select:focus { outline:3px solid #edf5d6; border-color:var(--green); } textarea { min-height:82px; resize:vertical; }
+    input:disabled, textarea:disabled { background:#f1f3ed; color:var(--muted); cursor:not-allowed; }
+    #leaveType { font-size:22px; padding:18px; font-weight:700; }
     .choices { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } .choices label { margin:0; font-weight:600; }
     .choices input { display:none; } .choices span { display:block; text-align:center; padding:13px 7px; border:1px solid #dfe4d9; border-radius:12px; color:#506050; background:#fff; }
     .status-choices .status-normal { background:#f1f7df; border-color:#dce8bf; color:#556b2f; }
@@ -171,7 +173,7 @@
           <input id="leaveStart" type="date" required />
           <label for="leaveEnd">結束日期 <span class="required">＊</span></label>
           <input id="leaveEnd" type="date" required />
-          <label for="leaveReason">事由（選填）</label>
+          <label for="leaveReason" id="leaveReasonLabel">事由（選填）</label>
           <textarea id="leaveReason"></textarea>
           <button class="primary" type="submit">送出申請</button>
           <div id="leaveSuccess" class="success"></div>
@@ -455,6 +457,24 @@
       const start=new Date(startStr), end=new Date(endStr);
       return Math.round((end-start)/86400000)+1;
     }
+    function updateLeaveReasonField(){
+      const leaveType=document.querySelector('#leaveType').value;
+      const reasonField=document.querySelector('#leaveReason');
+      const reasonLabel=document.querySelector('#leaveReasonLabel');
+      if(leaveType==='特休'){
+        reasonField.disabled=true; reasonField.value=''; reasonField.placeholder='';
+        reasonLabel.innerHTML='事由（特休不需填寫）';
+      } else if(leaveType==='其他'){
+        reasonField.disabled=false; reasonField.placeholder='請說明假別內容';
+        reasonLabel.innerHTML='事由 <span class="required">＊</span>';
+      } else {
+        reasonField.disabled=false; reasonField.placeholder='';
+        reasonLabel.innerHTML='事由（選填）';
+      }
+    }
+    document.querySelector('#leaveType').addEventListener('change', updateLeaveReasonField);
+    updateLeaveReasonField();
+
     document.querySelector('#leaveForm').addEventListener('submit', async e=>{
       e.preventDefault();
       if(!currentTeacher) return;
@@ -468,6 +488,7 @@
       if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
       const days=daysBetweenInclusive(startDate,endDate);
       if(days<1){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      if(leaveType==='其他' && !reason.trim()){errorBox.textContent='請說明假別內容。';errorBox.classList.add('show');return;}
       const { error } = await sb.from('leave_requests').insert({
         teacher_id: currentTeacher.id,
         leave_type: leaveType,
