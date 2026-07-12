@@ -299,8 +299,8 @@
         </div>
         <div id="directorPanel" hidden>
           <div class="card"><h2>今日健康回報</h2><p class="sub" id="directorDate"></p><div class="stat-grid"><div class="stat"><b id="reportedCount">0</b><span>已回報</span></div><div class="stat"><b id="missingCount">0</b><span>尚未回報</span></div><div class="stat"><b id="attentionCount">0</b><span>需關心</span></div></div></div>
-          <div class="card wide"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
-          <div class="card wide">
+          <div class="card"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+          <div class="card">
             <h2>今日出勤打卡</h2>
             <p class="sub" id="attendanceDirectorDate"></p>
             <div class="stat-grid"><div class="stat"><b id="clockedInCount">0</b><span>已上班</span></div><div class="stat"><b id="clockedOutCount">0</b><span>已下班</span></div><div class="stat"><b id="notClockedCount">0</b><span>尚未打卡</span></div></div>
@@ -316,12 +316,12 @@
             <button id="attendanceQueryButton" class="secondary" type="button">查詢</button>
             <table><thead><tr><th>日期</th><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceQueryRows"></tbody></table>
           </div>
-          <div class="card wide">
+          <div class="card">
             <h2>請假審核</h2>
             <p class="sub">老師送出的請假申請，核准後會顯示在請假看板。</p>
             <div id="leaveApprovalList"></div>
           </div>
-          <div class="card wide">
+          <div class="card">
             <h2>老師名單管理</h2>
             <p class="sub">老師到職或離職時，直接在這裡新增或停用；到職日用於自動計算特休天數。</p>
             <div id="teacherManageList"></div>
@@ -341,7 +341,7 @@
             <button id="addClassButton" class="primary" type="button">新增班級</button>
             <div id="classManageMessage" class="success"></div>
           </div>
-          <div class="card wide">
+          <div class="card">
             <h2>幼兒名單管理</h2>
             <p class="sub">幼兒入園或離園時，直接在這裡新增或停用。</p>
             <div id="childManageList"></div>
@@ -359,12 +359,12 @@
             <button id="addChildButton" class="primary" type="button">新增幼兒</button>
             <div id="childManageMessage" class="success"></div>
           </div>
-          <div class="card wide">
+          <div class="card">
             <h2>幼兒請假清單</h2>
             <p class="sub">老師登記的幼兒請假紀錄。</p>
             <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="directorChildLeaveRows"></tbody></table>
           </div>
-          <div class="card wide">
+          <div class="card">
             <h2>今日班級點名總覽</h2>
             <p class="sub" id="rollCallOverviewDate"></p>
             <table><thead><tr><th>班級</th><th>出席</th><th>請假</th><th>缺席</th><th>狀態</th></tr></thead><tbody id="rollCallOverviewRows"></tbody></table>
