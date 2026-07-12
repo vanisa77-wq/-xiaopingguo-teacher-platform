@@ -88,7 +88,12 @@
     .leave-cal-day.today { background:#fbf8f5; border-color:var(--coral); }
     .leave-cal-daynum { font-size:12px; font-weight:700; color:var(--muted); }
     .leave-cal-day.today .leave-cal-daynum { color:var(--red); }
-    .leave-cal-pill { display:block; margin-top:2px; padding:2px 4px; border-radius:6px; background:#eff8dc; color:#4d7200; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .leave-cal-pill { display:block; margin-top:2px; padding:2px 3px; border-radius:6px; font-size:10px; line-height:1.35; white-space:normal; overflow:hidden; word-break:break-all; text-align:center; }
+    .leave-cal-pill.annual { background:#e3f3d8; color:#3f6b1a; }
+    .leave-cal-pill.personal { background:#dbe9fb; color:#2b5a99; }
+    .leave-cal-pill.sick { background:#fbe1e6; color:#a34a63; }
+    .leave-cal-pill.early { background:#f0f1ef; color:#6b716b; }
+    .leave-cal-pill.other { background:#fff2da; color:#8a6416; }
     @media (min-width:620px) { .shell { margin:26px auto; min-height:calc(100vh - 52px); border-radius:24px; overflow:hidden; box-shadow:0 18px 54px rgba(38,52,25,.12); } main { padding:28px; } }
     /* 主任查看在寬螢幕（電腦）改成雙欄排版，減少一路往下滑；老師端手機畫面不受影響 */
     @media (min-width:900px) {
@@ -924,7 +929,8 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
-        const pills=dayRecords.map(r=>`<span class="leave-cal-pill">${r.teachers?r.teachers.name:''}・${r.leave_type}</span>`).join('');
+        const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','提早下班':'early'};
+        const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
         html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum">${d}</div>${pills}</div>`;
       }
       grid.innerHTML=html;
