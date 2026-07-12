@@ -167,6 +167,16 @@
       <section id="leave" class="view">
         <div class="card hello"><div><h1><span data-teacher-name>老師</span></h1><p>特休依到職日自動計算，其他假別不列入特休天數</p></div></div>
         <div class="card">
+          <h2>請假看板</h2>
+          <p class="sub">已核准的請假紀錄，像行事曆一樣，一眼看到當天有誰請假。</p>
+          <div class="filter" style="justify-content:space-between;">
+            <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
+            <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
+            <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
+          </div>
+          <div id="leaveCalendarGrid" class="leave-calendar"></div>
+        </div>
+        <div class="card">
           <h2>特休天數</h2>
           <div class="stat-grid">
             <div class="stat"><b id="leaveEntitled">—</b><span>本年度可休</span></div>
@@ -202,16 +212,6 @@
           <div id="leaveSuccess" class="success"></div>
           <div id="leaveError" class="error-box"></div>
         </form>
-        <div class="card">
-          <h2>請假看板</h2>
-          <p class="sub">已核准的請假紀錄，像行事曆一樣，一眼看到當天有誰請假。</p>
-          <div class="filter" style="justify-content:space-between;">
-            <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
-            <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
-            <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
-          </div>
-          <div id="leaveCalendarGrid" class="leave-calendar"></div>
-        </div>
       </section>
       <section id="childLeave" class="view">
         <div class="card hello"><div><h1>幼兒請假</h1><p>代替幼兒登記請假，登記後即顯示於下方清單，不需主任審核</p></div></div>
@@ -905,7 +905,7 @@
       document.querySelector('#leaveCalMonthLabel').textContent = `${leaveCalendarYear}年${leaveCalendarMonth}月`;
       const { data, error } = await sb
         .from('leave_requests')
-        .select('leave_type, start_date, end_date, teachers(name)')
+        .select('leave_type, start_date, end_date, teachers!leave_requests_teacher_id_fkey(name)')
         .eq('status','approved')
         .lte('start_date', monthEnd)
         .gte('end_date', monthStart);
