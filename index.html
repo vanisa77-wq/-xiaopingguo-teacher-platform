@@ -16,7 +16,7 @@
     .brand-logo { width:132px; height:52px; object-fit:contain; }
     .brand-copy strong { display:block; font-size:20px; } .brand-copy span { display:block; margin-top:4px; color:var(--muted); font-size:13px; font-weight:600; }
     nav { display:flex; padding:10px 16px; gap:8px; border-bottom:1px solid var(--line); background:#fff; position:sticky; top:0; z-index:2; }
-    nav button { flex:1; border:0; border-radius:10px; padding:11px 7px; color:var(--muted); background:#f1f3ed; font-size:14px; font-weight:700; }
+    nav button { flex:0 0 auto; min-width:92px; border:0; border-radius:10px; padding:11px 7px; color:var(--muted); background:#f1f3ed; font-size:14px; font-weight:700; white-space:nowrap; }
     nav button.active { background:#e8f2c9; color:#587900; }
     main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
@@ -109,7 +109,7 @@
   </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="leave">請假申請</button><button data-view="director">主任查看</button></nav>
+    <nav style="overflow-x:auto;"><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="leave">請假申請</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點名</button><button data-view="incident">事件通報</button><button data-view="director">主任查看</button></nav>
     <main>
       <section id="teacher" class="view active">
         <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
@@ -183,6 +183,10 @@
           <input id="leaveEnd" type="date" required />
           <label for="leaveReason" id="leaveReasonLabel">事由（選填）</label>
           <textarea id="leaveReason"></textarea>
+          <label for="leaveHandoverTeacher">代理人（選填）</label>
+          <select id="leaveHandoverTeacher"><option value="">不指定代理人</option></select>
+          <label for="leaveHandoverNote">職務交接事項（選填）</label>
+          <textarea id="leaveHandoverNote" placeholder="請假期間需要代理人留意或協助處理的事項"></textarea>
           <label>簽名 <span class="required">＊</span></label>
           <canvas id="leaveSignatureCanvas" width="600" height="200" style="width:100%;height:160px;border:1px solid #dfe4d9;border-radius:12px;background:#fff;touch-action:none;"></canvas>
           <button class="secondary" type="button" id="clearSignatureButton">清除簽名</button>
@@ -200,6 +204,79 @@
           </div>
           <div id="leaveCalendarGrid" class="leave-calendar"></div>
         </div>
+      </section>
+      <section id="childLeave" class="view">
+        <div class="card hello"><div><h1>幼兒請假</h1><p>代替幼兒登記請假，登記後即顯示於下方清單，不需主任審核</p></div></div>
+        <form id="childLeaveForm" class="card">
+          <h2>登記幼兒請假</h2>
+          <label for="childLeaveChild">幼兒姓名 <span class="required">＊</span></label>
+          <select id="childLeaveChild"><option value="">請選擇幼兒</option></select>
+          <label for="childLeaveType">假別 <span class="required">＊</span></label>
+          <select id="childLeaveType">
+            <option value="事假">事假</option>
+            <option value="病假">病假</option>
+            <option value="其他">其他</option>
+          </select>
+          <label for="childLeaveStart">開始日期 <span class="required">＊</span></label>
+          <input id="childLeaveStart" type="date" required />
+          <label for="childLeaveEnd">結束日期 <span class="required">＊</span></label>
+          <input id="childLeaveEnd" type="date" required />
+          <label for="childLeaveReason">事由（選填）</label>
+          <textarea id="childLeaveReason"></textarea>
+          <button class="primary" type="submit">登記請假</button>
+          <div id="childLeaveSuccess" class="success"></div>
+          <div id="childLeaveError" class="error-box"></div>
+        </form>
+        <div class="card">
+          <h2>本月幼兒請假清單</h2>
+          <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="childLeaveRows"></tbody></table>
+        </div>
+      </section>
+      <section id="rollCall" class="view">
+        <div class="card hello"><div><h1>班級點點名</h1><p>選擇班級，記錄今日每位幼兒的出席狀況</p></div></div>
+        <div class="card">
+          <h2>選擇班級</h2>
+          <select id="rollCallClass"></select>
+          <div class="stat-grid">
+            <div class="stat"><b id="rollCallPresentCount">0</b><span>出席</span></div>
+            <div class="stat"><b id="rollCallLeaveCount">0</b><span>請假</span></div>
+            <div class="stat"><b id="rollCallAbsentCount">0</b><span>缺席</span></div>
+          </div>
+        </div>
+        <form id="rollCallForm" class="card">
+          <h2>今日點名</h2>
+          <p class="sub" id="rollCallDate"></p>
+          <div id="rollCallList"></div>
+          <button class="primary" type="submit">送出點名</button>
+          <div id="rollCallSuccess" class="success"></div>
+          <div id="rollCallError" class="error-box"></div>
+        </form>
+      </section>
+      <section id="incident" class="view">
+        <div class="card hello"><div><h1>事件通報</h1><p>幼兒發生疾病、發燒、住院、受傷等事件時填寫通報</p></div></div>
+        <form id="incidentForm" class="card">
+          <h2>新增事件通報</h2>
+          <label for="incidentChild">幼兒姓名 <span class="required">＊</span></label>
+          <select id="incidentChild"><option value="">請選擇幼兒</option></select>
+          <label>事件類型 <span class="required">＊</span></label>
+          <div class="choices">
+            <label><input type="radio" name="incidentType" value="疾病"><span>疾病</span></label>
+            <label><input type="radio" name="incidentType" value="發燒"><span>發燒</span></label>
+            <label><input type="radio" name="incidentType" value="住院"><span>住院</span></label>
+            <label><input type="radio" name="incidentType" value="受傷"><span>受傷</span></label>
+            <label><input type="radio" name="incidentType" value="其他"><span>其他</span></label>
+          </div>
+          <label for="incidentOccurredAt">發生時間 <span class="required">＊</span></label>
+          <input id="incidentOccurredAt" type="datetime-local" required />
+          <label for="incidentDescription">事發描述（選填）</label>
+          <textarea id="incidentDescription"></textarea>
+          <label for="incidentHandling">處理方式（選填）</label>
+          <textarea id="incidentHandling"></textarea>
+          <label><input type="checkbox" id="incidentParentNotified" style="width:auto;display:inline-block;margin-right:8px;" />已通知家長</label>
+          <button class="primary" type="submit">送出通報</button>
+          <div id="incidentSuccess" class="success"></div>
+          <div id="incidentError" class="error-box"></div>
+        </form>
       </section>
       <section id="director" class="view">
         <div id="directorLoginCard" class="card">
@@ -246,6 +323,50 @@
             <div id="teacherManageMessage" class="success"></div>
           </div>
           <div class="card">
+            <h2>班級管理</h2>
+            <p class="sub">新增或停用班級，勾選負責老師。</p>
+            <div id="classManageList"></div>
+            <label for="newClassName">新增班級名稱</label>
+            <input id="newClassName" placeholder="例如：草原組" />
+            <label>負責老師</label>
+            <div id="newClassTeacherChoices" class="symptoms"></div>
+            <button id="addClassButton" class="primary" type="button">新增班級</button>
+            <div id="classManageMessage" class="success"></div>
+          </div>
+          <div class="card">
+            <h2>幼兒名單管理</h2>
+            <p class="sub">幼兒入園或離園時，直接在這裡新增或停用。</p>
+            <div id="childManageList"></div>
+            <label for="newChildName">新增幼兒姓名</label>
+            <input id="newChildName" placeholder="輸入姓名" />
+            <label for="newChildClass">所屬班級</label>
+            <select id="newChildClass"></select>
+            <label for="newChildBirthDate">出生日期（選填）</label>
+            <input id="newChildBirthDate" type="date" />
+            <label>性別（選填）</label>
+            <div class="choices">
+              <label><input type="radio" name="newChildGender" value="男"><span>男</span></label>
+              <label><input type="radio" name="newChildGender" value="女"><span>女</span></label>
+            </div>
+            <button id="addChildButton" class="primary" type="button">新增幼兒</button>
+            <div id="childManageMessage" class="success"></div>
+          </div>
+          <div class="card">
+            <h2>幼兒請假清單</h2>
+            <p class="sub">老師登記的幼兒請假紀錄。</p>
+            <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="directorChildLeaveRows"></tbody></table>
+          </div>
+          <div class="card">
+            <h2>今日班級點名總覽</h2>
+            <p class="sub" id="rollCallOverviewDate"></p>
+            <table><thead><tr><th>班級</th><th>出席</th><th>請假</th><th>缺席</th><th>狀態</th></tr></thead><tbody id="rollCallOverviewRows"></tbody></table>
+          </div>
+          <div class="card">
+            <h2>事件通報清單</h2>
+            <p class="sub">可標記處理狀態。</p>
+            <div id="incidentManageList"></div>
+          </div>
+          <div class="card">
             <h2>月報表匯出</h2>
             <p class="sub">依「托育人員每日健康狀況監測表」格式，匯出當月體溫月報表、有症狀回報紀錄與主任摘要。</p>
             <label for="reportMonth">選擇月份</label>
@@ -276,6 +397,10 @@
     // 老師名單改為從 Supabase 動態讀取，老師到職/離職時主任可直接在「主任查看」管理，不用改程式碼
     let activeTeachers = [];   // 目前在職老師，給健康回報/打卡的姓名選單使用
     let allTeachers = [];      // 含離職老師，給主任的名單管理畫面使用
+    let activeClasses = [];    // 目前在使用的班級
+    let activeChildren = [];   // 目前在園的幼兒
+    let allClasses = [];       // 含停用班級，給主任的班級管理畫面使用
+    let allChildren = [];      // 含停用幼兒，給主任的幼兒名單管理畫面使用
     let currentTeacher = null;
     let healthKey = '';
     let attendanceKey = '';
@@ -294,6 +419,52 @@
       activeTeachers = data || [];
       teacherSelect.innerHTML = '<option value="">請選擇姓名</option>' +
         activeTeachers.map(teacher => `<option value="${teacher.id}">${teacher.name}老師</option>`).join('');
+      const handoverSelect = document.querySelector('#leaveHandoverTeacher');
+      if(handoverSelect){
+        handoverSelect.innerHTML = '<option value="">不指定代理人</option>' +
+          activeTeachers.map(teacher => `<option value="${teacher.id}">${teacher.name}老師</option>`).join('');
+      }
+    }
+
+    // 幼兒/班級名單改為主任在畫面上自行新增管理，不寫死在程式碼或 SQL 版本控制裡
+    async function loadChildrenAndClasses(){
+      const [classesResult, childrenResult] = await Promise.all([
+        sb.from('classes').select('id, name, teacher_ids, is_active').eq('is_active', true).order('name'),
+        sb.from('children').select('id, class_id, seq_no, name, birth_date, gender, is_active').eq('is_active', true).order('seq_no'),
+      ]);
+      if(classesResult.error){console.error('讀取班級名單失敗：',classesResult.error);}
+      else activeClasses = classesResult.data || [];
+      if(childrenResult.error){console.error('讀取幼兒名單失敗：',childrenResult.error);}
+      else activeChildren = childrenResult.data || [];
+      drawChildDropdowns();
+    }
+    function classNameById(classId){
+      const found = activeClasses.find(c=>c.id===classId);
+      return found ? found.name : '未分班';
+    }
+    function drawChildDropdowns(){
+      const optionsByClass = activeClasses.map(cls=>{
+        const kids = activeChildren.filter(child=>child.class_id===cls.id);
+        if(!kids.length) return '';
+        return `<optgroup label="${cls.name}">${kids.map(child=>`<option value="${child.id}">${child.name}</option>`).join('')}</optgroup>`;
+      }).join('');
+      const unassigned = activeChildren.filter(child=>!child.class_id);
+      const unassignedOptions = unassigned.length
+        ? `<optgroup label="未分班">${unassigned.map(child=>`<option value="${child.id}">${child.name}</option>`).join('')}</optgroup>`
+        : '';
+      ['#childLeaveChild', '#incidentChild'].forEach(selector=>{
+        const select = document.querySelector(selector);
+        if(select) select.innerHTML = '<option value="">請選擇幼兒</option>' + optionsByClass + unassignedOptions;
+      });
+      const rollCallClassSelect = document.querySelector('#rollCallClass');
+      if(rollCallClassSelect){
+        rollCallClassSelect.innerHTML = activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
+        if(currentTeacher){
+          const myClass = activeClasses.find(cls=>(cls.teacher_ids||[]).includes(currentTeacher.id));
+          if(myClass) rollCallClassSelect.value = myClass.id;
+        }
+        drawRollCallList();
+      }
     }
 
     function applyTeacher(teacher){
@@ -307,6 +478,7 @@
       if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
       drawAttendance();
       loadLeaveEntitlement();
+      drawChildDropdowns();
     }
 
     // ===== 特休天數計算（依勞基法規則，依到職日推算） =====
@@ -358,7 +530,7 @@
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
     // ===== 圖文選單深連結：例如 ?view=attendance 開起來直接跳到指定頁籤 =====
-    const VALID_VIEWS=['teacher','attendance','leave','director'];
+    const VALID_VIEWS=['teacher','attendance','leave','childLeave','rollCall','incident','director'];
     (function captureRequestedView(){
       const requested=new URLSearchParams(window.location.search).get('view');
       if(requested && VALID_VIEWS.includes(requested)) sessionStorage.setItem('requestedView', requested);
@@ -373,7 +545,7 @@
       const message=document.querySelector('#identityMessage');
       const bindingPanel=document.querySelector('#bindingPanel');
       try{
-        await loadActiveTeachers();
+        await Promise.all([loadActiveTeachers(), loadChildrenAndClasses()]);
         await liff.init({liffId:LIFF_ID});
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
         const profile=await liff.getProfile();
@@ -552,6 +724,8 @@
       if(leaveType==='其他' && !reason.trim()){errorBox.textContent='請說明假別內容。';errorBox.classList.add('show');return;}
       if(!hasSignature){errorBox.textContent='請簽名後再送出。';errorBox.classList.add('show');return;}
       const signature=signatureCanvas.toDataURL('image/png');
+      const handoverTeacherId=document.querySelector('#leaveHandoverTeacher').value;
+      const handoverNote=document.querySelector('#leaveHandoverNote').value;
       const { error } = await sb.from('leave_requests').insert({
         teacher_id: currentTeacher.id,
         leave_type: leaveType,
@@ -560,6 +734,8 @@
         days,
         reason,
         signature,
+        handover_teacher_id: handoverTeacherId || null,
+        handover_note: handoverNote || null,
       });
       if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent=`已送出 ${leaveType} 申請（${startDate} ～ ${endDate}，共 ${days} 天），請等候主任審核。`;
@@ -567,6 +743,149 @@
       document.querySelector('#leaveForm').reset();
       clearSignature();
       updateLeaveReasonField();
+    });
+    document.querySelector('#childLeaveForm').addEventListener('submit', async e=>{
+      e.preventDefault();
+      if(!currentTeacher) return;
+      const errorBox=document.querySelector('#childLeaveError');
+      const successBox=document.querySelector('#childLeaveSuccess');
+      errorBox.classList.remove('show'); successBox.classList.remove('show');
+      const childId=document.querySelector('#childLeaveChild').value;
+      const leaveType=document.querySelector('#childLeaveType').value;
+      const startDate=document.querySelector('#childLeaveStart').value;
+      const endDate=document.querySelector('#childLeaveEnd').value;
+      const reason=document.querySelector('#childLeaveReason').value;
+      if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
+      if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
+      if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      const { error } = await sb.from('child_leave_requests').insert({
+        child_id: childId,
+        teacher_id: currentTeacher.id,
+        leave_type: leaveType,
+        start_date: startDate,
+        end_date: endDate,
+        reason: reason || null,
+      });
+      if(error){errorBox.textContent='登記失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      successBox.textContent='已登記幼兒請假。';
+      successBox.classList.add('show');
+      document.querySelector('#childLeaveForm').reset();
+      loadChildLeaveBoard();
+    });
+    async function loadChildLeaveBoard(){
+      const monthStart = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-01`;
+      const { data, error } = await sb
+        .from('child_leave_requests')
+        .select('leave_type, start_date, end_date, children(name)')
+        .gte('end_date', monthStart)
+        .order('start_date');
+      const rowsBody=document.querySelector('#childLeaveRows');
+      if(error){console.error('讀取幼兒請假清單失敗：',error);rowsBody.innerHTML='';return;}
+      const rows=(data||[]).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${r.start_date} ～ ${r.end_date}</td></tr>`).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="3">本月尚無幼兒請假紀錄。</td></tr>';
+    }
+    loadChildLeaveBoard();
+
+    // ===== 班級點點名 =====
+    let rollCallToday = new Map(); // child_id -> status
+    async function loadRollCallToday(classId){
+      const kids=activeChildren.filter(child=>child.class_id===classId);
+      if(!kids.length){ rollCallToday=new Map(); return; }
+      const { data, error } = await sb
+        .from('roll_call_records')
+        .select('child_id, status')
+        .eq('roll_date', dateKey)
+        .in('child_id', kids.map(k=>k.id));
+      if(error){console.error('讀取今日點名紀錄失敗：',error);return;}
+      rollCallToday = new Map((data||[]).map(r=>[r.child_id, r.status]));
+    }
+    async function drawRollCallList(){
+      const classId=document.querySelector('#rollCallClass').value;
+      document.querySelector('#rollCallDate').textContent=dateText;
+      await loadRollCallToday(classId);
+      const kids=activeChildren.filter(child=>child.class_id===classId);
+      const list=document.querySelector('#rollCallList');
+      list.innerHTML = kids.map(child=>{
+        const status=rollCallToday.get(child.id) || 'present';
+        return `
+        <div class="teacher-row">
+          <div class="teacher-row-name">${child.name}</div>
+          <div class="choices" style="grid-template-columns:repeat(3,1fr);width:220px;">
+            <label><input type="radio" name="rollcall-${child.id}" value="present" ${status==='present'?'checked':''}><span>出席</span></label>
+            <label><input type="radio" name="rollcall-${child.id}" value="leave" ${status==='leave'?'checked':''}><span>請假</span></label>
+            <label><input type="radio" name="rollcall-${child.id}" value="absent" ${status==='absent'?'checked':''}><span>缺席</span></label>
+          </div>
+        </div>`;
+      }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
+      updateRollCallStats();
+    }
+    function updateRollCallStats(){
+      const classId=document.querySelector('#rollCallClass').value;
+      const kids=activeChildren.filter(child=>child.class_id===classId);
+      let present=0, leave=0, absent=0;
+      kids.forEach(child=>{
+        const checked=document.querySelector(`input[name="rollcall-${child.id}"]:checked`);
+        const status=checked ? checked.value : 'present';
+        if(status==='present') present++; else if(status==='leave') leave++; else absent++;
+      });
+      document.querySelector('#rollCallPresentCount').textContent=present;
+      document.querySelector('#rollCallLeaveCount').textContent=leave;
+      document.querySelector('#rollCallAbsentCount').textContent=absent;
+    }
+    document.querySelector('#rollCallClass').addEventListener('change', drawRollCallList);
+    document.querySelector('#rollCallList').addEventListener('change', updateRollCallStats);
+    document.querySelector('#rollCallForm').addEventListener('submit', async e=>{
+      e.preventDefault();
+      if(!currentTeacher) return;
+      const errorBox=document.querySelector('#rollCallError');
+      const successBox=document.querySelector('#rollCallSuccess');
+      errorBox.classList.remove('show'); successBox.classList.remove('show');
+      const classId=document.querySelector('#rollCallClass').value;
+      const kids=activeChildren.filter(child=>child.class_id===classId);
+      if(!kids.length){errorBox.textContent='此班級目前沒有幼兒名單。';errorBox.classList.add('show');return;}
+      const rows=kids.map(child=>{
+        const checked=document.querySelector(`input[name="rollcall-${child.id}"]:checked`);
+        return {
+          child_id: child.id,
+          roll_date: dateKey,
+          status: checked ? checked.value : 'present',
+          teacher_id: currentTeacher.id,
+        };
+      });
+      const { error } = await sb.from('roll_call_records').upsert(rows, { onConflict: 'child_id,roll_date' });
+      if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      successBox.textContent='今日點名已送出。';
+      successBox.classList.add('show');
+    });
+
+    // ===== 事件通報 =====
+    document.querySelector('#incidentOccurredAt').value = new Date(Date.now() - today.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    document.querySelector('#incidentForm').addEventListener('submit', async e=>{
+      e.preventDefault();
+      if(!currentTeacher) return;
+      const errorBox=document.querySelector('#incidentError');
+      const successBox=document.querySelector('#incidentSuccess');
+      errorBox.classList.remove('show'); successBox.classList.remove('show');
+      const childId=document.querySelector('#incidentChild').value;
+      const incidentType=document.querySelector('input[name="incidentType"]:checked')?.value;
+      const occurredAt=document.querySelector('#incidentOccurredAt').value;
+      if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
+      if(!incidentType){errorBox.textContent='請選擇事件類型。';errorBox.classList.add('show');return;}
+      if(!occurredAt){errorBox.textContent='請選擇發生時間。';errorBox.classList.add('show');return;}
+      const { error } = await sb.from('incident_reports').insert({
+        child_id: childId,
+        teacher_id: currentTeacher.id,
+        incident_type: incidentType,
+        occurred_at: new Date(occurredAt).toISOString(),
+        description: document.querySelector('#incidentDescription').value || null,
+        handling: document.querySelector('#incidentHandling').value || null,
+        parent_notified: document.querySelector('#incidentParentNotified').checked,
+      });
+      if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      successBox.textContent='已送出事件通報。';
+      successBox.classList.add('show');
+      document.querySelector('#incidentForm').reset();
+      document.querySelector('#incidentOccurredAt').value = new Date(Date.now() - today.getTimezoneOffset()*60000).toISOString().slice(0,16);
     });
     // ===== 請假看板（行事曆） =====
     let leaveCalendarYear = today.getFullYear();
@@ -626,13 +945,16 @@
     async function showDirectorPanel(){
       document.querySelector('#directorLoginCard').hidden=true;
       document.querySelector('#directorPanel').hidden=false;
-      await Promise.all([loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending()]);
+      await Promise.all([
+        loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending(),
+        loadAllClasses(), loadAllChildren(), loadDirectorChildLeave(), loadRollCallOverview(), loadIncidentManageList(),
+      ]);
     }
     let leavePending = [];
     async function loadLeavePending(){
       const { data, error } = await sb
         .from('leave_requests')
-        .select('id, leave_type, start_date, end_date, days, reason, signature, created_at, teachers(name)')
+        .select('id, leave_type, start_date, end_date, days, reason, signature, created_at, handover_note, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
         .eq('status','pending')
         .order('created_at');
       if(error){console.error('讀取請假申請失敗：',error);leavePending=[];}
@@ -647,6 +969,7 @@
           <div>
             <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}・${request.days}天</div>
             <div class="teacher-row-code">${request.start_date} ～ ${request.end_date}${request.reason ? '・'+request.reason : ''}</div>
+            ${request.handover_teacher ? `<div class="teacher-row-code">代理人：${request.handover_teacher.name}老師${request.handover_note ? '・交接事項：'+request.handover_note : ''}</div>` : ''}
             ${request.signature ? `<img src="${request.signature}" alt="簽名" style="height:50px;margin-top:6px;border:1px solid #dfe4d9;border-radius:8px;background:#fff;" />` : ''}
           </div>
           <div style="display:flex;gap:8px;">
@@ -779,9 +1102,173 @@
       messageBox.classList.add('show');
       await Promise.all([loadAllTeachers(), loadActiveTeachers()]);
     }
+    // ===== 班級管理 =====
+    async function loadAllClasses(){
+      const { data, error } = await sb.from('classes').select('id, name, teacher_ids, is_active').order('name');
+      if(error){console.error('讀取班級名單失敗：',error);return;}
+      allClasses = data || [];
+      drawClassManageList();
+      drawNewClassTeacherChoices();
+    }
+    function drawNewClassTeacherChoices(){
+      const box=document.querySelector('#newClassTeacherChoices');
+      box.innerHTML = allTeachers.filter(t=>t.is_active).map(t=>`
+        <label><input type="checkbox" value="${t.id}"><span>${t.name}</span></label>`).join('');
+    }
+    function drawClassManageList(){
+      const list=document.querySelector('#classManageList');
+      list.innerHTML = allClasses.map(cls=>{
+        const teacherNames = (cls.teacher_ids||[]).map(id=>{
+          const t=allTeachers.find(x=>x.id===id);
+          return t ? t.name : '';
+        }).filter(Boolean).join('、');
+        return `
+        <div class="teacher-row">
+          <div><div class="teacher-row-name">${cls.name} ${cls.is_active?'':'<span class="pill inactive">已停用</span>'}</div><div class="teacher-row-code">負責老師：${teacherNames||'—'}</div></div>
+          <button data-id="${cls.id}" data-active="${cls.is_active}" class="${cls.is_active?'deactivate':'activate'}">${cls.is_active?'停用':'啟用'}</button>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('button[data-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          const isActive = button.dataset.active === 'true';
+          const { error } = await sb.from('classes').update({ is_active: !isActive }).eq('id', button.dataset.id);
+          if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
+          await Promise.all([loadAllClasses(), loadChildrenAndClasses()]);
+        });
+      });
+    }
+    async function addClass(){
+      const nameInput=document.querySelector('#newClassName');
+      const name=nameInput.value.trim();
+      const messageBox=document.querySelector('#classManageMessage');
+      if(!name){alert('請輸入班級名稱。');return;}
+      const teacherIds=[...document.querySelectorAll('#newClassTeacherChoices input:checked')].map(el=>el.value);
+      const { error } = await sb.from('classes').insert({ name, teacher_ids: teacherIds, is_active: true });
+      if(error){alert('新增失敗，請確認網路連線後再試一次。');console.error(error);return;}
+      nameInput.value='';
+      document.querySelectorAll('#newClassTeacherChoices input:checked').forEach(el=>el.checked=false);
+      messageBox.textContent=`已新增班級「${name}」。`;
+      messageBox.classList.add('show');
+      await Promise.all([loadAllClasses(), loadChildrenAndClasses()]);
+    }
+
+    // ===== 幼兒名單管理 =====
+    async function loadAllChildren(){
+      const { data, error } = await sb.from('children').select('id, class_id, seq_no, name, birth_date, gender, is_active').order('name');
+      if(error){console.error('讀取幼兒名單失敗：',error);return;}
+      allChildren = data || [];
+      drawChildManageList();
+      drawNewChildClassOptions();
+    }
+    function drawNewChildClassOptions(){
+      const select=document.querySelector('#newChildClass');
+      select.innerHTML = '<option value="">未分班</option>' + allClasses.filter(c=>c.is_active).map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+    }
+    function drawChildManageList(){
+      const list=document.querySelector('#childManageList');
+      list.innerHTML = allChildren.map(child=>`
+        <div class="teacher-row">
+          <div><div class="teacher-row-name">${child.name} ${child.is_active?'':'<span class="pill inactive">已停用</span>'}</div><div class="teacher-row-code">${classNameById(child.class_id)}${child.birth_date?'・'+child.birth_date:''}</div></div>
+          <button data-id="${child.id}" data-active="${child.is_active}" class="${child.is_active?'deactivate':'activate'}">${child.is_active?'停用':'啟用'}</button>
+        </div>`).join('');
+      list.querySelectorAll('button[data-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          const isActive = button.dataset.active === 'true';
+          const { error } = await sb.from('children').update({ is_active: !isActive }).eq('id', button.dataset.id);
+          if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
+          await Promise.all([loadAllChildren(), loadChildrenAndClasses()]);
+        });
+      });
+    }
+    async function addChild(){
+      const nameInput=document.querySelector('#newChildName');
+      const name=nameInput.value.trim();
+      const messageBox=document.querySelector('#childManageMessage');
+      if(!name){alert('請輸入姓名。');return;}
+      const classId=document.querySelector('#newChildClass').value || null;
+      const birthDate=document.querySelector('#newChildBirthDate').value || null;
+      const gender=document.querySelector('input[name="newChildGender"]:checked')?.value || null;
+      const { error } = await sb.from('children').insert({ name, class_id: classId, birth_date: birthDate, gender, is_active: true });
+      if(error){alert('新增失敗，請確認網路連線後再試一次。');console.error(error);return;}
+      nameInput.value='';
+      document.querySelector('#newChildBirthDate').value='';
+      document.querySelectorAll('input[name="newChildGender"]').forEach(el=>el.checked=false);
+      messageBox.textContent=`已新增「${name}」。`;
+      messageBox.classList.add('show');
+      await Promise.all([loadAllChildren(), loadChildrenAndClasses()]);
+    }
+
+    // ===== 主任查看：幼兒請假清單 =====
+    async function loadDirectorChildLeave(){
+      const { data, error } = await sb
+        .from('child_leave_requests')
+        .select('leave_type, start_date, end_date, children(name)')
+        .order('start_date', { ascending:false })
+        .limit(50);
+      const rowsBody=document.querySelector('#directorChildLeaveRows');
+      if(error){console.error('讀取幼兒請假清單失敗：',error);rowsBody.innerHTML='';return;}
+      const rows=(data||[]).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${r.start_date} ～ ${r.end_date}</td></tr>`).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="3">目前沒有幼兒請假紀錄。</td></tr>';
+    }
+
+    // ===== 主任查看：今日班級點名總覽 =====
+    async function loadRollCallOverview(){
+      document.querySelector('#rollCallOverviewDate').textContent=dateText;
+      const { data, error } = await sb
+        .from('roll_call_records')
+        .select('child_id, status, children(class_id)')
+        .eq('roll_date', dateKey);
+      const rowsBody=document.querySelector('#rollCallOverviewRows');
+      if(error){console.error('讀取今日點名失敗：',error);rowsBody.innerHTML='';return;}
+      const records=data||[];
+      const rows=allClasses.filter(c=>c.is_active).map(cls=>{
+        const classRecords=records.filter(r=>r.children && r.children.class_id===cls.id);
+        const totalKids=activeChildren.filter(c=>c.class_id===cls.id).length;
+        const present=classRecords.filter(r=>r.status==='present').length;
+        const leave=classRecords.filter(r=>r.status==='leave').length;
+        const absent=classRecords.filter(r=>r.status==='absent').length;
+        const done = totalKids>0 && classRecords.length>=totalKids;
+        const statusPill = totalKids===0 ? '<span class="pill inactive">無幼兒</span>' : (done ? '<span class="pill">已完成</span>' : '<span class="pill missing">尚未點名</span>');
+        return `<tr><td>${cls.name}</td><td>${present}</td><td>${leave}</td><td>${absent}</td><td>${statusPill}</td></tr>`;
+      }).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="5">目前沒有班級資料。</td></tr>';
+    }
+
+    // ===== 主任查看：事件通報清單 =====
+    async function loadIncidentManageList(){
+      const { data, error } = await sb
+        .from('incident_reports')
+        .select('id, incident_type, occurred_at, description, handling, parent_notified, status, resolved_note, children(name)')
+        .order('occurred_at', { ascending:false })
+        .limit(50);
+      const list=document.querySelector('#incidentManageList');
+      if(error){console.error('讀取事件通報失敗：',error);list.innerHTML='';return;}
+      const records=data||[];
+      if(!records.length){ list.innerHTML='<p class="sub">目前沒有事件通報。</p>'; return; }
+      list.innerHTML = records.map(r=>`
+        <div class="teacher-row">
+          <div>
+            <div class="teacher-row-name">${r.children?r.children.name:''}・${r.incident_type} ${r.status==='resolved'?'<span class="pill">已處理</span>':'<span class="pill warn">未處理</span>'}</div>
+            <div class="teacher-row-code">${new Date(r.occurred_at).toLocaleString('zh-TW',{hour12:false})}${r.description?'・'+r.description:''}${r.handling?'・處理方式：'+r.handling:''}${r.parent_notified?'・已通知家長':'・尚未通知家長'}</div>
+            ${r.resolved_note ? `<div class="teacher-row-code">結案備註：${r.resolved_note}</div>` : ''}
+          </div>
+          ${r.status==='open' ? `<button data-id="${r.id}" class="activate">標記已處理</button>` : ''}
+        </div>`).join('');
+      list.querySelectorAll('button[data-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          const note=prompt('結案備註（選填）：') || null;
+          const { error } = await sb.from('incident_reports').update({ status:'resolved', resolved_note: note, resolved_at: new Date().toISOString() }).eq('id', button.dataset.id);
+          if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
+          await loadIncidentManageList();
+        });
+      });
+    }
+
     document.querySelector('#directorLoginButton').addEventListener('click',directorLogin);
     document.querySelector('#directorLogoutButton').addEventListener('click',directorLogout);
     document.querySelector('#addTeacherButton').addEventListener('click',addTeacher);
+    document.querySelector('#addClassButton').addEventListener('click',addClass);
+    document.querySelector('#addChildButton').addEventListener('click',addChild);
     sb.auth.getSession().then(({data})=>{ if(data.session) showDirectorPanel(); });
 
     document.querySelector('#attendanceQueryButton').addEventListener('click', async ()=>{
