@@ -22,24 +22,9 @@ create table if not exists teachers (
 
 comment on table teachers is '老師名單，供綁定與下拉選單使用';
 
--- 匯入目前 index.html 裡寫死的 15 位老師，讓 teacher_code 對得起來
-insert into teachers (teacher_code, name) values
-  ('T001', '廖偉翔'),
-  ('T002', '陳雪利'),
-  ('T003', '張婉君'),
-  ('T004', '陳旎詩'),
-  ('T005', '楊文喬'),
-  ('T006', '戴薇'),
-  ('T007', '邱婉婷'),
-  ('T008', '卓億欣'),
-  ('T009', '陳未夏'),
-  ('T010', '黃俐婷'),
-  ('T011', '黃怡綺'),
-  ('T012', '林素卿'),
-  ('T013', '林育儀'),
-  ('T014', '蕭明圓'),
-  ('T015', '黃美侖')
-on conflict (teacher_code) do nothing;
+-- 老師名單請改到 Supabase Dashboard → Table Editor → teachers 手動新增，
+-- 避免真實姓名進入公開版本控制紀錄。範例格式（僅供參考，勿在此檔案內填入真實姓名）：
+-- insert into teachers (teacher_code, name) values ('T001', '姓名') on conflict (teacher_code) do nothing;
 
 -- ============================================================
 -- 2. 每日健康回報 health_reports
