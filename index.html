@@ -81,7 +81,7 @@
     .teacher-row button { border:0; border-radius:10px; padding:9px 14px; font-size:13px; font-weight:700; cursor:pointer; }
     .teacher-row button.deactivate { background:#fff0ed; color:#a34038; }
     .teacher-row button.activate { background:#eff8dc; color:#4d7200; }
-    .leave-calendar { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:14px; }
+    .leave-calendar { display:grid; grid-template-columns:0.7fr repeat(5,1fr) 0.7fr; gap:4px; margin-top:14px; }
     .leave-cal-weekday { text-align:center; font-size:12px; color:var(--muted); font-weight:700; padding:4px 0; }
     .leave-cal-day { min-height:64px; border:1px solid var(--line); border-radius:8px; padding:4px; font-size:11px; }
     .leave-cal-day.empty { border:none; }
@@ -165,18 +165,17 @@
         </div>
       </section>
       <section id="leave" class="view">
-        <div class="card hello"><div><h1><span data-teacher-name>老師</span></h1><p>特休依到職日自動計算，其他假別不列入特休天數</p></div></div>
         <div class="card">
           <h2>請假看板</h2>
-          <p class="sub">已核准的請假紀錄，像行事曆一樣，一眼看到當天有誰請假。</p>
           <div class="filter" style="justify-content:space-between;">
             <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
             <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
             <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
           </div>
           <div id="leaveCalendarGrid" class="leave-calendar"></div>
+          <button id="toggleLeaveFormButton" class="secondary" type="button" style="margin-top:16px;">＋ 新增請假申請</button>
         </div>
-        <div class="card">
+        <div class="card" hidden>
           <h2>特休天數</h2>
           <div class="stat-grid">
             <div class="stat"><b id="leaveEntitled">—</b><span>本年度可休</span></div>
@@ -185,9 +184,9 @@
           </div>
           <p class="sub" id="leaveHireNote"></p>
         </div>
-        <form id="leaveForm" class="card">
+        <form id="leaveForm" class="card" hidden>
           <h2>請假申請</h2>
-          <p class="sub">送出後由主任審核，審核結果會顯示在下方「請假看板」。</p>
+          <p class="sub">送出後由主任審核，審核結果會顯示在上方「請假看板」。</p>
           <label for="leaveType">假別 <span class="required">＊</span></label>
           <select id="leaveType">
             <option value="特休">特休</option>
@@ -214,8 +213,12 @@
         </form>
       </section>
       <section id="childLeave" class="view">
-        <div class="card hello"><div><h1>幼兒請假</h1><p>代替幼兒登記請假，登記後即顯示於下方清單，不需主任審核</p></div></div>
-        <form id="childLeaveForm" class="card">
+        <div class="card">
+          <h2>本月幼兒請假清單</h2>
+          <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="childLeaveRows"></tbody></table>
+          <button id="toggleChildLeaveFormButton" class="secondary" type="button" style="margin-top:16px;">＋ 新增幼兒請假登記</button>
+        </div>
+        <form id="childLeaveForm" class="card" hidden>
           <h2>登記幼兒請假</h2>
           <label for="childLeaveChild">幼兒姓名 <span class="required">＊</span></label>
           <select id="childLeaveChild"><option value="">請選擇幼兒</option></select>
@@ -235,10 +238,6 @@
           <div id="childLeaveSuccess" class="success"></div>
           <div id="childLeaveError" class="error-box"></div>
         </form>
-        <div class="card">
-          <h2>本月幼兒請假清單</h2>
-          <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="childLeaveRows"></tbody></table>
-        </div>
       </section>
       <section id="rollCall" class="view">
         <div class="card hello"><div><h1>班級點點名</h1><p>選擇班級，記錄今日每位幼兒的出席狀況</p></div></div>
@@ -793,6 +792,12 @@
       rowsBody.innerHTML=rows || '<tr><td colspan="3">本月尚無幼兒請假紀錄。</td></tr>';
     }
     loadChildLeaveBoard();
+    document.querySelector('#toggleChildLeaveFormButton').addEventListener('click',()=>{
+      const form=document.querySelector('#childLeaveForm');
+      form.hidden=!form.hidden;
+      document.querySelector('#toggleChildLeaveFormButton').textContent = form.hidden ? '＋ 新增幼兒請假登記' : '－ 收合登記表單';
+      if(!form.hidden) form.scrollIntoView({behavior:'smooth', block:'start'});
+    });
 
     // ===== 班級點點名 =====
     let rollCallToday = new Map(); // child_id -> status
@@ -902,7 +907,7 @@
       const daysInMonth = new Date(leaveCalendarYear, leaveCalendarMonth, 0).getDate();
       const monthStart = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-01`;
       const monthEnd = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
-      document.querySelector('#leaveCalMonthLabel').textContent = `${leaveCalendarYear}年${leaveCalendarMonth}月`;
+      document.querySelector('#leaveCalMonthLabel').textContent = `${leaveCalendarYear-1911}年${leaveCalendarMonth}月`;
       const { data, error } = await sb
         .from('leave_requests')
         .select('leave_type, start_date, end_date, teachers!leave_requests_teacher_id_fkey(name)')
@@ -933,6 +938,12 @@
       loadLeaveBoard();
     });
     loadLeaveBoard();
+    document.querySelector('#toggleLeaveFormButton').addEventListener('click',()=>{
+      const form=document.querySelector('#leaveForm');
+      form.hidden=!form.hidden;
+      document.querySelector('#toggleLeaveFormButton').textContent = form.hidden ? '＋ 新增請假申請' : '－ 收合申請表單';
+      if(!form.hidden) form.scrollIntoView({behavior:'smooth', block:'start'});
+    });
 
     // ===== 主任登入與查看（Supabase Auth） =====
     let directorReports = [];
