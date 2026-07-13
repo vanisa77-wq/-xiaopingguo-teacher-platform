@@ -467,6 +467,15 @@
             <div id="reportMessage" class="success"></div>
             <div id="reportError" class="error-box"></div>
           </div>
+          <div class="card">
+            <h2>請假紀錄匯出</h2>
+            <p class="sub">匯出老師請假紀錄與幼兒請假紀錄（依日期區間與月份重疊即列入）。</p>
+            <label for="leaveExportMonth">選擇月份</label>
+            <input id="leaveExportMonth" type="month" />
+            <button id="generateLeaveExportButton" class="primary" type="button">產生並下載請假紀錄</button>
+            <div id="leaveExportMessage" class="success"></div>
+            <div id="leaveExportError" class="error-box"></div>
+          </div>
           <button id="directorLogoutButton" class="secondary" type="button">登出</button>
           <div class="tip">停用的老師不會再出現在「健康回報／打卡」的姓名選單中，但過去的紀錄仍會保留。</div>
         </div>
@@ -1111,7 +1120,7 @@
         +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
         +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
         +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
-        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}\n\n${nameLines}${nameLines?'\n':''}\n點名老師：${currentTeacher.name}老師`;
+        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}\n\n${nameLines}${nameLines?'\n':''}\n點名：${currentTeacher.name}老師`;
       notifyGroupChat(text);
       const successBox=document.querySelector('#rollCallShareSuccess');
       successBox.textContent='已分享到群組。';
@@ -1868,6 +1877,83 @@
       messageBox.classList.add('show');
     }
     document.querySelector('#generateReportButton').addEventListener('click',()=>{ generateMonthlyReport().catch(err=>{console.error(err);document.querySelector('#reportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#reportError').classList.add('show');}); });
+
+    // ===== 請假紀錄匯出（老師請假／幼兒請假） =====
+    async function generateLeaveExport(){
+      const messageBox=document.querySelector('#leaveExportMessage');
+      const errorBox=document.querySelector('#leaveExportError');
+      messageBox.classList.remove('show'); errorBox.classList.remove('show');
+      const monthValue=document.querySelector('#leaveExportMonth').value;
+      if(!monthValue){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
+      const [year, month]=monthValue.split('-').map(Number);
+      const daysInMonth=new Date(year, month, 0).getDate();
+      const monthStart=`${year}-${String(month).padStart(2,'0')}-01`;
+      const monthEnd=`${year}-${String(month).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
+
+      const [teacherLeaveResult, childLeaveResult] = await Promise.all([
+        sb.from('leave_requests')
+          .select('leave_type, start_date, end_date, days, reason, status, early_leave_minutes, early_leave_deduct_note, created_at, teachers!leave_requests_teacher_id_fkey(name)')
+          .lte('start_date', monthEnd).gte('end_date', monthStart)
+          .order('start_date'),
+        sb.from('child_leave_requests')
+          .select('leave_type, start_date, end_date, reason, created_at, children(name), teachers(name)')
+          .lte('start_date', monthEnd).gte('end_date', monthStart)
+          .order('start_date'),
+      ]);
+      if(teacherLeaveResult.error || childLeaveResult.error){
+        console.error(teacherLeaveResult.error || childLeaveResult.error);
+        errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;
+      }
+
+      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已駁回'};
+      const teacherRows=[
+        ['老師','假別','開始日期','結束日期','天數/分鐘','事由','狀態','申請時間'],
+        ...(teacherLeaveResult.data||[]).map(r=>[
+          r.teachers?r.teachers.name:'',
+          r.leave_type,
+          r.start_date,
+          r.end_date,
+          r.leave_type==='提早下班' ? `提早${r.early_leave_minutes}分鐘${r.early_leave_deduct_note?'（扣抵：'+r.early_leave_deduct_note+'）':''}` : `${r.days}天`,
+          r.reason || '',
+          statusLabel[r.status] || r.status,
+          r.created_at ? new Date(r.created_at).toLocaleString('zh-TW') : '',
+        ]),
+      ];
+      const childRows=[
+        ['幼兒','假別','開始日期','結束日期','事由','登記老師','登記時間'],
+        ...(childLeaveResult.data||[]).map(r=>[
+          r.children?r.children.name:'',
+          r.leave_type,
+          r.start_date,
+          r.end_date,
+          r.reason || '',
+          r.teachers?r.teachers.name:'',
+          r.created_at ? new Date(r.created_at).toLocaleString('zh-TW') : '',
+        ]),
+      ];
+
+      const workbook=new ExcelJS.Workbook();
+      [
+        {name:'老師請假紀錄', rows:teacherRows, colWidths:[10,10,12,12,20,20,8,18]},
+        {name:'幼兒請假紀錄', rows:childRows, colWidths:[10,10,12,12,20,10,18]},
+      ].forEach(config=>{
+        const worksheet=workbook.addWorksheet(config.name);
+        worksheet.addRows(config.rows);
+        worksheet.getRow(1).font={bold:true};
+        worksheet.columns=config.colWidths.map(width=>({width}));
+      });
+      const buffer=await workbook.xlsx.writeBuffer();
+      const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=`小蘋果請假紀錄_${year}年${String(month).padStart(2,'0')}月.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+      messageBox.textContent=`已產生 ${year} 年 ${month} 月的請假紀錄，請查看下載的檔案。`;
+      messageBox.classList.add('show');
+    }
+    document.querySelector('#generateLeaveExportButton').addEventListener('click',()=>{ generateLeaveExport().catch(err=>{console.error(err);document.querySelector('#leaveExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#leaveExportError').classList.add('show');}); });
 
     document.querySelector('#skipToDirectorButton').addEventListener('click',()=>{
       document.querySelector('#identityGate').classList.add('hidden');
