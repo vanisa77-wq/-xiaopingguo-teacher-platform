@@ -476,6 +476,17 @@
             <div id="leaveExportMessage" class="success"></div>
             <div id="leaveExportError" class="error-box"></div>
           </div>
+          <div class="card">
+            <h2>其他紀錄匯出</h2>
+            <p class="sub">依月份分別匯出幼兒點名、事件通報、職務代理紀錄（各自獨立檔案）。</p>
+            <label for="otherExportMonth">選擇月份</label>
+            <input id="otherExportMonth" type="month" />
+            <button id="generateRollCallExportButton" class="secondary" type="button" style="margin-top:10px;">產生並下載幼兒點名紀錄</button>
+            <button id="generateIncidentExportButton" class="secondary" type="button" style="margin-top:10px;">產生並下載事件通報紀錄</button>
+            <button id="generateHandoverExportButton" class="secondary" type="button" style="margin-top:10px;">產生並下載職務代理紀錄</button>
+            <div id="otherExportMessage" class="success"></div>
+            <div id="otherExportError" class="error-box"></div>
+          </div>
           <button id="directorLogoutButton" class="secondary" type="button">登出</button>
           <div class="tip">停用的老師不會再出現在「健康回報／打卡」的姓名選單中，但過去的紀錄仍會保留。</div>
         </div>
@@ -1975,6 +1986,125 @@
       messageBox.classList.add('show');
     }
     document.querySelector('#generateLeaveExportButton').addEventListener('click',()=>{ generateLeaveExport().catch(err=>{console.error(err);document.querySelector('#leaveExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#leaveExportError').classList.add('show');}); });
+
+    // ===== 其他紀錄匯出（幼兒點名／事件通報／職務代理，各自獨立檔案） =====
+    function getOtherExportMonthRange(){
+      const monthValue=document.querySelector('#otherExportMonth').value;
+      if(!monthValue) return null;
+      const [year, month]=monthValue.split('-').map(Number);
+      const daysInMonth=new Date(year, month, 0).getDate();
+      const monthStart=`${year}-${String(month).padStart(2,'0')}-01`;
+      const monthEnd=`${year}-${String(month).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
+      return { year, month, monthStart, monthEnd };
+    }
+    async function downloadSingleSheetExcel(filenamePrefix, sheetName, rows, colWidths, year, month){
+      const workbook=new ExcelJS.Workbook();
+      const worksheet=workbook.addWorksheet(sheetName);
+      worksheet.addRows(rows);
+      worksheet.getRow(1).font={bold:true};
+      worksheet.columns=colWidths.map(width=>({width}));
+      const buffer=await workbook.xlsx.writeBuffer();
+      const blob=new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      const url=URL.createObjectURL(blob);
+      const link=document.createElement('a');
+      link.href=url;
+      link.download=`${filenamePrefix}_${year-1911}年${String(month).padStart(2,'0')}月.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+    async function generateRollCallExport(){
+      const messageBox=document.querySelector('#otherExportMessage');
+      const errorBox=document.querySelector('#otherExportError');
+      messageBox.classList.remove('show'); errorBox.classList.remove('show');
+      const range=getOtherExportMonthRange();
+      if(!range){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
+      const { data, error } = await sb
+        .from('child_leave_requests')
+        .select('start_date, end_date, leave_type, reason, children(name, class_id), teachers(name)')
+        .lte('start_date', range.monthEnd).gte('end_date', range.monthStart)
+        .order('start_date');
+      if(error){console.error(error);errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;}
+      const rows=[
+        ['開始日期','結束日期','班級','幼兒','假別','事由','登記老師'],
+        ...(data||[]).map(r=>[
+          toROC(r.start_date),
+          toROC(r.end_date),
+          r.children ? classNameById(r.children.class_id) : '',
+          r.children?r.children.name:'',
+          r.leave_type,
+          r.reason || '',
+          r.teachers?r.teachers.name:'',
+        ]),
+      ];
+      await downloadSingleSheetExcel('小蘋果幼兒點名紀錄','幼兒點名紀錄', rows, [12,12,10,10,8,20,10], range.year, range.month);
+      messageBox.textContent=`已產生 ${range.year-1911} 年 ${range.month} 月的幼兒點名紀錄，請查看下載的檔案。`;
+      messageBox.classList.add('show');
+    }
+    async function generateIncidentExport(){
+      const messageBox=document.querySelector('#otherExportMessage');
+      const errorBox=document.querySelector('#otherExportError');
+      messageBox.classList.remove('show'); errorBox.classList.remove('show');
+      const range=getOtherExportMonthRange();
+      if(!range){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
+      const nextMonthStart = range.month===12 ? `${range.year+1}-01-01` : `${range.year}-${String(range.month+1).padStart(2,'0')}-01`;
+      const { data, error } = await sb
+        .from('incident_reports')
+        .select('occurred_at, incident_type, description, handling, parent_notified, status, resolved_note, children(name), teachers(name)')
+        .gte('occurred_at', range.monthStart).lt('occurred_at', nextMonthStart)
+        .order('occurred_at');
+      if(error){console.error(error);errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;}
+      const rows=[
+        ['發生時間','幼兒','事件類型','事發描述','處理方式','已通知家長','狀態','結案備註','通報老師'],
+        ...(data||[]).map(r=>[
+          toROCDateTime(r.occurred_at),
+          r.children?r.children.name:'',
+          r.incident_type,
+          r.description || '',
+          r.handling || '',
+          r.parent_notified ? '是' : '否',
+          r.status==='resolved' ? '已處理' : '未處理',
+          r.resolved_note || '',
+          r.teachers?r.teachers.name:'',
+        ]),
+      ];
+      await downloadSingleSheetExcel('小蘋果事件通報紀錄','事件通報紀錄', rows, [16,10,10,24,20,10,8,20,10], range.year, range.month);
+      messageBox.textContent=`已產生 ${range.year-1911} 年 ${range.month} 月的事件通報紀錄，請查看下載的檔案。`;
+      messageBox.classList.add('show');
+    }
+    async function generateHandoverExport(){
+      const messageBox=document.querySelector('#otherExportMessage');
+      const errorBox=document.querySelector('#otherExportError');
+      messageBox.classList.remove('show'); errorBox.classList.remove('show');
+      const range=getOtherExportMonthRange();
+      if(!range){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
+      const { data, error } = await sb
+        .from('leave_requests')
+        .select('leave_type, start_date, end_date, days, status, handover_note, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
+        .not('handover_teacher_id', 'is', null)
+        .lte('start_date', range.monthEnd).gte('end_date', range.monthStart)
+        .order('start_date');
+      if(error){console.error(error);errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;}
+      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已駁回'};
+      const rows=[
+        ['請假老師','假別','開始日期','結束日期','天數','代理老師','職務交接事項','狀態'],
+        ...(data||[]).map(r=>[
+          r.teachers?r.teachers.name:'',
+          r.leave_type,
+          toROC(r.start_date),
+          toROC(r.end_date),
+          r.days,
+          r.handover_teacher?r.handover_teacher.name:'',
+          r.handover_note || '',
+          statusLabel[r.status] || r.status,
+        ]),
+      ];
+      await downloadSingleSheetExcel('小蘋果職務代理紀錄','職務代理紀錄', rows, [10,10,12,12,8,10,24,8], range.year, range.month);
+      messageBox.textContent=`已產生 ${range.year-1911} 年 ${range.month} 月的職務代理紀錄，請查看下載的檔案。`;
+      messageBox.classList.add('show');
+    }
+    document.querySelector('#generateRollCallExportButton').addEventListener('click',()=>{ generateRollCallExport().catch(err=>{console.error(err);document.querySelector('#otherExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#otherExportError').classList.add('show');}); });
+    document.querySelector('#generateIncidentExportButton').addEventListener('click',()=>{ generateIncidentExport().catch(err=>{console.error(err);document.querySelector('#otherExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#otherExportError').classList.add('show');}); });
+    document.querySelector('#generateHandoverExportButton').addEventListener('click',()=>{ generateHandoverExport().catch(err=>{console.error(err);document.querySelector('#otherExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#otherExportError').classList.add('show');}); });
 
     document.querySelector('#skipToDirectorButton').addEventListener('click',()=>{
       document.querySelector('#identityGate').classList.add('hidden');
