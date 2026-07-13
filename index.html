@@ -304,6 +304,7 @@
         <div class="card">
           <h2>今日點名</h2>
           <p class="sub">先點選下方狀態，再點小朋友的名字即可標記，會立即儲存。</p>
+          <div id="rollCallExistingNotice" class="success" style="background:#fff2da;color:#8a6416;"></div>
           <button id="rollCallAllPresentButton" class="primary" type="button">全到（全班標記為已到）</button>
           <div class="choices" id="rollCallModeChoices" style="grid-template-columns:repeat(5,1fr);margin-top:14px;">
             <label><input type="radio" name="rollCallMode" value="全到"><span>已到</span></label>
@@ -907,6 +908,17 @@
       if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
       if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
       if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      const { data: overlapping } = await sb
+        .from('child_leave_requests')
+        .select('leave_type, start_date, end_date')
+        .eq('child_id', childId)
+        .lte('start_date', endDate)
+        .gte('end_date', startDate);
+      if(overlapping && overlapping.length){
+        const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '這位幼兒';
+        const summary=overlapping.map(r=>`${r.leave_type}（${r.start_date} ～ ${r.end_date}）`).join('、');
+        if(!confirm(`${childName}在這段期間已經登記過請假：${summary}\n確定要再新增一筆嗎？`)) return;
+      }
       const { error } = await sb.from('child_leave_requests').insert({
         child_id: childId,
         teacher_id: currentTeacher.id,
@@ -919,7 +931,7 @@
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
-      notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}`);
+      notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}\n登記老師：${currentTeacher.name}老師`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
@@ -995,14 +1007,23 @@
     let rollCallToday = new Map(); // child_id -> status
     async function loadRollCallToday(classId){
       const kids=activeChildren.filter(child=>child.class_id===classId);
-      if(!kids.length){ rollCallToday=new Map(); return; }
+      const notice=document.querySelector('#rollCallExistingNotice');
+      if(!kids.length){ rollCallToday=new Map(); notice.classList.remove('show'); return; }
       const { data, error } = await sb
         .from('roll_call_records')
-        .select('child_id, status')
+        .select('child_id, status, teacher_id, teachers(name)')
         .eq('roll_date', dateKey)
         .in('child_id', kids.map(k=>k.id));
       if(error){console.error('讀取今日點名紀錄失敗：',error);return;}
       rollCallToday = new Map((data||[]).map(r=>[r.child_id, r.status]));
+      const records=data||[];
+      if(records.length){
+        const teacherNames=[...new Set(records.map(r=>r.teachers?r.teachers.name:null).filter(Boolean))];
+        notice.textContent = `提醒：此班級今日已有點名紀錄（${teacherNames.join('、')}老師），共 ${records.length} 筆，若已點過請確認是否需要修改。`;
+        notice.classList.add('show');
+      } else {
+        notice.classList.remove('show');
+      }
     }
     function sortedKidsForClass(classId){
       return activeChildren
@@ -1090,7 +1111,7 @@
         +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
         +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
         +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
-        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}\n\n${nameLines}`;
+        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}\n\n${nameLines}${nameLines?'\n':''}\n點名老師：${currentTeacher.name}老師`;
       notifyGroupChat(text);
       const successBox=document.querySelector('#rollCallShareSuccess');
       successBox.textContent='已分享到群組。';
