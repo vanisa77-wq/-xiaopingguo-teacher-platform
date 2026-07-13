@@ -919,7 +919,7 @@
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
-      notifyGroupChat(`👶 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}`);
+      notifyGroupChat(`📝 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
