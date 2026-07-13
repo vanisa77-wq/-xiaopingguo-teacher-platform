@@ -1753,7 +1753,7 @@
 
       // ---- Sheet1：老師體溫月報表 ----
       const sheet1=[];
-      sheet1.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月老師體溫月報表`]);
+      sheet1.push([`小蘋果托嬰中心｜${year-1911}年${pad2(month)}月老師體溫月報表`]);
       sheet1.push(['只列需要回報的上班日；週六、週日與國定假日不列入。']);
       sheet1.push([]);
       sheet1.push(['老師編號','老師姓名',...workingDays.map(d=>d.label),'缺填天數','異常天數','主任備註']);
@@ -1772,14 +1772,14 @@
 
       // ---- Sheet2：全體老師有症狀回報紀錄 ----
       const sheet2=[];
-      sheet2.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月全體老師有症狀回報紀錄`]);
+      sheet2.push([`小蘋果托嬰中心｜${year-1911}年${pad2(month)}月全體老師有症狀回報紀錄`]);
       sheet2.push(['全體老師集中於同一張月表；只要有人回報有症狀，就新增一列。']);
       sheet2.push([]);
       sheet2.push(['日期','星期','老師編號','老師姓名','體溫','身體狀況','症狀類別','就醫狀況','補充說明','送出時間','主任處理紀錄']);
       (reports||[]).filter(r=>r.condition==='symptomatic').forEach(r=>{
         const dateObj=new Date(r.report_date);
         sheet2.push([
-          r.report_date,
+          toROC(r.report_date),
           WEEKDAY_NAMES[dateObj.getDay()],
           r.teachers ? r.teachers.teacher_code : '',
           r.teachers ? r.teachers.name : '',
@@ -1795,11 +1795,11 @@
 
       // ---- Sheet3：免填日期 ----
       const sheet3=[];
-      sheet3.push([`${year}年${pad2(month)}月免填日期`]);
+      sheet3.push([`${year-1911}年${pad2(month)}月免填日期`]);
       sheet3.push(['依政府行政機關辦公日曆；週六、週日與國定假日不需填寫。']);
       sheet3.push([]);
       sheet3.push(['日期','星期','免填原因','備註']);
-      offDays.forEach(day=>sheet3.push([day.key,day.weekdayName,day.reason,'不列入每日回報欄位']));
+      offDays.forEach(day=>sheet3.push([toROC(day.key),day.weekdayName,day.reason,'不列入每日回報欄位']));
 
       // ---- Sheet4：健康回報主任摘要 ----
       const totalMissing=activeTeachers.reduce((sum,teacher)=>{
@@ -1815,7 +1815,7 @@
       },0);
       const symptomaticCount=(reports||[]).filter(r=>r.condition==='symptomatic').length;
       const sheet4=[];
-      sheet4.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月健康回報主任摘要`]);
+      sheet4.push([`小蘋果托嬰中心｜${year-1911}年${pad2(month)}月健康回報主任摘要`]);
       sheet4.push(['月底檢核用：確認應填日、缺填、體溫異常與症狀追蹤。']);
       sheet4.push([]);
       sheet4.push(['項目','數量','說明','主任確認']);
@@ -1837,7 +1837,7 @@
         attendanceByTeacherDate.set(key, entry);
       });
       const sheet5=[];
-      sheet5.push([`小蘋果托嬰中心｜${year}年${pad2(month)}月出勤打卡紀錄`]);
+      sheet5.push([`小蘋果托嬰中心｜${year-1911}年${pad2(month)}月出勤打卡紀錄`]);
       sheet5.push(['列出當月所有老師的上下班打卡時間。']);
       sheet5.push([]);
       sheet5.push(['日期','星期','老師編號','老師姓名','上班時間','下班時間']);
@@ -1845,7 +1845,7 @@
         .sort((a,b)=>a.date.localeCompare(b.date) || a.teacherCode.localeCompare(b.teacherCode))
         .forEach(entry=>{
           const dateObj=new Date(entry.date);
-          sheet5.push([entry.date, WEEKDAY_NAMES[dateObj.getDay()], entry.teacherCode, entry.name, entry.clockIn, entry.clockOut]);
+          sheet5.push([toROC(entry.date), WEEKDAY_NAMES[dateObj.getDay()], entry.teacherCode, entry.name, entry.clockIn, entry.clockOut]);
         });
 
       const REPORT_FONT = { name: 'Microsoft JhengHei', size: 11 }; // Mac 與 Windows 都有內建的跨平台字型
@@ -1891,10 +1891,10 @@
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');
       link.href=url;
-      link.download=`小蘋果健康回報月報表_${year}年${pad2(month)}月.xlsx`;
+      link.download=`小蘋果健康回報月報表_${year-1911}年${pad2(month)}月.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
-      messageBox.textContent=`已產生 ${year} 年 ${month} 月的月報表，請查看下載的檔案。`;
+      messageBox.textContent=`已產生 ${year-1911} 年 ${month} 月的月報表，請查看下載的檔案。`;
       messageBox.classList.add('show');
     }
     document.querySelector('#generateReportButton').addEventListener('click',()=>{ generateMonthlyReport().catch(err=>{console.error(err);document.querySelector('#reportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#reportError').classList.add('show');}); });
