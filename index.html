@@ -882,7 +882,7 @@
         { onConflict: 'child_id,roll_date' }
       );
       const errorBox=document.querySelector('#rollCallError');
-      if(error){errorBox.textContent='儲存失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return false;}
+      if(error){errorBox.textContent=`儲存失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return false;}
       errorBox.classList.remove('show');
       rollCallToday.set(childId, status);
       return true;
@@ -895,7 +895,7 @@
       const rows=kids.map(child=>({ child_id: child.id, roll_date: dateKey, status: '全到', teacher_id: currentTeacher.id }));
       const { error } = await sb.from('roll_call_records').upsert(rows, { onConflict: 'child_id,roll_date' });
       const errorBox=document.querySelector('#rollCallError');
-      if(error){errorBox.textContent='儲存失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      if(error){errorBox.textContent=`儲存失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return;}
       errorBox.classList.remove('show');
       kids.forEach(child=>rollCallToday.set(child.id, '全到'));
       drawRollCallList();
