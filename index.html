@@ -876,15 +876,16 @@
       document.querySelector('#rollCallSickLeaveCount').textContent=counts['病假'];
     }
     async function saveRollCallStatus(childId, status){
-      if(!currentTeacher) return;
+      if(!currentTeacher) return false;
       const { error } = await sb.from('roll_call_records').upsert(
         { child_id: childId, roll_date: dateKey, status, teacher_id: currentTeacher.id },
         { onConflict: 'child_id,roll_date' }
       );
       const errorBox=document.querySelector('#rollCallError');
-      if(error){errorBox.textContent='儲存失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      if(error){errorBox.textContent='儲存失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return false;}
       errorBox.classList.remove('show');
       rollCallToday.set(childId, status);
+      return true;
     }
     document.querySelector('#rollCallClass').addEventListener('change', drawRollCallList);
     document.querySelector('#rollCallAllPresentButton').addEventListener('click', async ()=>{
@@ -904,8 +905,8 @@
       if(!chip) return;
       const mode=document.querySelector('input[name="rollCallMode"]:checked')?.value || '未到';
       const childId=chip.dataset.childId;
-      await saveRollCallStatus(childId, mode);
-      chip.className=`rollcall-chip ${mode}`;
+      const ok=await saveRollCallStatus(childId, mode);
+      if(ok) chip.className=`rollcall-chip ${mode}`;
       updateRollCallStats();
     });
 
