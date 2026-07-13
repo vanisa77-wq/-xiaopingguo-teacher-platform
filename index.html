@@ -176,6 +176,10 @@
         </div>
       </section>
       <section id="leave" class="view">
+        <div class="card" id="leaveApprovedShareCard" hidden>
+          <h2>請假已核准</h2>
+          <div id="leaveApprovedShareList"></div>
+        </div>
         <div class="card">
           <h2>請假看板</h2>
           <div class="filter" style="justify-content:space-between;">
@@ -257,7 +261,7 @@
           <p class="sub" id="rollCallDate" style="margin-bottom:6px;"></p>
           <div style="font-size:13px;color:var(--muted);line-height:1.8;">
             應到 <b id="rollCallExpectedCount" style="color:var(--red);">0</b>・
-            全到 <b id="rollCallPresentCount" style="color:var(--red);">0</b>・
+            已到 <b id="rollCallPresentCount" style="color:var(--red);">0</b>・
             未到 <b id="rollCallNotArrivedCount" style="color:var(--red);">0</b>・
             晚到 <b id="rollCallLateCount" style="color:var(--red);">0</b>・
             事假 <b id="rollCallPersonalLeaveCount" style="color:var(--red);">0</b>・
@@ -277,6 +281,8 @@
           </div>
           <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
           <div id="rollCallError" class="error-box"></div>
+          <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">📋 分享點名結果到群組</button>
+          <div id="rollCallShareSuccess" class="success"></div>
         </div>
       </section>
       <section id="incident" class="view">
@@ -386,7 +392,7 @@
           <div class="card">
             <h2>今日班級點名總覽</h2>
             <p class="sub" id="rollCallOverviewDate"></p>
-            <table><thead><tr><th>班級</th><th>應到</th><th>全到</th><th>未到</th><th>晚到</th><th>事假</th><th>病假</th><th>狀態</th></tr></thead><tbody id="rollCallOverviewRows"></tbody></table>
+            <table><thead><tr><th>班級</th><th>應到</th><th>已到</th><th>未到</th><th>晚到</th><th>事假</th><th>病假</th><th>狀態</th></tr></thead><tbody id="rollCallOverviewRows"></tbody></table>
           </div>
           <div class="card wide">
             <h2>事件通報清單</h2>
@@ -516,6 +522,7 @@
       if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
       drawAttendance();
       loadLeaveEntitlement();
+      loadMyApprovedUnshared();
       drawChildDropdowns();
     }
 
@@ -567,6 +574,18 @@
     }
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
+    // ===== 發送訊息到目前所在的 LINE 群組／聊天室（免費，不使用官方帳號推播額度） =====
+    // 只有從群組／多人聊天室開啟本頁面時才能送出；一般一對一聊天或外部瀏覽器會靜默略過。
+    async function notifyGroupChat(text){
+      try{
+        if(!liff.isInClient()) return;
+        const context=liff.getContext();
+        if(!context || (context.type!=='group' && context.type!=='room')) return;
+        await liff.sendMessages([{ type:'text', text }]);
+      }catch(error){
+        console.error('發送到聊天室失敗：', error);
+      }
+    }
     // ===== 圖文選單深連結：例如 ?view=attendance 開起來直接跳到指定頁籤 =====
     const VALID_VIEWS=['teacher','attendance','leave','childLeave','rollCall','incident','director'];
     (function captureRequestedView(){
@@ -807,6 +826,8 @@
       if(error){errorBox.textContent='登記失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
+      const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
+      notifyGroupChat(`👶 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
@@ -909,6 +930,34 @@
       if(ok) chip.className=`rollcall-chip ${mode}`;
       updateRollCallStats();
     });
+    document.querySelector('#rollCallShareButton').addEventListener('click', ()=>{
+      const classId=document.querySelector('#rollCallClass').value;
+      const className=document.querySelector('#rollCallClass').selectedOptions[0]?.textContent || '';
+      const dateLabel=document.querySelector('#rollCallDate').textContent;
+      const kids=sortedKidsForClass(classId);
+      const byStatus={'已到':[],'未到':[],'晚到':[],'事假':[],'病假':[]};
+      kids.forEach(child=>{
+        const status=rollCallToday.get(child.id) || '未到';
+        const label=status==='全到' ? '已到' : status;
+        (byStatus[label]||(byStatus[label]=[])).push(child.name);
+      });
+      const nameLines=Object.entries(byStatus)
+        .filter(([,names])=>names.length)
+        .map(([label,names])=>`${label}：${names.join('、')}`)
+        .join('\n');
+      const text=`📋 ${className} 點名完成\n${dateLabel}\n`
+        +`應到${document.querySelector('#rollCallExpectedCount').textContent}・`
+        +`已到${document.querySelector('#rollCallPresentCount').textContent}・`
+        +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
+        +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
+        +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
+        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}\n\n${nameLines}`;
+      notifyGroupChat(text);
+      const successBox=document.querySelector('#rollCallShareSuccess');
+      successBox.textContent='已分享到群組。';
+      successBox.classList.add('show');
+      setTimeout(()=>successBox.classList.remove('show'), 3000);
+    });
 
     // ===== 事件通報 =====
     document.querySelector('#incidentOccurredAt').value = new Date(Date.now() - today.getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -955,6 +1004,39 @@
     // ===== 請假看板（行事曆） =====
     let leaveCalendarYear = today.getFullYear();
     let leaveCalendarMonth = today.getMonth()+1; // 1-12
+    async function loadMyApprovedUnshared(){
+      if(!currentTeacher) return;
+      const card=document.querySelector('#leaveApprovedShareCard');
+      const list=document.querySelector('#leaveApprovedShareList');
+      const { data, error } = await sb
+        .from('leave_requests')
+        .select('id, leave_type, start_date, end_date, days')
+        .eq('teacher_id', currentTeacher.id)
+        .eq('status','approved')
+        .is('shared_to_group_at', null)
+        .order('decided_at', { ascending:false });
+      if(error){console.error('讀取已核准請假失敗：',error);card.hidden=true;return;}
+      const rows=data||[];
+      if(!rows.length){card.hidden=true;list.innerHTML='';return;}
+      card.hidden=false;
+      list.innerHTML=rows.map(r=>`
+        <div class="card" style="margin:0 0 10px;padding:12px;">
+          <p class="sub" style="margin:0 0 8px;">主任已核准您的${r.leave_type}申請：${r.start_date} ～ ${r.end_date}（共 ${r.days} 天）</p>
+          <button class="secondary" type="button" data-share-id="${r.id}" style="width:auto;padding:8px 14px;">收到，通知群組</button>
+        </div>
+      `).join('');
+      list.querySelectorAll('[data-share-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          const record=rows.find(r=>r.id===button.dataset.shareId);
+          if(!record) return;
+          await notifyGroupChat(`✅ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${record.start_date} ～ ${record.end_date}（共 ${record.days} 天）`);
+          const { error: updateError } = await sb.from('leave_requests').update({ shared_to_group_at: new Date().toISOString() }).eq('id', record.id);
+          if(updateError) console.error('標記已分享失敗：', updateError);
+          loadMyApprovedUnshared();
+          loadLeaveBoard();
+        });
+      });
+    }
     async function loadLeaveBoard(){
       const daysInMonth = new Date(leaveCalendarYear, leaveCalendarMonth, 0).getDate();
       const monthStart = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-01`;
