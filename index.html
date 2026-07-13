@@ -943,6 +943,7 @@
       const leaveTypeOrder={'特休':1,'事假':2,'病假':2,'提早下班':4};
       const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','提早下班':'early'};
       const monthHolidays=HOLIDAYS_BY_MONTH[`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}`]||[];
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dayRecords=records
@@ -950,7 +951,9 @@
           .sort((a,b)=>(leaveTypeOrder[a.leave_type]||3)-(leaveTypeOrder[b.leave_type]||3));
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
         const isHoliday=monthHolidays.includes(dateKeyOfDay);
-        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum${isHoliday?' holiday':''}">${d}</div>${pills}</div>`;
+        const closureLabel=CLOSURE_LABELS[dateKeyOfDay];
+        const closureHtml=closureLabel?`<span class="leave-cal-daynum holiday" style="display:block;font-size:10px;">${closureLabel}</span>`:'';
+        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum${isHoliday?' holiday':''}">${d}</div>${closureHtml}${pills}</div>`;
       }
       grid.innerHTML=html;
     }
