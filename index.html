@@ -305,6 +305,7 @@
           <h2>今日點名</h2>
           <p class="sub">先點選下方狀態，再點小朋友的名字即可標記，會立即儲存。</p>
           <div id="rollCallExistingNotice" class="success" style="background:#fff2da;color:#8a6416;"></div>
+          <div id="rollCallMismatchNotice" class="success" style="background:#fbe1e6;color:#a34a63;"></div>
           <button id="rollCallAllPresentButton" class="primary" type="button">全到（全班標記為已到）</button>
           <div class="choices" id="rollCallModeChoices" style="grid-template-columns:repeat(5,1fr);margin-top:14px;">
             <label><input type="radio" name="rollCallMode" value="全到"><span>已到</span></label>
@@ -450,6 +451,9 @@
             <h2>今日班級點名總覽</h2>
             <p class="sub" id="rollCallOverviewDate"></p>
             <table><thead><tr><th>班級</th><th>應到</th><th>已到</th><th>未到</th><th>晚到</th><th>事假</th><th>病假</th><th>狀態</th></tr></thead><tbody id="rollCallOverviewRows"></tbody></table>
+            <h2 style="margin-top:18px;">點名與請假登記不一致</h2>
+            <p class="sub">比對今日每位幼兒最新的點名狀態與幼兒請假看板登記，列出兜不起來的地方，可能是老師點錯名或忘記登記請假。</p>
+            <div id="rollCallMismatchList"></div>
           </div>
           <div class="card wide">
             <h2>事件通報清單</h2>
@@ -1046,18 +1050,26 @@
 
     // ===== 班級點點名 =====
     let rollCallToday = new Map(); // child_id -> status
+    let childLeaveTodayForRollCall = new Map(); // child_id -> leave_type，用於點名時的請假看板比對
     async function loadRollCallToday(classId){
       const kids=activeChildren.filter(child=>child.class_id===classId);
       const notice=document.querySelector('#rollCallExistingNotice');
-      if(!kids.length){ rollCallToday=new Map(); notice.classList.remove('show'); return; }
-      const { data, error } = await sb
-        .from('roll_call_records')
-        .select('child_id, status, teacher_id, teachers(name)')
-        .eq('roll_date', dateKey)
-        .in('child_id', kids.map(k=>k.id));
-      if(error){console.error('讀取今日點名紀錄失敗：',error);return;}
-      rollCallToday = new Map((data||[]).map(r=>[r.child_id, r.status]));
-      const records=data||[];
+      document.querySelector('#rollCallMismatchNotice').classList.remove('show');
+      if(!kids.length){ rollCallToday=new Map(); childLeaveTodayForRollCall=new Map(); notice.classList.remove('show'); return; }
+      const [rollCallResult, leaveResult] = await Promise.all([
+        sb.from('roll_call_records')
+          .select('child_id, status, teacher_id, teachers(name)')
+          .eq('roll_date', dateKey)
+          .in('child_id', kids.map(k=>k.id)),
+        sb.from('child_leave_requests')
+          .select('child_id, leave_type')
+          .lte('start_date', dateKey).gte('end_date', dateKey)
+          .in('child_id', kids.map(k=>k.id)),
+      ]);
+      if(rollCallResult.error){console.error('讀取今日點名紀錄失敗：',rollCallResult.error);return;}
+      rollCallToday = new Map((rollCallResult.data||[]).map(r=>[r.child_id, r.status]));
+      childLeaveTodayForRollCall = new Map((leaveResult.data||[]).map(r=>[r.child_id, r.leave_type]));
+      const records=rollCallResult.data||[];
       if(records.length){
         const teacherNames=[...new Set(records.map(r=>r.teachers?r.teachers.name:null).filter(Boolean))];
         notice.textContent = `提醒：此班級今日已有點名紀錄（${teacherNames.join('、')}老師），共 ${records.length} 筆，若已點過請確認是否需要修改。`;
@@ -1131,6 +1143,19 @@
       const ok=await saveRollCallStatus(childId, mode);
       if(ok) chip.className=`rollcall-chip ${mode}`;
       updateRollCallStats();
+      const mismatchNotice=document.querySelector('#rollCallMismatchNotice');
+      const leaveType=childLeaveTodayForRollCall.get(childId);
+      const isLeaveMode = mode==='事假' || mode==='病假';
+      const childName=chip.textContent.replace(/^\d+\.\s*/,'');
+      if(isLeaveMode && !leaveType){
+        mismatchNotice.textContent=`提醒：${childName} 標記為「${mode}」，但幼兒請假看板沒有登記請假，請確認是否需要幫忙補登記。`;
+        mismatchNotice.classList.add('show');
+      } else if(!isLeaveMode && leaveType){
+        mismatchNotice.textContent=`提醒：${childName} 幼兒請假看板已登記「${leaveType}」，但點名標記為「${mode}」，請確認是否點錯。`;
+        mismatchNotice.classList.add('show');
+      } else {
+        mismatchNotice.classList.remove('show');
+      }
     });
     document.querySelector('#rollCallShareButton').addEventListener('click', ()=>{
       const classId=document.querySelector('#rollCallClass').value;
@@ -1617,13 +1642,14 @@
     // ===== 主任查看：今日班級點名總覽 =====
     async function loadRollCallOverview(){
       document.querySelector('#rollCallOverviewDate').textContent=dateText;
-      const { data, error } = await sb
-        .from('roll_call_records')
-        .select('child_id, status, children(class_id)')
-        .eq('roll_date', dateKey);
+      const [rollCallResult, leaveResult] = await Promise.all([
+        sb.from('roll_call_records').select('child_id, status, children(name, class_id)').eq('roll_date', dateKey),
+        sb.from('child_leave_requests').select('child_id, leave_type').lte('start_date', dateKey).gte('end_date', dateKey),
+      ]);
       const rowsBody=document.querySelector('#rollCallOverviewRows');
-      if(error){console.error('讀取今日點名失敗：',error);rowsBody.innerHTML='';return;}
-      const records=data||[];
+      const mismatchBox=document.querySelector('#rollCallMismatchList');
+      if(rollCallResult.error){console.error('讀取今日點名失敗：',rollCallResult.error);rowsBody.innerHTML='';return;}
+      const records=rollCallResult.data||[];
       const rows=allClasses.filter(c=>c.is_active).map(cls=>{
         const classRecords=records.filter(r=>r.children && r.children.class_id===cls.id);
         const totalKids=activeChildren.filter(c=>c.class_id===cls.id).length;
@@ -1637,6 +1663,22 @@
         return `<tr><td>${cls.name}</td><td>${totalKids}</td><td>${present}</td><td>${notArrived}</td><td>${late}</td><td>${personalLeave}</td><td>${sickLeave}</td><td>${statusPill}</td></tr>`;
       }).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="8">目前沒有班級資料。</td></tr>';
+
+      // ===== 點名狀態 vs 幼兒請假看板 比對 =====
+      if(leaveResult.error){console.error('讀取幼兒請假看板失敗：',leaveResult.error);mismatchBox.innerHTML='';return;}
+      const leaveByChild=new Map((leaveResult.data||[]).map(r=>[r.child_id, r.leave_type]));
+      const mismatches=records.filter(r=>r.children).map(r=>{
+        const leaveType=leaveByChild.get(r.child_id);
+        const isLeaveStatus = r.status==='事假' || r.status==='病假';
+        if(isLeaveStatus && !leaveType){
+          return `<div class="teacher-row-code">・${r.children.name}：點名標記「${r.status}」，但幼兒請假看板<b>未登記</b>請假</div>`;
+        }
+        if(!isLeaveStatus && leaveType){
+          return `<div class="teacher-row-code">・${r.children.name}：幼兒請假看板已登記「${leaveType}」，但點名標記為「${r.status}」</div>`;
+        }
+        return null;
+      }).filter(Boolean);
+      mismatchBox.innerHTML = mismatches.length ? mismatches.join('') : '<p class="sub">今日目前沒有發現不一致的地方。</p>';
     }
 
     // ===== 主任查看：事件通報清單 =====
