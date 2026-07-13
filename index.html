@@ -940,7 +940,8 @@
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
-      notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}\n登記老師：${currentTeacher.name}老師`);
+      const dateLine = startDate===endDate ? startDate : `${startDate} ～ ${endDate}`;
+      notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${dateLine}${reason?`\n事由：${reason}`:''}\n登記：${currentTeacher.name}老師`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
