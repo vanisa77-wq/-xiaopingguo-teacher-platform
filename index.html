@@ -314,7 +314,7 @@
           </div>
           <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
           <div id="rollCallError" class="error-box"></div>
-          <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">📋 分享點名結果到群組</button>
+          <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">▸ 分享點名結果到群組</button>
           <div id="rollCallShareSuccess" class="success"></div>
         </div>
       </section>
@@ -919,7 +919,7 @@
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
-      notifyGroupChat(`📝 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}`);
+      notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${startDate} ～ ${endDate}${reason?`\n事由：${reason}`:''}`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
@@ -1084,7 +1084,7 @@
         .filter(([,names])=>names.length)
         .map(([label,names])=>`${label}：${names.map((name,i)=>`${i+1}.${name}`).join(' ')}`)
         .join('\n');
-      const text=`📋 ${className} 點名完成\n${dateLabel}\n`
+      const text=`▸ ${className} 點名完成\n${dateLabel}\n`
         +`應到${document.querySelector('#rollCallExpectedCount').textContent}・`
         +`已到${document.querySelector('#rollCallPresentCount').textContent}・`
         +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
@@ -1171,8 +1171,8 @@
           const record=rows.find(r=>r.id===button.dataset.shareId);
           if(!record) return;
           const text = record.leave_type==='提早下班'
-            ? `✅ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${record.start_date}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
-            : `✅ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${record.start_date} ～ ${record.end_date}（共 ${record.days} 天）`;
+            ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${record.start_date}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
+            : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${record.start_date} ～ ${record.end_date}（共 ${record.days} 天）`;
           await notifyGroupChat(text);
           const { error: updateError } = await sb.from('leave_requests').update({ shared_to_group_at: new Date().toISOString() }).eq('id', record.id);
           if(updateError) console.error('標記已分享失敗：', updateError);
