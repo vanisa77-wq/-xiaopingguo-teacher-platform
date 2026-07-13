@@ -88,6 +88,7 @@
     .leave-cal-day.today { background:#fbf8f5; border-color:var(--coral); }
     .leave-cal-daynum { font-size:12px; font-weight:700; color:var(--muted); }
     .leave-cal-day.today .leave-cal-daynum { color:var(--red); }
+    .leave-cal-daynum.holiday { color:var(--red); }
     .leave-cal-pill { display:block; margin-top:2px; padding:2px 3px; border-radius:6px; font-size:10px; line-height:1.35; white-space:normal; overflow:hidden; word-break:break-all; text-align:center; }
     .leave-cal-pill.annual { background:#e3f3d8; color:#3f6b1a; }
     .leave-cal-pill.personal { background:#dbe9fb; color:#2b5a99; }
@@ -905,6 +906,19 @@
       document.querySelector('#incidentForm').reset();
       document.querySelector('#incidentOccurredAt').value = new Date(Date.now() - today.getTimezoneOffset()*60000).toISOString().slice(0,16);
     });
+    // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
+    // 週六日本來就會自動排除，不用重複列在這裡。之後若有官方調整或本中心臨時休園日，仍可在畫面上手動增修。
+    const HOLIDAYS_BY_MONTH = {
+      '2026-01': ['2026-01-01'],
+      '2026-02': ['2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27'],
+      '2026-04': ['2026-04-03','2026-04-06'],
+      '2026-05': ['2026-05-01'],
+      '2026-06': ['2026-06-19'],
+      '2026-07': ['2026-07-29','2026-07-30','2026-07-31'],
+      '2026-09': ['2026-09-25','2026-09-28'],
+      '2026-10': ['2026-10-09','2026-10-26'],
+      '2026-12': ['2026-12-25'],
+    };
     // ===== 請假看板（行事曆） =====
     let leaveCalendarYear = today.getFullYear();
     let leaveCalendarMonth = today.getMonth()+1; // 1-12
@@ -926,12 +940,17 @@
       const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
       let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
       for(let i=0;i<firstWeekday;i++) html+='<div class="leave-cal-day empty"></div>';
+      const leaveTypeOrder={'特休':1,'事假':2,'病假':2,'提早下班':4};
+      const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','提早下班':'early'};
+      const monthHolidays=HOLIDAYS_BY_MONTH[`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}`]||[];
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-        const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
-        const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','提早下班':'early'};
+        const dayRecords=records
+          .filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay)
+          .sort((a,b)=>(leaveTypeOrder[a.leave_type]||3)-(leaveTypeOrder[b.leave_type]||3));
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
-        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum">${d}</div>${pills}</div>`;
+        const isHoliday=monthHolidays.includes(dateKeyOfDay);
+        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum${isHoliday?' holiday':''}">${d}</div>${pills}</div>`;
       }
       grid.innerHTML=html;
     }
@@ -1327,18 +1346,6 @@
     });
 
     // ===== 月報表匯出（老師體溫月報表／有症狀回報紀錄／免填日期／主任摘要） =====
-    // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
-    // 週六日本來就會自動排除，不用重複列在這裡。之後若有官方調整或本中心臨時休園日，仍可在畫面上手動增修。
-    const HOLIDAYS_BY_MONTH = {
-      '2026-01': ['2026-01-01'],
-      '2026-02': ['2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27'],
-      '2026-04': ['2026-04-03','2026-04-06'],
-      '2026-05': ['2026-05-01'],
-      '2026-06': ['2026-06-19'],
-      '2026-09': ['2026-09-25','2026-09-28'],
-      '2026-10': ['2026-10-09','2026-10-26'],
-      '2026-12': ['2026-12-25'],
-    };
     document.querySelector('#reportMonth').addEventListener('change', e=>{
       const holidaysInput=document.querySelector('#reportHolidays');
       if(holidaysInput.value.trim()) return; // 已經手動輸入過的內容不覆蓋
