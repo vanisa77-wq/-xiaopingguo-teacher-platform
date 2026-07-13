@@ -482,10 +482,9 @@
           </div>
           <div class="card">
             <h2>其他紀錄匯出</h2>
-            <p class="sub">依月份分別匯出幼兒點名、事件通報、職務代理紀錄（各自獨立檔案）。</p>
+            <p class="sub">依月份分別匯出事件通報、職務代理紀錄（各自獨立檔案）。</p>
             <label for="otherExportMonth">選擇月份</label>
             <input id="otherExportMonth" type="month" />
-            <button id="generateRollCallExportButton" class="secondary" type="button" style="margin-top:10px;">產生並下載幼兒點名紀錄</button>
             <button id="generateIncidentExportButton" class="secondary" type="button" style="margin-top:10px;">產生並下載事件通報紀錄</button>
             <button id="generateHandoverExportButton" class="secondary" type="button" style="margin-top:10px;">產生並下載職務代理紀錄</button>
             <div id="otherExportMessage" class="success"></div>
@@ -2054,34 +2053,6 @@
       link.click();
       URL.revokeObjectURL(url);
     }
-    async function generateRollCallExport(){
-      const messageBox=document.querySelector('#otherExportMessage');
-      const errorBox=document.querySelector('#otherExportError');
-      messageBox.classList.remove('show'); errorBox.classList.remove('show');
-      const range=getOtherExportMonthRange();
-      if(!range){errorBox.textContent='請先選擇月份。';errorBox.classList.add('show');return;}
-      const { data, error } = await sb
-        .from('child_leave_requests')
-        .select('start_date, end_date, leave_type, reason, children(name, class_id), teachers(name)')
-        .lte('start_date', range.monthEnd).gte('end_date', range.monthStart)
-        .order('start_date');
-      if(error){console.error(error);errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;}
-      const rows=[
-        ['開始日期','結束日期','班級','幼兒','假別','事由','登記老師'],
-        ...(data||[]).map(r=>[
-          toROC(r.start_date),
-          toROC(r.end_date),
-          r.children ? classNameById(r.children.class_id) : '',
-          r.children?r.children.name:'',
-          r.leave_type,
-          r.reason || '',
-          r.teachers?r.teachers.name:'',
-        ]),
-      ];
-      await downloadSingleSheetExcel('小蘋果幼兒點名紀錄','幼兒點名紀錄', rows, [12,12,10,10,8,20,10], range.year, range.month);
-      messageBox.textContent=`已產生 ${range.year-1911} 年 ${range.month} 月的幼兒點名紀錄，請查看下載的檔案。`;
-      messageBox.classList.add('show');
-    }
     async function generateIncidentExport(){
       const messageBox=document.querySelector('#otherExportMessage');
       const errorBox=document.querySelector('#otherExportError');
@@ -2144,7 +2115,6 @@
       messageBox.textContent=`已產生 ${range.year-1911} 年 ${range.month} 月的職務代理紀錄，請查看下載的檔案。`;
       messageBox.classList.add('show');
     }
-    document.querySelector('#generateRollCallExportButton').addEventListener('click',()=>{ generateRollCallExport().catch(err=>{console.error(err);document.querySelector('#otherExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#otherExportError').classList.add('show');}); });
     document.querySelector('#generateIncidentExportButton').addEventListener('click',()=>{ generateIncidentExport().catch(err=>{console.error(err);document.querySelector('#otherExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#otherExportError').classList.add('show');}); });
     document.querySelector('#generateHandoverExportButton').addEventListener('click',()=>{ generateHandoverExport().catch(err=>{console.error(err);document.querySelector('#otherExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#otherExportError').classList.add('show');}); });
 
