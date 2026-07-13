@@ -842,9 +842,9 @@
       await loadRollCallToday(classId);
       const kids=sortedKidsForClass(classId);
       const list=document.querySelector('#rollCallList');
-      list.innerHTML = kids.map(child=>{
+      list.innerHTML = kids.map((child,index)=>{
         const status=rollCallToday.get(child.id) || '未到';
-        return `<div class="rollcall-chip ${status}" data-child-id="${child.id}">${child.seq_no||''}. ${child.name}</div>`;
+        return `<div class="rollcall-chip ${status}" data-child-id="${child.id}">${index+1}. ${child.name}</div>`;
       }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
       updateRollCallStats();
     }
