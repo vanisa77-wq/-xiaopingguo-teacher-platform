@@ -207,6 +207,7 @@
             <option value="特休">特休</option>
             <option value="事假">事假</option>
             <option value="病假">病假</option>
+            <option value="提早下班">提早下班</option>
             <option value="其他">其他</option>
           </select>
           <label for="leaveStart">開始日期 <span class="required">＊</span></label>
@@ -229,9 +230,19 @@
       </section>
       <section id="childLeave" class="view">
         <div class="card">
-          <h2>本月幼兒請假清單</h2>
-          <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="childLeaveRows"></tbody></table>
+          <h2>幼兒請假看板</h2>
+          <div class="filter" style="justify-content:space-between;">
+            <button id="childLeaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
+            <div id="childLeaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
+            <button id="childLeaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
+          </div>
+          <div id="childLeaveCalendarGrid" class="leave-calendar"></div>
           <button id="toggleChildLeaveFormButton" class="secondary" type="button" style="margin-top:16px;">＋ 新增幼兒請假登記</button>
+        </div>
+        <div class="card">
+          <h2>本月幼兒請假清單</h2>
+          <p class="sub">登記錯誤可直接刪除該筆紀錄，再重新登記一次正確的內容。</p>
+          <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th><th></th></tr></thead><tbody id="childLeaveRows"></tbody></table>
         </div>
         <form id="childLeaveForm" class="card" hidden>
           <h2>登記幼兒請假</h2>
@@ -574,14 +585,15 @@
     }
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
-    // ===== 發送訊息到目前所在的 LINE 群組／聊天室（免費，不使用官方帳號推播額度） =====
-    // 只有從群組／多人聊天室開啟本頁面時才能送出；一般一對一聊天或外部瀏覽器會靜默略過。
+    // ===== 透過官方帳號主動推播到「小蘋果smithapple」群組 =====
+    // 不管老師從哪裡打開這個網頁都會送到，訊息也會留在 LINE Official Account Manager 的聊天室紀錄裡。
     async function notifyGroupChat(text){
       try{
-        if(!liff.isInClient()) return;
-        const context=liff.getContext();
-        if(!context || (context.type!=='group' && context.type!=='room')) return;
-        await liff.sendMessages([{ type:'text', text }]);
+        await fetch(`${SUPABASE_URL}/functions/v1/notify-line`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+          body: JSON.stringify({ text }),
+        });
       }catch(error){
         console.error('發送到聊天室失敗：', error);
       }
@@ -831,18 +843,61 @@
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
+    let childLeaveCalendarYear = today.getFullYear();
+    let childLeaveCalendarMonth = today.getMonth()+1; // 1-12
     async function loadChildLeaveBoard(){
-      const monthStart = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-01`;
+      const daysInMonth = new Date(childLeaveCalendarYear, childLeaveCalendarMonth, 0).getDate();
+      const monthStart = `${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-01`;
+      const monthEnd = `${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
+      document.querySelector('#childLeaveCalMonthLabel').textContent = `${childLeaveCalendarYear-1911}年${childLeaveCalendarMonth}月`;
       const { data, error } = await sb
         .from('child_leave_requests')
-        .select('leave_type, start_date, end_date, children(name)')
+        .select('id, leave_type, start_date, end_date, children(name)')
+        .lte('start_date', monthEnd)
         .gte('end_date', monthStart)
         .order('start_date');
+      const grid=document.querySelector('#childLeaveCalendarGrid');
       const rowsBody=document.querySelector('#childLeaveRows');
-      if(error){console.error('讀取幼兒請假清單失敗：',error);rowsBody.innerHTML='';return;}
-      const rows=(data||[]).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${r.start_date} ～ ${r.end_date}</td></tr>`).join('');
-      rowsBody.innerHTML=rows || '<tr><td colspan="3">本月尚無幼兒請假紀錄。</td></tr>';
+      if(error){
+        console.error('讀取幼兒請假清單失敗：',error);
+        grid.innerHTML='<p class="sub">目前無法讀取，請稍後再試。</p>';
+        rowsBody.innerHTML='';
+        return;
+      }
+      const records=data||[];
+      const childLeaveTypeClass={'事假':'personal','病假':'sick','其他':'other'};
+      // ===== 月曆 =====
+      const firstWeekday=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, 1).getDay();
+      const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+      let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
+      for(let i=0;i<firstWeekday;i++) html+='<div class="leave-cal-day empty"></div>';
+      for(let d=1; d<=daysInMonth; d++){
+        const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
+        const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
+        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum">${d}</div>${pills}</div>`;
+      }
+      grid.innerHTML=html;
+      // ===== 清單（含刪除，方便更正登記錯誤） =====
+      const rows=records.map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${r.start_date} ～ ${r.end_date}</td><td><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="4">本月尚無幼兒請假紀錄。</td></tr>';
+      rowsBody.querySelectorAll('[data-delete-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          if(!confirm('確定要刪除這筆幼兒請假紀錄嗎？')) return;
+          const { error: deleteError } = await sb.from('child_leave_requests').delete().eq('id', button.dataset.deleteId);
+          if(deleteError){alert('刪除失敗，請確認網路連線後再試一次。');console.error(deleteError);return;}
+          loadChildLeaveBoard();
+        });
+      });
     }
+    document.querySelector('#childLeaveCalPrev').addEventListener('click',()=>{
+      childLeaveCalendarMonth--; if(childLeaveCalendarMonth<1){childLeaveCalendarMonth=12;childLeaveCalendarYear--;}
+      loadChildLeaveBoard();
+    });
+    document.querySelector('#childLeaveCalNext').addEventListener('click',()=>{
+      childLeaveCalendarMonth++; if(childLeaveCalendarMonth>12){childLeaveCalendarMonth=1;childLeaveCalendarYear++;}
+      loadChildLeaveBoard();
+    });
     loadChildLeaveBoard();
     document.querySelector('#toggleChildLeaveFormButton').addEventListener('click',()=>{
       const form=document.querySelector('#childLeaveForm');
