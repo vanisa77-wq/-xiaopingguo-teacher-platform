@@ -490,7 +490,27 @@
 
     const today = new Date();
     const dateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; // 用本機（台灣）日期，不要用 UTC，避免半夜 0~8 點日期算錯
-    const dateText = today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+    // ===== 民國年顯示用的日期格式化工具（僅影響畫面顯示文字，資料庫與 <input type=date> 仍為西元） =====
+    const ROC_WEEKDAYS=['日','一','二','三','四','五','六'];
+    function toROC(dateStr){ // 'YYYY-MM-DD' -> '115/07/13'
+      if(!dateStr) return '';
+      const [y,m,d]=dateStr.split('-');
+      return `${Number(y)-1911}/${m}/${d}`;
+    }
+    function toROCFull(dateObj){ // Date -> '115年7月13日星期一'
+      return `${dateObj.getFullYear()-1911}年${dateObj.getMonth()+1}月${dateObj.getDate()}日星期${ROC_WEEKDAYS[dateObj.getDay()]}`;
+    }
+    function toROCDateTime(isoString){ // ISO timestamp -> '115/07/13 14:30'
+      if(!isoString) return '';
+      const d=new Date(isoString);
+      const time=d.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+      return `${d.getFullYear()-1911}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${time}`;
+    }
+    function toROCTimeOnly(isoString){ // ISO timestamp -> 'HH:mm'（日期通常已在同一列顯示，時間欄位不用重複年月日）
+      if(!isoString) return '';
+      return new Date(isoString).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+    }
+    const dateText = toROCFull(today);
     document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText; document.querySelector('#attendanceDirectorDate').textContent = dateText;
 
     // 老師名單改為從 Supabase 動態讀取，老師到職/離職時主任可直接在「主任查看」管理，不用改程式碼
@@ -641,7 +661,7 @@
       document.querySelector('#leaveEntitled').textContent=entitled;
       document.querySelector('#leaveUsed').textContent=used;
       document.querySelector('#leaveRemaining').textContent=Math.max(entitled-used,0);
-      document.querySelector('#leaveHireNote').textContent=`到職日：${currentTeacher.hire_date}（本年度特休週期自 ${cycleStartKey} 起算）`;
+      document.querySelector('#leaveHireNote').textContent=`到職日：${toROC(currentTeacher.hire_date)}（本年度特休週期自 ${toROC(cycleStartKey)} 起算）`;
     }
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
@@ -896,8 +916,8 @@
       });
       if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent = isEarlyLeave
-        ? `已送出 提早下班 申請（${startDate}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
-        : `已送出 ${leaveType} 申請（${startDate} ～ ${endDate}，共 ${days} 天），請等候主任審核。`;
+        ? `已送出 提早下班 申請（${toROC(startDate)}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
+        : `已送出 ${leaveType} 申請（${toROC(startDate)} ～ ${toROC(endDate)}，共 ${days} 天），請等候主任審核。`;
       successBox.classList.add('show');
       document.querySelector('#leaveForm').reset();
       clearSignature();
@@ -925,7 +945,7 @@
         .gte('end_date', startDate);
       if(overlapping && overlapping.length){
         const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '這位幼兒';
-        const summary=overlapping.map(r=>`${r.leave_type}（${r.start_date} ～ ${r.end_date}）`).join('、');
+        const summary=overlapping.map(r=>`${r.leave_type}（${toROC(r.start_date)} ～ ${toROC(r.end_date)}）`).join('、');
         if(!confirm(`${childName}在這段期間已經登記過請假：${summary}\n確定要再新增一筆嗎？`)) return;
       }
       const { error } = await sb.from('child_leave_requests').insert({
@@ -940,7 +960,7 @@
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
-      const dateLine = startDate===endDate ? startDate : `${startDate} ～ ${endDate}`;
+      const dateLine = startDate===endDate ? toROC(startDate) : `${toROC(startDate)} ～ ${toROC(endDate)}`;
       notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${dateLine}${reason?`\n事由：${reason}`:''}\n登記：${currentTeacher.name}老師`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
@@ -986,7 +1006,7 @@
       }
       grid.innerHTML=html;
       // ===== 清單（含刪除，方便更正登記錯誤） =====
-      const rows=records.map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${r.start_date} ～ ${r.end_date}</td><td><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
+      const rows=records.map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td><td><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">本月尚無幼兒請假紀錄。</td></tr>';
       rowsBody.querySelectorAll('[data-delete-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
@@ -1192,8 +1212,8 @@
       list.innerHTML=rows.map(r=>`
         <div class="card" style="margin:0 0 10px;padding:12px;">
           <p class="sub" style="margin:0 0 8px;">${r.leave_type==='提早下班'
-            ? `主任已核准您的提早下班申請：${r.start_date}・提早 ${r.early_leave_minutes} 分鐘`
-            : `主任已核准您的${r.leave_type}申請：${r.start_date} ～ ${r.end_date}（共 ${r.days} 天）`}</p>
+            ? `主任已核准您的提早下班申請：${toROC(r.start_date)}・提早 ${r.early_leave_minutes} 分鐘`
+            : `主任已核准您的${r.leave_type}申請：${toROC(r.start_date)} ～ ${toROC(r.end_date)}（共 ${r.days} 天）`}</p>
           <button class="secondary" type="button" data-share-id="${r.id}" style="width:auto;padding:8px 14px;">收到，通知群組</button>
         </div>
       `).join('');
@@ -1202,8 +1222,8 @@
           const record=rows.find(r=>r.id===button.dataset.shareId);
           if(!record) return;
           const text = record.leave_type==='提早下班'
-            ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${record.start_date}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
-            : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${record.start_date} ～ ${record.end_date}（共 ${record.days} 天）`;
+            ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${toROC(record.start_date)}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
+            : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${toROC(record.start_date)} ～ ${toROC(record.end_date)}（共 ${record.days} 天）`;
           await notifyGroupChat(text);
           const { error: updateError } = await sb.from('leave_requests').update({ shared_to_group_at: new Date().toISOString() }).eq('id', record.id);
           if(updateError) console.error('標記已分享失敗：', updateError);
@@ -1305,7 +1325,7 @@
         <div class="teacher-row">
           <div>
             <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}${request.leave_type==='提早下班' ? '' : '・'+request.days+'天'}</div>
-            <div class="teacher-row-code">${request.leave_type==='提早下班' ? `${request.start_date}・提早 ${request.early_leave_minutes} 分鐘${request.early_leave_deduct_note ? '・扣抵：'+request.early_leave_deduct_note : ''}` : `${request.start_date} ～ ${request.end_date}${request.reason ? '・'+request.reason : ''}`}</div>
+            <div class="teacher-row-code">${request.leave_type==='提早下班' ? `${toROC(request.start_date)}・提早 ${request.early_leave_minutes} 分鐘${request.early_leave_deduct_note ? '・扣抵：'+request.early_leave_deduct_note : ''}` : `${toROC(request.start_date)} ～ ${toROC(request.end_date)}${request.reason ? '・'+request.reason : ''}`}</div>
             ${request.handover_teacher ? `<div class="teacher-row-code">代理人：${request.handover_teacher.name}老師${request.handover_note ? '・交接事項：'+request.handover_note : ''}</div>` : ''}
             ${request.signature ? `<img src="${request.signature}" alt="簽名" style="height:50px;margin-top:6px;border:1px solid #dfe4d9;border-radius:8px;background:#fff;" />` : ''}
           </div>
@@ -1540,7 +1560,7 @@
       const list=document.querySelector('#childManageList');
       list.innerHTML = allChildren.map(child=>`
         <div class="teacher-row">
-          <div><div class="teacher-row-name">${child.name} ${child.is_active?'':'<span class="pill inactive">已停用</span>'}</div><div class="teacher-row-code">${classNameById(child.class_id)}${child.birth_date?'・'+child.birth_date:''}</div></div>
+          <div><div class="teacher-row-name">${child.name} ${child.is_active?'':'<span class="pill inactive">已停用</span>'}</div><div class="teacher-row-code">${classNameById(child.class_id)}${child.birth_date?'・'+toROC(child.birth_date):''}</div></div>
           <button data-id="${child.id}" data-active="${child.is_active}" class="${child.is_active?'deactivate':'activate'}">${child.is_active?'停用':'啟用'}</button>
         </div>`).join('');
       list.querySelectorAll('button[data-id]').forEach(button=>{
@@ -1579,7 +1599,7 @@
         .limit(50);
       const rowsBody=document.querySelector('#directorChildLeaveRows');
       if(error){console.error('讀取幼兒請假清單失敗：',error);rowsBody.innerHTML='';return;}
-      const rows=(data||[]).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${r.start_date} ～ ${r.end_date}</td></tr>`).join('');
+      const rows=(data||[]).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="3">目前沒有幼兒請假紀錄。</td></tr>';
     }
 
@@ -1623,7 +1643,7 @@
         <div class="teacher-row">
           <div>
             <div class="teacher-row-name">${r.children?r.children.name:''}・${r.incident_type} ${r.status==='resolved'?'<span class="pill">已處理</span>':'<span class="pill warn">未處理</span>'}</div>
-            <div class="teacher-row-code">${new Date(r.occurred_at).toLocaleString('zh-TW',{hour12:false})}${r.description?'・'+r.description:''}${r.handling?'・處理方式：'+r.handling:''}${r.parent_notified?'・已通知家長':'・尚未通知家長'}</div>
+            <div class="teacher-row-code">${toROCDateTime(r.occurred_at)}${r.description?'・'+r.description:''}${r.handling?'・處理方式：'+r.handling:''}${r.parent_notified?'・已通知家長':'・尚未通知家長'}</div>
             ${r.resolved_note ? `<div class="teacher-row-code">結案備註：${r.resolved_note}</div>` : ''}
           </div>
           ${r.status==='open' ? `<button data-id="${r.id}" class="activate">標記已處理</button>` : ''}
@@ -1667,7 +1687,7 @@
         byKey.set(key, entry);
       });
       const rows=[...byKey.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(entry=>
-        `<tr><td>${entry.date}</td><td>${entry.name}老師</td><td>${entry.clockIn||'—'}</td><td>${entry.clockOut||'—'}</td></tr>`
+        `<tr><td>${toROC(entry.date)}</td><td>${entry.name}老師</td><td>${entry.clockIn||'—'}</td><td>${entry.clockOut||'—'}</td></tr>`
       ).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">此區間查無打卡紀錄。</td></tr>';
     });
@@ -1912,12 +1932,12 @@
         ...(teacherLeaveResult.data||[]).map(r=>[
           r.teachers?r.teachers.name:'',
           r.leave_type,
-          r.start_date,
-          r.end_date,
+          toROC(r.start_date),
+          toROC(r.end_date),
           r.leave_type==='提早下班' ? `提早${r.early_leave_minutes}分鐘${r.early_leave_deduct_note?'（扣抵：'+r.early_leave_deduct_note+'）':''}` : `${r.days}天`,
           r.reason || '',
           statusLabel[r.status] || r.status,
-          r.created_at ? new Date(r.created_at).toLocaleString('zh-TW') : '',
+          toROCDateTime(r.created_at),
         ]),
       ];
       const childRows=[
@@ -1925,11 +1945,11 @@
         ...(childLeaveResult.data||[]).map(r=>[
           r.children?r.children.name:'',
           r.leave_type,
-          r.start_date,
-          r.end_date,
+          toROC(r.start_date),
+          toROC(r.end_date),
           r.reason || '',
           r.teachers?r.teachers.name:'',
-          r.created_at ? new Date(r.created_at).toLocaleString('zh-TW') : '',
+          toROCDateTime(r.created_at),
         ]),
       ];
 
@@ -1948,10 +1968,10 @@
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');
       link.href=url;
-      link.download=`小蘋果請假紀錄_${year}年${String(month).padStart(2,'0')}月.xlsx`;
+      link.download=`小蘋果請假紀錄_${year-1911}年${String(month).padStart(2,'0')}月.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
-      messageBox.textContent=`已產生 ${year} 年 ${month} 月的請假紀錄，請查看下載的檔案。`;
+      messageBox.textContent=`已產生 ${year-1911} 年 ${month} 月的請假紀錄，請查看下載的檔案。`;
       messageBox.classList.add('show');
     }
     document.querySelector('#generateLeaveExportButton').addEventListener('click',()=>{ generateLeaveExport().catch(err=>{console.error(err);document.querySelector('#leaveExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#leaveExportError').classList.add('show');}); });
