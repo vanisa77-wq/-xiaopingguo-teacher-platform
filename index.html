@@ -95,7 +95,7 @@
     .leave-cal-pill.sick { background:#fbe1e6; color:#a34a63; }
     .leave-cal-pill.early { background:#ffe6cc; color:#a3591a; }
     .leave-cal-pill.other { background:#fff2da; color:#8a6416; }
-    .rollcall-chip { border:1px solid #dfe4d9; border-radius:10px; padding:8px 2px; text-align:center; font-size:10.5px; font-weight:700; background:#f6f7f3; color:#556; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rollcall-chip { border:1px solid #dfe4d9; border-radius:8px; padding:7px 1px; text-align:center; font-size:13px; font-weight:700; background:#f6f7f3; color:#556; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .rollcall-chip.全到 { background:#e3f3d8; color:#3f6b1a; border-color:#c7e2ac; }
     .rollcall-chip.晚到 { background:#ffe6cc; color:#a3591a; border-color:#f3caa0; }
     .rollcall-chip.事假 { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; }
@@ -254,27 +254,28 @@
         <div class="card">
           <h2>選擇班級</h2>
           <select id="rollCallClass"></select>
-          <p class="sub" id="rollCallDate"></p>
-          <div class="stat-grid">
-            <div class="stat"><b id="rollCallExpectedCount">0</b><span>應到</span></div>
-            <div class="stat"><b id="rollCallPresentCount">0</b><span>全到</span></div>
-            <div class="stat"><b id="rollCallNotArrivedCount">0</b><span>未到</span></div>
-            <div class="stat"><b id="rollCallLateCount">0</b><span>晚到</span></div>
-            <div class="stat"><b id="rollCallPersonalLeaveCount">0</b><span>事假</span></div>
-            <div class="stat"><b id="rollCallSickLeaveCount">0</b><span>病假</span></div>
+          <p class="sub" id="rollCallDate" style="margin-bottom:6px;"></p>
+          <div style="font-size:13px;color:var(--muted);line-height:1.8;">
+            應到 <b id="rollCallExpectedCount" style="color:var(--red);">0</b>・
+            全到 <b id="rollCallPresentCount" style="color:var(--red);">0</b>・
+            未到 <b id="rollCallNotArrivedCount" style="color:var(--red);">0</b>・
+            晚到 <b id="rollCallLateCount" style="color:var(--red);">0</b>・
+            事假 <b id="rollCallPersonalLeaveCount" style="color:var(--red);">0</b>・
+            病假 <b id="rollCallSickLeaveCount" style="color:var(--red);">0</b>
           </div>
         </div>
         <div class="card">
           <h2>今日點名</h2>
           <p class="sub">先點選下方狀態，再點小朋友的名字即可標記，會立即儲存。</p>
           <button id="rollCallAllPresentButton" class="primary" type="button">全到（全班標記為已到）</button>
-          <div class="choices" id="rollCallModeChoices" style="grid-template-columns:repeat(4,1fr);margin-top:14px;">
+          <div class="choices" id="rollCallModeChoices" style="grid-template-columns:repeat(5,1fr);margin-top:14px;">
+            <label><input type="radio" name="rollCallMode" value="全到"><span>已到</span></label>
             <label><input type="radio" name="rollCallMode" value="未到" checked><span>未到</span></label>
             <label><input type="radio" name="rollCallMode" value="晚到"><span>晚到</span></label>
             <label><input type="radio" name="rollCallMode" value="事假"><span>事假</span></label>
             <label><input type="radio" name="rollCallMode" value="病假"><span>病假</span></label>
           </div>
-          <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:16px;"></div>
+          <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
           <div id="rollCallError" class="error-box"></div>
         </div>
       </section>
@@ -452,6 +453,17 @@
       }
     }
 
+    // 班級依幼兒年齡排序（由小到大），不用字母排序
+    const CLASS_ORDER=['貝比兔','寶貝熊','小瓢蟲','小蜜蜂','草原組'];
+    function sortClassesByOrder(classes){
+      return [...classes].sort((a,b)=>{
+        const ia=CLASS_ORDER.indexOf(a.name), ib=CLASS_ORDER.indexOf(b.name);
+        if(ia===-1 && ib===-1) return a.name.localeCompare(b.name);
+        if(ia===-1) return 1;
+        if(ib===-1) return -1;
+        return ia-ib;
+      });
+    }
     // 幼兒/班級名單改為主任在畫面上自行新增管理，不寫死在程式碼或 SQL 版本控制裡
     async function loadChildrenAndClasses(){
       const [classesResult, childrenResult] = await Promise.all([
@@ -459,7 +471,7 @@
         sb.from('children').select('id, class_id, seq_no, name, birth_date, gender, is_active').eq('is_active', true).order('seq_no'),
       ]);
       if(classesResult.error){console.error('讀取班級名單失敗：',classesResult.error);}
-      else activeClasses = classesResult.data || [];
+      else activeClasses = sortClassesByOrder(classesResult.data || []);
       if(childrenResult.error){console.error('讀取幼兒名單失敗：',childrenResult.error);}
       else activeChildren = childrenResult.data || [];
       drawChildDropdowns();
@@ -1175,7 +1187,7 @@
     async function loadAllClasses(){
       const { data, error } = await sb.from('classes').select('id, name, teacher_ids, is_active').order('name');
       if(error){console.error('讀取班級名單失敗：',error);return;}
-      allClasses = data || [];
+      allClasses = sortClassesByOrder(data || []);
       drawClassManageList();
       drawNewClassTeacherChoices();
       drawNewChildClassOptions();
