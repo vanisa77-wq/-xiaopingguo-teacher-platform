@@ -1075,15 +1075,14 @@
       const className=document.querySelector('#rollCallClass').selectedOptions[0]?.textContent || '';
       const dateLabel=document.querySelector('#rollCallDate').textContent;
       const kids=sortedKidsForClass(classId);
-      const byStatus={'已到':[],'未到':[],'晚到':[],'事假':[],'病假':[]};
+      const byStatus={'未到':[],'晚到':[],'事假':[],'病假':[]};
       kids.forEach(child=>{
         const status=rollCallToday.get(child.id) || '未到';
-        const label=status==='全到' ? '已到' : status;
-        (byStatus[label]||(byStatus[label]=[])).push(child.name);
+        if(byStatus[status]) byStatus[status].push(child.name);
       });
       const nameLines=Object.entries(byStatus)
         .filter(([,names])=>names.length)
-        .map(([label,names])=>`${label}：${names.join('、')}`)
+        .map(([label,names])=>`${label}：${names.map((name,i)=>`${i+1}.${name}`).join(' ')}`)
         .join('\n');
       const text=`📋 ${className} 點名完成\n${dateLabel}\n`
         +`應到${document.querySelector('#rollCallExpectedCount').textContent}・`
