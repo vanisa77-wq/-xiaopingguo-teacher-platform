@@ -179,7 +179,7 @@
             <button id="clockInButton" class="punch-button start" type="button">○ 上班打卡<span id="clockInTime" class="punch-time">尚未打卡</span></button>
             <button id="clockOutButton" class="punch-button end" type="button">◇ 下班打卡<span id="clockOutTime" class="punch-time">尚未打卡</span></button>
           </div>
-          <div id="locationCheck" class="location-check">打卡需要掃描貼在托嬰中心現場的專用 QR Code。按下打卡後會開啟鏡頭。</div>
+          <div id="locationCheck" class="location-check">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
           <div id="attendanceSuccess" class="success"></div>
         </div>
         <div class="card">
@@ -886,26 +886,37 @@
       const box=document.querySelector('#locationCheck');
       box.textContent=message;box.className=`location-check ${state || ''}`.trim();
     }
-    // ===== 掃描托嬰中心現場的專用 QR Code 才能打卡，取代 GPS 定位（避免定位誤差問題） =====
-    const CLOCKIN_QR_SECRET = 'SMITHAPPLE-CLOCKIN-ByGZ7kpHmkg5wDnm';
-    async function scanClockInQRCode(){
-      updateLocationMessage('請將鏡頭對準托嬰中心現場的打卡 QR Code……','checking');
-      try{
-        const result = await liff.scanCodeV2();
-        if(result && result.value===CLOCKIN_QR_SECRET){
-          updateLocationMessage('QR Code 確認成功，正在記錄打卡時間……','allowed');
-          return true;
-        }
-        updateLocationMessage('掃描到的 QR Code 不正確，請確認是托嬰中心現場的打卡專用 QR Code。','denied');
-        return false;
-      }catch(error){
-        console.error('掃碼失敗：',error);
-        updateLocationMessage('掃碼失敗或已取消，請重新按打卡再試一次。','denied');
-        return false;
-      }
+    // ===== GPS 定位打卡（改回定位方式，範圍40公尺；扣掉定位誤差後仍在範圍內就算通過，避免手機訊號誤差誤判） =====
+    const centerLocation = {latitude:24.1867241, longitude:120.6185212, radius:40};
+    function distanceInMeters(latitude,longitude){
+      const earthRadius=6371000;
+      const toRadians=degrees=>degrees*Math.PI/180;
+      const latDifference=toRadians(latitude-centerLocation.latitude);
+      const lonDifference=toRadians(longitude-centerLocation.longitude);
+      const a=Math.sin(latDifference/2)**2+Math.cos(toRadians(centerLocation.latitude))*Math.cos(toRadians(latitude))*Math.sin(lonDifference/2)**2;
+      return earthRadius*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+    }
+    function verifyLocation(){
+      return new Promise(resolve=>{
+        if(!navigator.geolocation){updateLocationMessage('此手機無法使用定位功能，請聯繫主任協助補登。','denied');resolve(false);return;}
+        updateLocationMessage('正在確認您的打卡位置，請稍候……','checking');
+        navigator.geolocation.getCurrentPosition(position=>{
+          const distance=Math.round(distanceInMeters(position.coords.latitude,position.coords.longitude));
+          const accuracy=Math.round(position.coords.accuracy);
+          if(accuracy>80){updateLocationMessage(`目前定位誤差約${accuracy}公尺，精確度不足。請移至較空曠處後重新按打卡。`,'denied');resolve(false);return;}
+          const effectiveDistance=Math.max(distance-accuracy,0);
+          if(effectiveDistance>centerLocation.radius){updateLocationMessage(`目前距離小蘋果托嬰中心約${distance}公尺（定位誤差約${accuracy}公尺），超出${centerLocation.radius}公尺打卡範圍。`,'denied');resolve(false);return;}
+          updateLocationMessage(`位置確認成功：距離托嬰中心約${distance}公尺（定位誤差約${accuracy}公尺）。`,'allowed');
+          resolve(true);
+        },error=>{
+          const messages={1:'您尚未允許定位。請到手機設定允許LINE取用位置後再試一次。',2:'目前無法取得位置，請確認手機定位功能已開啟。',3:'定位等待時間過久，請重新按一次打卡。'};
+          updateLocationMessage(messages[error.code] || '定位失敗，請重新嘗試或聯繫主任。','denied');
+          resolve(false);
+        },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+      });
     }
     document.querySelector('#clockInButton').addEventListener('click', async ()=>{
-      if(!await scanClockInQRCode()) return;
+      if(!await verifyLocation()) return;
       const serverTime=await submitAttendanceToSupabase('clock_in');
       if(!serverTime){ updateLocationMessage('打卡失敗，請確認網路連線後再試一次。','denied'); return; }
       attendance.clockIn=toROCTimeOnly(serverTime);
@@ -913,7 +924,7 @@
       if(!report){document.querySelector('#healthForm').scrollIntoView({behavior:'smooth', block:'start'});}
     });
     document.querySelector('#clockOutButton').addEventListener('click', async ()=>{
-      if(!await scanClockInQRCode()) return;
+      if(!await verifyLocation()) return;
       const serverTime=await submitAttendanceToSupabase('clock_out');
       if(!serverTime){ updateLocationMessage('打卡失敗，請確認網路連線後再試一次。','denied'); return; }
       attendance.clockOut=toROCTimeOnly(serverTime);
