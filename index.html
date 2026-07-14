@@ -164,7 +164,7 @@
             <button id="clockInButton" class="punch-button start" type="button">○ 上班打卡<span id="clockInTime" class="punch-time">尚未打卡</span></button>
             <button id="clockOutButton" class="punch-button end" type="button">◇ 下班打卡<span id="clockOutTime" class="punch-time">尚未打卡</span></button>
           </div>
-          <div id="locationCheck" class="location-check">定位範圍：小蘋果托嬰中心周圍50公尺。按下打卡後才會取得目前位置。</div>
+          <div id="locationCheck" class="location-check">定位範圍：小蘋果托嬰中心周圍20公尺。按下打卡後才會取得目前位置。</div>
           <div id="attendanceSuccess" class="success"></div>
         </div>
         <div class="card">
@@ -564,7 +564,7 @@
     let attendanceKey = '';
     let report = null;
     let attendance = {name:'',date:dateKey,clockIn:'',clockOut:''};
-    const centerLocation = {latitude:24.1867241, longitude:120.6185212, radius:50};
+    const centerLocation = {latitude:24.1867241, longitude:120.6185212, radius:20};
     const teacherSelect = document.querySelector('#teacherSelect');
 
     async function loadActiveTeachers() {
@@ -854,7 +854,7 @@
         const distance=Math.round(distanceInMeters(position.coords.latitude,position.coords.longitude));
         const accuracy=Math.round(position.coords.accuracy);
         if(accuracy>50){updateLocationMessage(`目前定位誤差約${accuracy}公尺，精確度不足。請移至較空曠處後重新按打卡。`,'denied');return;}
-        if(distance>centerLocation.radius){updateLocationMessage(`目前距離小蘋果托嬰中心約${distance}公尺，超出50公尺打卡範圍。`,'denied');return;}
+        if(distance>centerLocation.radius){updateLocationMessage(`目前距離小蘋果托嬰中心約${distance}公尺，超出20公尺打卡範圍。`,'denied');return;}
         updateLocationMessage(`位置確認成功：距離托嬰中心約${distance}公尺（定位誤差約${accuracy}公尺）。`,'allowed');
         onAllowed({distance,accuracy,latitude:position.coords.latitude,longitude:position.coords.longitude});
       },error=>{
