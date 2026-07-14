@@ -20,9 +20,9 @@
     nav button:nth-child(4){grid-area:d;} nav button:nth-child(5){grid-area:e;} nav button:nth-child(6){grid-area:f;}
     nav button:nth-child(7){grid-area:g;}
     nav button { min-width:0; border:0; border-radius:10px; padding:11px 7px; color:var(--muted); background:#f1f3ed; font-size:14px; font-weight:700; white-space:nowrap; }
-    nav button:nth-child(1), nav button:nth-child(2), nav button:nth-child(3) { background:#f0dde0; color:#8a5a63; }
-    nav button:nth-child(4), nav button:nth-child(5), nav button:nth-child(6) { background:#e2e6da; color:#5c6b4a; }
-    nav button:nth-child(7) { background:#dde3e6; color:#4a5c66; }
+    nav button:nth-child(1), nav button:nth-child(2), nav button:nth-child(3) { background:#e4c9a8; color:#7c5a34; }
+    nav button:nth-child(4), nav button:nth-child(5), nav button:nth-child(6) { background:#c9cfae; color:#5b6440; }
+    nav button:nth-child(7) { background:#c9b8a8; color:#6b4f3a; }
     nav button.active { background:#e8f2c9; color:#587900; }
     main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
@@ -134,7 +134,7 @@
   </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="leave">請假申請</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點名</button><button data-view="incident">事件通報</button><button data-view="director">主任查看</button></nav>
+    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="leave">請假申請</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">事件通報</button><button data-view="director">主任<br>查看</button></nav>
     <main>
       <section id="teacher" class="view active">
         <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
