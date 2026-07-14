@@ -144,6 +144,16 @@
       <button id="simpleModalClose" type="button">確定</button>
     </div>
   </div>
+  <div id="customPromptModal" class="simple-modal">
+    <div class="simple-modal-box">
+      <p id="customPromptText"></p>
+      <input id="customPromptInput" type="text" style="width:100%;border:1px solid #dfe4d9;border-radius:10px;padding:10px;font-size:14px;margin-bottom:12px;" />
+      <div style="display:flex;gap:8px;">
+        <button id="customPromptCancel" type="button" style="background:#f1f3ed;color:var(--muted);">取消</button>
+        <button id="customPromptConfirm" type="button">確定</button>
+      </div>
+    </div>
+  </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
     <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">事件通報</button><button data-view="director">主任<br>查看</button></nav>
@@ -1163,6 +1173,28 @@
     document.querySelector('#simpleModalClose').addEventListener('click',()=>{
       document.querySelector('#simpleModal').classList.remove('show');
     });
+    // 自訂輸入彈窗，取代瀏覽器內建 prompt()（會強制顯示網址，無法拿掉）
+    function customPrompt(message, defaultValue){
+      return new Promise(resolve=>{
+        const modal=document.querySelector('#customPromptModal');
+        const input=document.querySelector('#customPromptInput');
+        document.querySelector('#customPromptText').textContent=message;
+        input.value=defaultValue||'';
+        modal.classList.add('show');
+        input.focus();
+        const confirmBtn=document.querySelector('#customPromptConfirm');
+        const cancelBtn=document.querySelector('#customPromptCancel');
+        function cleanup(){
+          modal.classList.remove('show');
+          confirmBtn.removeEventListener('click', onConfirm);
+          cancelBtn.removeEventListener('click', onCancel);
+        }
+        function onConfirm(){ const value=input.value; cleanup(); resolve(value); }
+        function onCancel(){ cleanup(); resolve(null); }
+        confirmBtn.addEventListener('click', onConfirm);
+        cancelBtn.addEventListener('click', onCancel);
+      });
+    }
     document.querySelector('#childLeaveCalendarGrid').addEventListener('click', e=>{
       const pill=e.target.closest('.leave-cal-pill');
       if(!pill) return;
@@ -1308,7 +1340,7 @@
       let note='';
       if(mode==='晚到' || isLeaveMode){
         const defaultReason = isLeaveMode && existingLeave ? existingLeave.reason : '';
-        const input=prompt(`${childName}「${mode}」的原因（選填，可留空）：`, defaultReason||'');
+        const input=await customPrompt(`${childName}「${mode}」的原因（選填，可留空）：`, defaultReason||'');
         if(input===null){ return; } // 使用者按取消就不繼續標記
         note=input.trim();
       }
