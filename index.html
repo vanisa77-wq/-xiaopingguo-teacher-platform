@@ -879,7 +879,7 @@
         work_date: dateKey,
         clock_type: clockType,
       }).select('clock_time').single();
-      if (error) { console.error('打卡寫入 Supabase 失敗：', error); return null; }
+      if (error) { console.error('打卡寫入 Supabase 失敗：', error); updateLocationMessage(`打卡失敗：${error.message || JSON.stringify(error)}`,'denied'); return null; }
       return data.clock_time; // 資料庫伺服器實際記錄的時間，不受手機時鐘影響
     }
     function updateLocationMessage(message,state){
@@ -918,7 +918,7 @@
     document.querySelector('#clockInButton').addEventListener('click', async ()=>{
       if(!await verifyLocation()) return;
       const serverTime=await submitAttendanceToSupabase('clock_in');
-      if(!serverTime){ updateLocationMessage('打卡失敗，請確認網路連線後再試一次。','denied'); return; }
+      if(!serverTime){ return; }
       attendance.clockIn=toROCTimeOnly(serverTime);
       saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);
       if(!report){document.querySelector('#healthForm').scrollIntoView({behavior:'smooth', block:'start'});}
@@ -926,7 +926,7 @@
     document.querySelector('#clockOutButton').addEventListener('click', async ()=>{
       if(!await verifyLocation()) return;
       const serverTime=await submitAttendanceToSupabase('clock_out');
-      if(!serverTime){ updateLocationMessage('打卡失敗，請確認網路連線後再試一次。','denied'); return; }
+      if(!serverTime){ return; }
       attendance.clockOut=toROCTimeOnly(serverTime);
       saveAttendance(`下班打卡成功，時間為 ${attendance.clockOut}。今日辛苦了！`);
     });
