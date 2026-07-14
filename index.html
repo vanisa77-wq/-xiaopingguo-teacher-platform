@@ -998,7 +998,7 @@
         early_leave_minutes: earlyLeaveMinutes,
         early_leave_deduct_note: earlyLeaveDeductNote,
       });
-      if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      if(error){errorBox.textContent=`送出失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent = isEarlyLeave
         ? `已送出 提早下班 申請（${toROC(startDate)}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
         : `已送出 ${leaveType} 申請（${toROC(startDate)} ～ ${toROC(endDate)}，共 ${days} 天），請等候主任審核。`;
@@ -1122,25 +1122,27 @@
 
     // ===== 班級點點名 =====
     let rollCallToday = new Map(); // child_id -> status
-    let childLeaveTodayForRollCall = new Map(); // child_id -> leave_type，用於點名時的請假看板比對
+    let childLeaveTodayForRollCall = new Map(); // child_id -> {id, leaveType, reason}，用於點名時的請假看板比對／預先帶入／寫回
+    let rollCallNotesToday = new Map(); // child_id -> note（晚到／事假／病假原因）
     async function loadRollCallToday(classId){
       const kids=activeChildren.filter(child=>child.class_id===classId);
       const notice=document.querySelector('#rollCallExistingNotice');
       document.querySelector('#rollCallMismatchNotice').classList.remove('show');
-      if(!kids.length){ rollCallToday=new Map(); childLeaveTodayForRollCall=new Map(); notice.classList.remove('show'); return; }
+      if(!kids.length){ rollCallToday=new Map(); childLeaveTodayForRollCall=new Map(); rollCallNotesToday=new Map(); notice.classList.remove('show'); return; }
       const [rollCallResult, leaveResult] = await Promise.all([
         sb.from('roll_call_records')
-          .select('child_id, status, teacher_id, teachers(name)')
+          .select('child_id, status, note, teacher_id, teachers(name)')
           .eq('roll_date', dateKey)
           .in('child_id', kids.map(k=>k.id)),
         sb.from('child_leave_requests')
-          .select('child_id, leave_type')
+          .select('id, child_id, leave_type, reason')
           .lte('start_date', dateKey).gte('end_date', dateKey)
           .in('child_id', kids.map(k=>k.id)),
       ]);
       if(rollCallResult.error){console.error('讀取今日點名紀錄失敗：',rollCallResult.error);return;}
       rollCallToday = new Map((rollCallResult.data||[]).map(r=>[r.child_id, r.status]));
-      childLeaveTodayForRollCall = new Map((leaveResult.data||[]).map(r=>[r.child_id, r.leave_type]));
+      rollCallNotesToday = new Map((rollCallResult.data||[]).map(r=>[r.child_id, r.note||'']));
+      childLeaveTodayForRollCall = new Map((leaveResult.data||[]).map(r=>[r.child_id, {id:r.id, leaveType:r.leave_type, reason:r.reason||''}]));
       const records=rollCallResult.data||[];
       if(records.length){
         const teacherNames=[...new Set(records.map(r=>r.teachers?r.teachers.name:null).filter(Boolean))];
@@ -1155,6 +1157,14 @@
         .filter(child=>child.class_id===classId)
         .sort((a,b)=> a.gender===b.gender ? (a.seq_no||0)-(b.seq_no||0) : (a.gender==='男'?-1:1));
     }
+    // 今天還沒有明確點名紀錄時，若幼兒請假看板已有登記（事假/病假），直接帶出該狀態（藍色/粉色區塊）
+    function getEffectiveRollCallStatus(childId){
+      const explicit=rollCallToday.get(childId);
+      if(explicit) return explicit;
+      const leave=childLeaveTodayForRollCall.get(childId);
+      if(leave && (leave.leaveType==='事假' || leave.leaveType==='病假')) return leave.leaveType;
+      return '未到';
+    }
     async function drawRollCallList(){
       const classId=document.querySelector('#rollCallClass').value;
       document.querySelector('#rollCallDate').textContent=dateText;
@@ -1162,7 +1172,7 @@
       const kids=sortedKidsForClass(classId);
       const list=document.querySelector('#rollCallList');
       list.innerHTML = kids.map((child,index)=>{
-        const status=rollCallToday.get(child.id) || '未到';
+        const status=getEffectiveRollCallStatus(child.id);
         return `<div class="rollcall-chip ${status}" data-child-id="${child.id}">${index+1}. ${child.name}</div>`;
       }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
       updateRollCallStats();
@@ -1172,7 +1182,7 @@
       const kids=sortedKidsForClass(classId);
       const counts={'全到':0,'未到':0,'晚到':0,'事假':0,'病假':0};
       kids.forEach(child=>{
-        const status=rollCallToday.get(child.id) || '未到';
+        const status=getEffectiveRollCallStatus(child.id);
         counts[status]=(counts[status]||0)+1;
       });
       document.querySelector('#rollCallExpectedCount').textContent=kids.length;
@@ -1236,7 +1246,7 @@
       const kids=sortedKidsForClass(classId);
       const byStatus={'未到':[],'晚到':[],'事假':[],'病假':[]};
       kids.forEach(child=>{
-        const status=rollCallToday.get(child.id) || '未到';
+        const status=getEffectiveRollCallStatus(child.id);
         if(byStatus[status]) byStatus[status].push(child.name);
       });
       const nameLines=Object.entries(byStatus)
