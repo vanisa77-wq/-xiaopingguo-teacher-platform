@@ -20,9 +20,9 @@
     nav button:nth-child(4){grid-area:d;} nav button:nth-child(5){grid-area:e;} nav button:nth-child(6){grid-area:f;}
     nav button:nth-child(7){grid-area:g;}
     nav button { min-width:0; border:0; border-radius:10px; padding:11px 7px; color:var(--muted); background:#f1f3ed; font-size:14px; font-weight:700; white-space:nowrap; }
-    nav button:nth-child(1), nav button:nth-child(2), nav button:nth-child(3) { background:#e4c9a8; color:#7c5a34; }
-    nav button:nth-child(4), nav button:nth-child(5), nav button:nth-child(6) { background:#c9cfae; color:#5b6440; }
-    nav button:nth-child(7) { background:#c9b8a8; color:#6b4f3a; }
+    nav button:nth-child(1), nav button:nth-child(2), nav button:nth-child(3) { background:#dda871; color:#6b4423; }
+    nav button:nth-child(4), nav button:nth-child(5), nav button:nth-child(6) { background:#a9ad6e; color:#454a28; }
+    nav button:nth-child(7) { background:#b08268; color:#4a2e1f; }
     nav button.active { background:#e8f2c9; color:#587900; }
     main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
@@ -134,30 +134,27 @@
   </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button class="active" data-view="teacher">健康回報</button><button data-view="attendance">上下班打卡</button><button data-view="leave">請假申請</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">事件通報</button><button data-view="director">主任<br>查看</button></nav>
+    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">事件通報</button><button data-view="director">主任<br>查看</button></nav>
     <main>
-      <section id="teacher" class="view active">
-        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
-        <div class="notice">每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
-        <form id="healthForm" class="card">
-          <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
-          <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
-          <label>身體狀況 <span class="required">＊</span></label>
-          <div class="choices status-choices">
-            <label><input type="radio" name="status" value="正常"><span class="status-normal">♡ 正常</span></label>
-            <label><input type="radio" name="status" value="有症狀"><span class="status-symptom">✚ 有症狀</span></label>
+      <section id="teacher" class="view">
+        <div class="card" id="leaveApprovedShareCard" hidden>
+          <h2>請假已核准</h2>
+          <div id="leaveApprovedShareList"></div>
+        </div>
+        <div class="card">
+          <h2>請假看板</h2>
+          <p class="sub">查看請假總覽</p>
+          <div class="filter" style="justify-content:space-between;">
+            <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
+            <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
+            <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
           </div>
-          <div id="symptomBox" class="symptom-box"><label>症狀類別（可複選）</label>
-            <div class="symptoms"><label><input type="checkbox" value="發燒"><span>發燒</span></label><label><input type="checkbox" value="咳嗽"><span>咳嗽</span></label><label><input type="checkbox" value="喉嚨痛"><span>喉嚨痛</span></label><label><input type="checkbox" value="流鼻水"><span>流鼻水</span></label><label><input type="checkbox" value="腸胃不適"><span>腸胃不適</span></label><label><input type="checkbox" value="其他"><span>其他</span></label></div>
-            <label>就醫狀況 <span class="required">＊</span></label>
-            <div class="choices"><label><input type="radio" name="treatment" value="尚未就診"><span>尚未就診</span></label><label><input type="radio" name="treatment" value="已就診服藥中"><span>已就診服藥中</span></label></div>
-            <label for="note">補充說明（選填）</label><textarea id="note"></textarea>
-          </div>
-          <button class="primary" type="submit">送出今日回報</button><div id="success" class="success"></div>
-        </form>
+          <div id="leaveCalendarGrid" class="leave-calendar"></div>
+        </div>
       </section>
-      <section id="attendance" class="view">
-        <div class="card hello"><div><h1><span data-teacher-name>老師</span></h1><p>請於實際到班及離班時打卡</p></div><span class="badge">本人打卡</span></div>
+      <section id="attendance" class="view active">
+        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
+        <div class="notice">打卡＋健康回報。每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
         <div class="card clock-status">
           <div id="clockNow" class="clock-now">--:--:--</div>
           <div id="clockDate" class="clock-date"></div>
@@ -180,22 +177,24 @@
             <div class="attendance-item"><span>下班時間</span><b id="clockOutRecord">—</b></div>
           </div>
         </div>
+        <form id="healthForm" class="card">
+          <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
+          <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
+          <label>身體狀況 <span class="required">＊</span></label>
+          <div class="choices status-choices">
+            <label><input type="radio" name="status" value="正常"><span class="status-normal">♡ 正常</span></label>
+            <label><input type="radio" name="status" value="有症狀"><span class="status-symptom">✚ 有症狀</span></label>
+          </div>
+          <div id="symptomBox" class="symptom-box"><label>症狀類別（可複選）</label>
+            <div class="symptoms"><label><input type="checkbox" value="發燒"><span>發燒</span></label><label><input type="checkbox" value="咳嗽"><span>咳嗽</span></label><label><input type="checkbox" value="喉嚨痛"><span>喉嚨痛</span></label><label><input type="checkbox" value="流鼻水"><span>流鼻水</span></label><label><input type="checkbox" value="腸胃不適"><span>腸胃不適</span></label><label><input type="checkbox" value="其他"><span>其他</span></label></div>
+            <label>就醫狀況 <span class="required">＊</span></label>
+            <div class="choices"><label><input type="radio" name="treatment" value="尚未就診"><span>尚未就診</span></label><label><input type="radio" name="treatment" value="已就診服藥中"><span>已就診服藥中</span></label></div>
+            <label for="note">補充說明（選填）</label><textarea id="note"></textarea>
+          </div>
+          <button class="primary" type="submit">送出今日回報</button><div id="success" class="success"></div>
+        </form>
       </section>
       <section id="leave" class="view">
-        <div class="card" id="leaveApprovedShareCard" hidden>
-          <h2>請假已核准</h2>
-          <div id="leaveApprovedShareList"></div>
-        </div>
-        <div class="card">
-          <h2>請假看板</h2>
-          <div class="filter" style="justify-content:space-between;">
-            <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
-            <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
-            <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
-          </div>
-          <div id="leaveCalendarGrid" class="leave-calendar"></div>
-          <button id="toggleLeaveFormButton" class="secondary" type="button" style="margin-top:16px;">＋ 新增請假申請</button>
-        </div>
         <div class="card" hidden>
           <h2>特休天數</h2>
           <div class="stat-grid">
@@ -205,7 +204,7 @@
           </div>
           <p class="sub" id="leaveHireNote"></p>
         </div>
-        <form id="leaveForm" class="card" hidden>
+        <form id="leaveForm" class="card">
           <h2>請假申請</h2>
           <p class="sub">送出後由主任審核，審核結果會顯示在上方「請假看板」。</p>
           <label for="leaveType">假別 <span class="required">＊</span></label>
@@ -870,7 +869,7 @@
         updateLocationMessage(messages[error.code] || '定位失敗，請重新嘗試或聯繫主任。','denied');
       },{enableHighAccuracy:true,timeout:12000,maximumAge:0});
     }
-    document.querySelector('#clockInButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockIn=currentTime();attendance.clockInLocation=location;saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);submitAttendanceToSupabase('clock_in',location);if(!report){switchView('teacher');}}));
+    document.querySelector('#clockInButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockIn=currentTime();attendance.clockInLocation=location;saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);submitAttendanceToSupabase('clock_in',location);if(!report){document.querySelector('#healthForm').scrollIntoView({behavior:'smooth', block:'start'});}}));
     document.querySelector('#clockOutButton').addEventListener('click',()=>verifyLocation(location=>{attendance.clockOut=currentTime();attendance.clockOutLocation=location;saveAttendance(`下班打卡成功，時間為 ${attendance.clockOut}。今日辛苦了！`);submitAttendanceToSupabase('clock_out',location);}));
     setInterval(()=>{document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});},1000);
     document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
@@ -1373,12 +1372,6 @@
       loadLeaveBoard();
     });
     loadLeaveBoard();
-    document.querySelector('#toggleLeaveFormButton').addEventListener('click',()=>{
-      const form=document.querySelector('#leaveForm');
-      form.hidden=!form.hidden;
-      document.querySelector('#toggleLeaveFormButton').textContent = form.hidden ? '＋ 新增請假申請' : '－ 收合申請表單';
-      if(!form.hidden) form.scrollIntoView({behavior:'smooth', block:'start'});
-    });
 
     // ===== 主任登入與查看（Supabase Auth） =====
     let directorReports = [];
