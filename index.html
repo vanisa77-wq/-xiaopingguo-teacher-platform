@@ -358,6 +358,8 @@
           <div id="directorLoginError" class="error-box"></div>
         </div>
         <div id="directorPanel" hidden>
+          <button id="directorRefreshButton" class="secondary" type="button">↻ 重新整理即時資料</button>
+          <p class="sub" id="directorRefreshedAt" style="grid-column:1/-1;text-align:center;margin-top:-8px;"></p>
           <div class="card"><h2>今日健康回報</h2><p class="sub" id="directorDate"></p><div class="stat-grid"><div class="stat"><b id="reportedCount">0</b><span>已回報</span></div><div class="stat"><b id="missingCount">0</b><span>尚未回報</span></div><div class="stat"><b id="attentionCount">0</b><span>需關心</span></div></div></div>
           <div class="card"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
           <div class="card">
@@ -1383,19 +1385,30 @@
       if(error){errorBox.textContent='登入失敗，請確認帳號密碼是否正確。';errorBox.classList.add('show');return;}
       showDirectorPanel();
     }
+    let directorAutoRefreshTimer=null;
+    async function loadDirectorPanelData(){
+      await Promise.all([
+        loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending(),
+        loadAllClasses(), loadAllChildren(), loadDirectorChildLeave(), loadRollCallOverview(), loadIncidentManageList(),
+      ]);
+      document.querySelector('#directorRefreshedAt').textContent = `最後更新：${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`;
+    }
     async function directorLogout(){
       await sb.auth.signOut();
+      if(directorAutoRefreshTimer){ clearInterval(directorAutoRefreshTimer); directorAutoRefreshTimer=null; }
       document.querySelector('#directorPanel').hidden=true;
       document.querySelector('#directorLoginCard').hidden=false;
     }
     async function showDirectorPanel(){
       document.querySelector('#directorLoginCard').hidden=true;
       document.querySelector('#directorPanel').hidden=false;
-      await Promise.all([
-        loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending(),
-        loadAllClasses(), loadAllChildren(), loadDirectorChildLeave(), loadRollCallOverview(), loadIncidentManageList(),
-      ]);
+      await loadDirectorPanelData();
+      if(directorAutoRefreshTimer) clearInterval(directorAutoRefreshTimer);
+      directorAutoRefreshTimer=setInterval(loadDirectorPanelData, 30000);
     }
+    document.querySelector('#directorRefreshButton').addEventListener('click', ()=>{
+      loadDirectorPanelData().catch(err=>console.error('重新整理主任查看資料失敗：',err));
+    });
     let leavePending = [];
     async function loadLeavePending(){
       const { data, error } = await sb
