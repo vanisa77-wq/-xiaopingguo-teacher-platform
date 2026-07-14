@@ -365,15 +365,32 @@
         <div id="directorPanel" hidden>
           <button id="directorRefreshButton" class="secondary" type="button">↻ 重新整理即時資料</button>
           <p class="sub" id="directorRefreshedAt" style="grid-column:1/-1;text-align:center;margin:6px 0 0;"></p>
-          <div class="card"><h2>今日健康回報</h2><p class="sub" id="directorDate"></p><div class="stat-grid"><div class="stat"><b id="reportedCount">0</b><span>已回報</span></div><div class="stat"><b id="missingCount">0</b><span>尚未回報</span></div><div class="stat"><b id="attentionCount">0</b><span>需關心</span></div></div></div>
-          <div class="card"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
-          <div class="card">
+          <div id="directorQuickNav" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 4px;">
+            <button class="secondary" type="button" data-jump="dpHealthReport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">健康回報</button>
+            <button class="secondary" type="button" data-jump="dpReportRoster" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">回報名單</button>
+            <button class="secondary" type="button" data-jump="dpAttendance" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">出勤打卡</button>
+            <button class="secondary" type="button" data-jump="dpAttendanceHistory" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">打卡查詢</button>
+            <button class="secondary" type="button" data-jump="dpLeaveApproval" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">請假審核</button>
+            <button class="secondary" type="button" data-jump="dpBackfillLeave" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">代登記假單</button>
+            <button class="secondary" type="button" data-jump="dpTeacherManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">老師名單</button>
+            <button class="secondary" type="button" data-jump="dpClassManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">班級管理</button>
+            <button class="secondary" type="button" data-jump="dpChildManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">幼兒名單</button>
+            <button class="secondary" type="button" data-jump="dpChildLeaveList" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">幼兒請假清單</button>
+            <button class="secondary" type="button" data-jump="dpRollCallOverview" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">點名總覽</button>
+            <button class="secondary" type="button" data-jump="dpIncidentManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">事件通報</button>
+            <button class="secondary" type="button" data-jump="dpHealthExport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">月報表匯出</button>
+            <button class="secondary" type="button" data-jump="dpLeaveExport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">請假匯出</button>
+            <button class="secondary" type="button" data-jump="dpOtherExport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">其他匯出</button>
+          </div>
+          <div class="card" id="dpHealthReport"><h2>今日健康回報</h2><p class="sub" id="directorDate"></p><div class="stat-grid"><div class="stat"><b id="reportedCount">0</b><span>已回報</span></div><div class="stat"><b id="missingCount">0</b><span>尚未回報</span></div><div class="stat"><b id="attentionCount">0</b><span>需關心</span></div></div></div>
+          <div class="card" id="dpReportRoster"><h2>回報名單</h2><div class="filter"><input id="search" placeholder="搜尋老師姓名" /></div><table><thead><tr><th>老師</th><th>體溫／狀況</th><th>送出時間</th></tr></thead><tbody id="reportRows"></tbody></table></div>
+          <div class="card" id="dpAttendance">
             <h2>今日出勤打卡</h2>
             <p class="sub" id="attendanceDirectorDate"></p>
             <div class="stat-grid"><div class="stat"><b id="clockedInCount">0</b><span>已上班</span></div><div class="stat"><b id="clockedOutCount">0</b><span>已下班</span></div><div class="stat"><b id="notClockedCount">0</b><span>尚未打卡</span></div></div>
             <table><thead><tr><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceRows"></tbody></table>
           </div>
-          <div class="card wide">
+          <div class="card wide" id="dpAttendanceHistory">
             <h2>打卡歷史查詢</h2>
             <p class="sub">選擇日期區間，查詢老師過去的上下班打卡紀錄。</p>
             <div class="filter">
@@ -383,12 +400,12 @@
             <button id="attendanceQueryButton" class="secondary" type="button">查詢</button>
             <table><thead><tr><th>日期</th><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceQueryRows"></tbody></table>
           </div>
-          <div class="card">
+          <div class="card" id="dpLeaveApproval">
             <h2>請假審核</h2>
             <p class="sub">老師送出的請假申請，核准後會顯示在請假看板。</p>
             <div id="leaveApprovalList"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpBackfillLeave">
             <h2>代登記假單</h2>
             <p class="sub">老師還是用紙本假單、尚未從系統送出時，主任可以在這裡直接補登，會直接視為已核准。</p>
             <label for="backfillLeaveTeacher">老師</label>
@@ -411,7 +428,7 @@
             <div id="backfillLeaveSuccess" class="success"></div>
             <div id="backfillLeaveError" class="error-box"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpTeacherManage">
             <h2>老師名單管理</h2>
             <p class="sub">老師到職或離職時，直接在這裡新增或停用；到職日用於自動計算特休天數。</p>
             <div id="teacherManageList"></div>
@@ -420,7 +437,7 @@
             <button id="addTeacherButton" class="primary" type="button">新增老師</button>
             <div id="teacherManageMessage" class="success"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpClassManage">
             <h2>班級管理</h2>
             <p class="sub">新增或停用班級，勾選負責老師。</p>
             <div id="classManageList"></div>
@@ -431,7 +448,7 @@
             <button id="addClassButton" class="primary" type="button">新增班級</button>
             <div id="classManageMessage" class="success"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpChildManage">
             <h2>幼兒名單管理</h2>
             <p class="sub">幼兒入園或離園時，直接在這裡新增或停用。</p>
             <div id="childManageList"></div>
@@ -449,12 +466,12 @@
             <button id="addChildButton" class="primary" type="button">新增幼兒</button>
             <div id="childManageMessage" class="success"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpChildLeaveList">
             <h2>幼兒請假清單</h2>
             <p class="sub">老師登記的幼兒請假紀錄。</p>
             <table><thead><tr><th>幼兒</th><th>假別</th><th>期間</th></tr></thead><tbody id="directorChildLeaveRows"></tbody></table>
           </div>
-          <div class="card">
+          <div class="card" id="dpRollCallOverview">
             <h2>今日班級點名總覽</h2>
             <p class="sub" id="rollCallOverviewDate"></p>
             <table><thead><tr><th>班級</th><th>應到</th><th>已到</th><th>未到</th><th>晚到</th><th>事假</th><th>病假</th><th>狀態</th></tr></thead><tbody id="rollCallOverviewRows"></tbody></table>
@@ -462,12 +479,12 @@
             <p class="sub">比對今日每位幼兒最新的點名狀態與幼兒請假看板登記，列出兜不起來的地方，可能是老師點錯名或忘記登記請假。</p>
             <div id="rollCallMismatchList"></div>
           </div>
-          <div class="card wide">
+          <div class="card wide" id="dpIncidentManage">
             <h2>事件通報清單</h2>
             <p class="sub">可標記處理狀態。</p>
             <div id="incidentManageList"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpHealthExport">
             <h2>月報表匯出</h2>
             <p class="sub">依「托育人員每日健康狀況監測表」格式，匯出當月體溫月報表、有症狀回報紀錄與主任摘要。</p>
             <label for="reportMonth">選擇月份</label>
@@ -478,7 +495,7 @@
             <div id="reportMessage" class="success"></div>
             <div id="reportError" class="error-box"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpLeaveExport">
             <h2>請假紀錄匯出</h2>
             <p class="sub">匯出老師請假紀錄與幼兒請假紀錄（依日期區間與月份重疊即列入）。</p>
             <label for="leaveExportMonth">選擇月份</label>
@@ -487,7 +504,7 @@
             <div id="leaveExportMessage" class="success"></div>
             <div id="leaveExportError" class="error-box"></div>
           </div>
-          <div class="card">
+          <div class="card" id="dpOtherExport">
             <h2>其他紀錄匯出</h2>
             <p class="sub">依月份分別匯出事件通報、職務代理紀錄（各自獨立檔案）。</p>
             <label for="otherExportMonth">選擇月份</label>
@@ -1407,6 +1424,11 @@
     }
     document.querySelector('#directorRefreshButton').addEventListener('click', ()=>{
       loadDirectorPanelData().catch(err=>console.error('重新整理主任查看資料失敗：',err));
+    });
+    document.querySelector('#directorQuickNav').addEventListener('click', e=>{
+      const button=e.target.closest('button[data-jump]');
+      if(!button) return;
+      document.querySelector('#'+button.dataset.jump)?.scrollIntoView({behavior:'smooth', block:'start'});
     });
     let leavePending = [];
     async function loadLeavePending(){
