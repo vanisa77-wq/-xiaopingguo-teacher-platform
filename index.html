@@ -502,8 +502,8 @@
     const SUPABASE_ANON_KEY = 'sb_publishable_OXe6MJ1SGMwTtTjEEfN9Hw_p0XcJplk';
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const today = new Date();
-    const dateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; // 用本機（台灣）日期，不要用 UTC，避免半夜 0~8 點日期算錯
+    let today = new Date();
+    let dateKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`; // 先用本機日期當作暫時值，稍後會用 correctDateFromServer() 校正為伺服器判定的台灣日期，避免手機時鐘被調整
     // ===== 民國年顯示用的日期格式化工具（僅影響畫面顯示文字，資料庫與 <input type=date> 仍為西元） =====
     const ROC_WEEKDAYS=['日','一','二','三','四','五','六'];
     function toROC(dateStr){ // 'YYYY-MM-DD' -> '115/07/13'
@@ -529,8 +529,28 @@
       if(!isoString) return '';
       return new Date(isoString).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
     }
-    const dateText = toROCFull(today);
+    let dateText = toROCFull(today);
     document.querySelector('#today').textContent = dateText; document.querySelector('#directorDate').textContent = dateText; document.querySelector('#attendanceDirectorDate').textContent = dateText;
+    // ===== 用資料庫伺服器判定的台灣日期校正「今天」，避免老師調整手機時鐘造成日期造假 =====
+    // （健康回報、點名、請假、打卡等所有「今天」相關的判斷都依賴 dateKey/today，這裡校正一次即可全部生效）
+    async function correctDateFromServer(){
+      try{
+        const { data, error } = await sb.rpc('get_taipei_today');
+        if(error || !data || data===dateKey) return;
+        dateKey = data;
+        today = new Date(data+'T00:00:00');
+        dateText = toROCFull(today);
+        document.querySelector('#today').textContent = dateText;
+        document.querySelector('#directorDate').textContent = dateText;
+        document.querySelector('#attendanceDirectorDate').textContent = dateText;
+        leaveCalendarYear = today.getFullYear();
+        leaveCalendarMonth = today.getMonth()+1;
+        childLeaveCalendarYear = today.getFullYear();
+        childLeaveCalendarMonth = today.getMonth()+1;
+      }catch(err){
+        console.error('校正伺服器日期失敗，暫時改用裝置本地日期：', err);
+      }
+    }
 
     // 老師名單改為從 Supabase 動態讀取，老師到職/離職時主任可直接在「主任查看」管理，不用改程式碼
     let activeTeachers = [];   // 目前在職老師，給健康回報/打卡的姓名選單使用
@@ -734,7 +754,7 @@
       const message=document.querySelector('#identityMessage');
       const bindingPanel=document.querySelector('#bindingPanel');
       try{
-        await Promise.all([loadActiveTeachers(), loadChildrenAndClasses()]);
+        await Promise.all([correctDateFromServer(), loadActiveTeachers(), loadChildrenAndClasses()]);
         await liff.init({liffId:LIFF_ID});
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
         const profile=await liff.getProfile();
