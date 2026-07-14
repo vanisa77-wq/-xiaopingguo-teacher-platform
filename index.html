@@ -390,18 +390,20 @@
         <div id="directorPanel" hidden>
           <button id="directorRefreshButton" class="secondary" type="button">↻ 重新整理即時資料</button>
           <p class="sub" id="directorRefreshedAt" style="grid-column:1/-1;text-align:center;margin:6px 0 0;"></p>
+          <p id="leavePendingAlert" style="grid-column:1/-1;display:none;color:#c0392b;font-weight:bold;text-align:center;margin:4px 0 0;"></p>
           <div id="directorQuickNav" style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 4px;">
             <button class="secondary" type="button" data-jump="dpHealthReport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">健康回報</button>
             <button class="secondary" type="button" data-jump="dpReportRoster" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">回報名單</button>
             <button class="secondary" type="button" data-jump="dpAttendance" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">出勤打卡</button>
             <button class="secondary" type="button" data-jump="dpAttendanceHistory" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">打卡查詢</button>
-            <button class="secondary" type="button" data-jump="dpLeaveApproval" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">請假審核</button>
+            <button class="secondary" type="button" data-jump="dpLeaveApproval" style="width:auto;padding:8px 12px;margin:0;font-size:12px;position:relative;">請假審核<span id="leavePendingBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:10px;padding:1px 5px;">0</span></button>
             <button class="secondary" type="button" data-jump="dpBackfillLeave" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">代登記假單</button>
             <button class="secondary" type="button" data-jump="dpTeacherManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">老師名單</button>
             <button class="secondary" type="button" data-jump="dpClassManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">班級管理</button>
             <button class="secondary" type="button" data-jump="dpChildManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">幼兒名單</button>
             <button class="secondary" type="button" data-jump="dpChildLeaveList" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">幼兒請假清單</button>
             <button class="secondary" type="button" data-jump="dpRollCallOverview" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">點名總覽</button>
+            <button class="secondary" type="button" data-jump="dpRollCallHistory" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">點名查詢</button>
             <button class="secondary" type="button" data-jump="dpIncidentManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">事件通報</button>
             <button class="secondary" type="button" data-jump="dpHealthExport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">月報表匯出</button>
             <button class="secondary" type="button" data-jump="dpLeaveExport" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">請假匯出</button>
@@ -503,6 +505,17 @@
             <h2 style="margin-top:18px;">點名與請假登記不一致</h2>
             <p class="sub">比對今日每位幼兒最新的點名狀態與幼兒請假看板登記，列出兜不起來的地方，可能是老師點錯名或忘記登記請假。</p>
             <div id="rollCallMismatchList"></div>
+          </div>
+          <div class="card wide" id="dpRollCallHistory">
+            <h2>幼兒點名歷史查詢</h2>
+            <p class="sub">選擇日期區間（可選班級），查詢過去幼兒的點名紀錄與原因。</p>
+            <div class="filter">
+              <select id="rollCallHistoryClass"><option value="">全部班級</option></select>
+              <input id="rollCallHistoryStart" type="date" />
+              <input id="rollCallHistoryEnd" type="date" />
+            </div>
+            <button id="rollCallHistoryButton" class="secondary" type="button">查詢</button>
+            <table><thead><tr><th>日期</th><th>班級</th><th>幼兒</th><th>狀態</th><th>原因</th></tr></thead><tbody id="rollCallHistoryRows"></tbody></table>
           </div>
           <div class="card wide" id="dpIncidentManage">
             <h2>事件通報清單</h2>
@@ -685,6 +698,10 @@
           if(myClass) rollCallClassSelect.value = myClass.id;
         }
         drawRollCallList();
+      }
+      const rollCallHistoryClassSelect = document.querySelector('#rollCallHistoryClass');
+      if(rollCallHistoryClassSelect){
+        rollCallHistoryClassSelect.innerHTML = '<option value="">全部班級</option>' + activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
       }
     }
 
@@ -1580,6 +1597,17 @@
       drawLeavePending();
     }
     function drawLeavePending(){
+      const alertBox=document.querySelector('#leavePendingAlert');
+      const badge=document.querySelector('#leavePendingBadge');
+      if(leavePending.length){
+        alertBox.textContent = `⚠ 有 ${leavePending.length} 筆假單待審核`;
+        alertBox.style.display='block';
+        badge.textContent = leavePending.length;
+        badge.style.display='inline-block';
+      } else {
+        alertBox.style.display='none';
+        badge.style.display='none';
+      }
       const list=document.querySelector('#leaveApprovalList');
       if(!leavePending.length){ list.innerHTML='<p class="sub">目前沒有待審核的請假申請。</p>'; return; }
       list.innerHTML = leavePending.map(request=>`
@@ -1592,12 +1620,18 @@
           </div>
           <div style="display:flex;gap:8px;">
             <button data-id="${request.id}" data-action="approved" class="activate">核准</button>
-            <button data-id="${request.id}" data-action="rejected" class="deactivate">駁回</button>
+            <button data-id="${request.id}" data-action="rejected" class="deactivate">退回</button>
           </div>
         </div>`).join('');
       list.querySelectorAll('button[data-action]').forEach(button=>{
         button.addEventListener('click', async ()=>{
-          const { error } = await sb.from('leave_requests').update({ status: button.dataset.action, decided_at: new Date().toISOString() }).eq('id', button.dataset.id);
+          const update={ status: button.dataset.action, decided_at: new Date().toISOString() };
+          if(button.dataset.action==='rejected'){
+            const reason=await customPrompt('請填寫退回原因（選填，可留空）：','');
+            if(reason===null) return;
+            update.director_note=reason.trim();
+          }
+          const { error } = await sb.from('leave_requests').update(update).eq('id', button.dataset.id);
           if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
           await loadLeavePending();
           loadLeaveBoard();
@@ -1970,6 +2004,27 @@
       rowsBody.innerHTML=rows || '<tr><td colspan="4">此區間查無打卡紀錄。</td></tr>';
     });
 
+    document.querySelector('#rollCallHistoryButton').addEventListener('click', async ()=>{
+      const classId=document.querySelector('#rollCallHistoryClass').value;
+      const start=document.querySelector('#rollCallHistoryStart').value;
+      const end=document.querySelector('#rollCallHistoryEnd').value;
+      const rowsBody=document.querySelector('#rollCallHistoryRows');
+      if(!start || !end){alert('請選擇開始與結束日期。');return;}
+      const { data, error } = await sb.from('roll_call_records')
+        .select('roll_date, status, note, children(name, class_id)')
+        .gte('roll_date', start)
+        .lte('roll_date', end)
+        .order('roll_date');
+      if(error){alert('查詢失敗，請確認網路連線後再試一次。');console.error(error);return;}
+      const classNameById=new Map(allClasses.map(c=>[c.id, c.name]));
+      const rows=(data||[])
+        .filter(r=>r.children && (!classId || r.children.class_id===classId))
+        .sort((a,b)=> a.roll_date.localeCompare(b.roll_date))
+        .map(r=>`<tr><td>${toROC(r.roll_date)}</td><td>${classNameById.get(r.children.class_id)||''}</td><td>${r.children.name}</td><td>${r.status}</td><td>${r.note||'—'}</td></tr>`)
+        .join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="5">此區間查無點名紀錄。</td></tr>';
+    });
+
     // ===== 月報表匯出（老師體溫月報表／有症狀回報紀錄／免填日期／主任摘要） =====
     document.querySelector('#reportMonth').addEventListener('change', e=>{
       const holidaysInput=document.querySelector('#reportHolidays');
@@ -2204,7 +2259,7 @@
         errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;
       }
 
-      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已駁回'};
+      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已退回'};
       const teacherRows=[
         ['老師','假別','開始日期','結束日期','天數/分鐘','事由','狀態','申請時間'],
         ...(teacherLeaveResult.data||[]).map(r=>[
@@ -2323,7 +2378,7 @@
         .lte('start_date', range.monthEnd).gte('end_date', range.monthStart)
         .order('start_date');
       if(error){console.error(error);errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;}
-      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已駁回'};
+      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已退回'};
       const rows=[
         ['請假老師','假別','開始日期','結束日期','天數','代理老師','職務交接事項','狀態'],
         ...(data||[]).map(r=>[
