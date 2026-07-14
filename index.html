@@ -684,9 +684,23 @@
     }
 
     const LIFF_ID = '2010502859-Lw8Btj2R';
-    // ===== 透過官方帳號主動推播到「小蘋果smithapple」群組 =====
-    // 不管老師從哪裡打開這個網頁都會送到，訊息也會留在 LINE Official Account Manager 的聊天室紀錄裡。
+    // ===== 發送訊息到「小蘋果smithapple」群組（免費優先，付費當備援） =====
+    // 1. 如果老師是從群組／多人聊天室打開網頁，優先用 liff.sendMessages()：完全免費、不限次數，
+    //    但只會送到「老師當下打開網頁的那個聊天室」。
+    // 2. 如果不是在群組情境（例如從官方帳號選單打開），才退回付費的 notify-line 後端推播當備援，
+    //    確保訊息還是送得到，但這個管道會計入官方帳號每月推播則數，額度用完會失敗。
     async function notifyGroupChat(text){
+      try{
+        if(liff.isInClient()){
+          const context=liff.getContext();
+          if(context && (context.type==='group' || context.type==='room')){
+            await liff.sendMessages([{ type:'text', text }]);
+            return { ok:true };
+          }
+        }
+      }catch(error){
+        console.error('liff.sendMessages 發送失敗，改用備援推播：', error);
+      }
       try{
         const res = await fetch(`${SUPABASE_URL}/functions/v1/notify-line`, {
           method: 'POST',
