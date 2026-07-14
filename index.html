@@ -514,6 +514,11 @@
     function toROCFull(dateObj){ // Date -> '115年7月13日星期一'
       return `${dateObj.getFullYear()-1911}年${dateObj.getMonth()+1}月${dateObj.getDate()}日星期${ROC_WEEKDAYS[dateObj.getDay()]}`;
     }
+    function toROCWithWeekday(dateStr){ // 'YYYY-MM-DD' -> '115/07/13(日)'（LINE 通知訊息用的緊湊格式）
+      if(!dateStr) return '';
+      const weekday=ROC_WEEKDAYS[new Date(dateStr+'T00:00:00').getDay()];
+      return `${toROC(dateStr)}(${weekday})`;
+    }
     function toROCDateTime(isoString){ // ISO timestamp -> '115/07/13 14:30'
       if(!isoString) return '';
       const d=new Date(isoString);
@@ -974,7 +979,7 @@
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
-      const dateLine = startDate===endDate ? toROC(startDate) : `${toROC(startDate)} ～ ${toROC(endDate)}`;
+      const dateLine = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
       notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${dateLine}${reason?`\n事由：${reason}`:''}\n登記：${currentTeacher.name}老師`);
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
@@ -1159,7 +1164,7 @@
     document.querySelector('#rollCallShareButton').addEventListener('click', ()=>{
       const classId=document.querySelector('#rollCallClass').value;
       const className=document.querySelector('#rollCallClass').selectedOptions[0]?.textContent || '';
-      const dateLabel=document.querySelector('#rollCallDate').textContent;
+      const dateLabel=toROCWithWeekday(dateKey);
       const kids=sortedKidsForClass(classId);
       const byStatus={'未到':[],'晚到':[],'事假':[],'病假':[]};
       kids.forEach(child=>{
@@ -1170,13 +1175,14 @@
         .filter(([,names])=>names.length)
         .map(([label,names])=>`${label}：${names.map((name,i)=>`${i+1}.${name}`).join(' ')}`)
         .join('\n');
+      const listBlock = nameLines ? `\n\n${nameLines}` : '';
       const text=`▸ ${className} 點名完成\n${dateLabel}\n`
         +`應到${document.querySelector('#rollCallExpectedCount').textContent}・`
         +`已到${document.querySelector('#rollCallPresentCount').textContent}・`
         +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
         +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
         +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
-        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}\n\n${nameLines}${nameLines?'\n':''}\n點名：${currentTeacher.name}老師`;
+        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}${listBlock}\n點名：${currentTeacher.name}老師`;
       notifyGroupChat(text);
       const successBox=document.querySelector('#rollCallShareSuccess');
       successBox.textContent='已分享到群組。';
@@ -1247,8 +1253,8 @@
       list.innerHTML=rows.map(r=>`
         <div class="card" style="margin:0 0 10px;padding:12px;">
           <p class="sub" style="margin:0 0 8px;">${r.leave_type==='提早下班'
-            ? `主任已核准您的提早下班申請：${toROC(r.start_date)}・提早 ${r.early_leave_minutes} 分鐘`
-            : `主任已核准您的${r.leave_type}申請：${toROC(r.start_date)} ～ ${toROC(r.end_date)}（共 ${r.days} 天）`}</p>
+            ? `主任已核准您的提早下班申請：${toROCWithWeekday(r.start_date)}・提早 ${r.early_leave_minutes} 分鐘`
+            : `主任已核准您的${r.leave_type}申請：${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共 ${r.days} 天）`}</p>
           <button class="secondary" type="button" data-share-id="${r.id}" style="width:auto;padding:8px 14px;">收到，通知群組</button>
         </div>
       `).join('');
@@ -1257,8 +1263,8 @@
           const record=rows.find(r=>r.id===button.dataset.shareId);
           if(!record) return;
           const text = record.leave_type==='提早下班'
-            ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${toROC(record.start_date)}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
-            : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${toROC(record.start_date)} ～ ${toROC(record.end_date)}（共 ${record.days} 天）`;
+            ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${toROCWithWeekday(record.start_date)}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
+            : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${toROCWithWeekday(record.start_date)} ～ ${toROCWithWeekday(record.end_date)}（共 ${record.days} 天）`;
           await notifyGroupChat(text);
           const { error: updateError } = await sb.from('leave_requests').update({ shared_to_group_at: new Date().toISOString() }).eq('id', record.id);
           if(updateError) console.error('標記已分享失敗：', updateError);
