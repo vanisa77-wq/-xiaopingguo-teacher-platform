@@ -321,7 +321,7 @@
           </div>
           <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
           <div id="rollCallError" class="error-box"></div>
-          <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">▸ 分享點名結果到群組</button>
+          <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">■ 分享點名結果到群組</button>
           <div id="rollCallShareSuccess" class="success"></div>
         </div>
       </section>
@@ -1254,7 +1254,7 @@
         .map(([label,names])=>`${label}：${names.map((name,i)=>`${i+1}.${name}`).join(' ')}`)
         .join('\n');
       const listBlock = nameLines ? `\n\n${nameLines}` : '';
-      const text=`▸ ${className} 點名完成\n${dateLabel}\n`
+      const text=`■ ${className} 點名完成\n${dateLabel}\n`
         +`應到${document.querySelector('#rollCallExpectedCount').textContent}・`
         +`已到${document.querySelector('#rollCallPresentCount').textContent}・`
         +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
