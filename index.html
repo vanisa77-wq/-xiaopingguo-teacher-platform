@@ -688,13 +688,20 @@
     // 不管老師從哪裡打開這個網頁都會送到，訊息也會留在 LINE Official Account Manager 的聊天室紀錄裡。
     async function notifyGroupChat(text){
       try{
-        await fetch(`${SUPABASE_URL}/functions/v1/notify-line`, {
+        const res = await fetch(`${SUPABASE_URL}/functions/v1/notify-line`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
           body: JSON.stringify({ text }),
         });
+        if(!res.ok){
+          const detail = await res.text().catch(()=> '');
+          console.error('發送到聊天室失敗：', res.status, detail);
+          return { ok:false, error: detail || `HTTP ${res.status}` };
+        }
+        return { ok:true };
       }catch(error){
         console.error('發送到聊天室失敗：', error);
+        return { ok:false, error: String(error) };
       }
     }
     // ===== 圖文選單深連結：例如 ?view=attendance 開起來直接跳到指定頁籤 =====
@@ -980,7 +987,10 @@
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
       const dateLine = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
-      notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${dateLine}${reason?`\n事由：${reason}`:''}\n登記：${currentTeacher.name}老師`);
+      const notifyResult = await notifyGroupChat(`◆ 幼兒請假登記\n${childName}　${leaveType}\n${dateLine}${reason?`\n事由：${reason}`:''}\n登記：${currentTeacher.name}老師`);
+      if(!notifyResult.ok){
+        successBox.textContent='已登記幼兒請假，但發送到群組失敗，請通知主任確認。';
+      }
       document.querySelector('#childLeaveForm').reset();
       loadChildLeaveBoard();
     });
@@ -1161,7 +1171,7 @@
         mismatchNotice.classList.remove('show');
       }
     });
-    document.querySelector('#rollCallShareButton').addEventListener('click', ()=>{
+    document.querySelector('#rollCallShareButton').addEventListener('click', async ()=>{
       const classId=document.querySelector('#rollCallClass').value;
       const className=document.querySelector('#rollCallClass').selectedOptions[0]?.textContent || '';
       const dateLabel=toROCWithWeekday(dateKey);
@@ -1183,11 +1193,11 @@
         +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
         +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
         +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}${listBlock}\n點名：${currentTeacher.name}老師`;
-      notifyGroupChat(text);
+      const notifyResult = await notifyGroupChat(text);
       const successBox=document.querySelector('#rollCallShareSuccess');
-      successBox.textContent='已分享到群組。';
+      successBox.textContent = notifyResult.ok ? '已分享到群組。' : `發送到群組失敗：${notifyResult.error}`;
       successBox.classList.add('show');
-      setTimeout(()=>successBox.classList.remove('show'), 3000);
+      setTimeout(()=>successBox.classList.remove('show'), notifyResult.ok ? 3000 : 8000);
     });
 
     // ===== 事件通報 =====
@@ -1265,7 +1275,11 @@
           const text = record.leave_type==='提早下班'
             ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${toROCWithWeekday(record.start_date)}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
             : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${toROCWithWeekday(record.start_date)} ～ ${toROCWithWeekday(record.end_date)}（共 ${record.days} 天）`;
-          await notifyGroupChat(text);
+          const notifyResult = await notifyGroupChat(text);
+          if(!notifyResult.ok){
+            alert(`發送到群組失敗：${notifyResult.error}\n請稍後再試一次，或聯繫主任確認。`);
+            return;
+          }
           const { error: updateError } = await sb.from('leave_requests').update({ shared_to_group_at: new Date().toISOString() }).eq('id', record.id);
           if(updateError) console.error('標記已分享失敗：', updateError);
           loadMyApprovedUnshared();
