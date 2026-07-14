@@ -585,7 +585,6 @@
     let allChildren = [];      // 含停用幼兒，給主任的幼兒名單管理畫面使用
     let currentTeacher = null;
     let healthKey = '';
-    let attendanceKey = '';
     let report = null;
     let attendance = {name:'',date:dateKey,clockIn:'',clockOut:''};
     const teacherSelect = document.querySelector('#teacherSelect');
@@ -669,14 +668,30 @@
       const displayName=`${teacher.name}老師`;
       document.querySelectorAll('[data-teacher-name]').forEach(element=>element.textContent=displayName);
       healthKey=`apple-health-report-${dateKey}-${teacher.teacher_code}`;
-      attendanceKey=`apple-attendance-${dateKey}-${teacher.teacher_code}`;
       report=JSON.parse(localStorage.getItem(healthKey) || 'null');
-      attendance=JSON.parse(localStorage.getItem(attendanceKey) || 'null') || {name:displayName,date:dateKey,clockIn:'',clockOut:''};
+      attendance={name:displayName,date:dateKey,clockIn:'',clockOut:''};
       if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
       drawAttendance();
+      loadTodayAttendanceFromServer(teacher.id);
       loadLeaveEntitlement();
       loadMyApprovedUnshared();
       drawChildDropdowns();
+    }
+    // 打卡狀態一律以資料庫今天的實際紀錄為準，不再依賴手機本機暫存資料
+    // （避免換裝置、清快取後對不上，或反過來被本機舊資料卡住無法重新打卡）
+    async function loadTodayAttendanceFromServer(teacherId){
+      const { data, error } = await sb.from('attendance_records')
+        .select('clock_type, clock_time')
+        .eq('teacher_id', teacherId)
+        .eq('work_date', dateKey)
+        .order('clock_time');
+      if(error){ console.error('讀取今日打卡紀錄失敗：',error); return; }
+      attendance.clockIn=''; attendance.clockOut='';
+      (data||[]).forEach(r=>{
+        const time=toROCTimeOnly(r.clock_time);
+        if(r.clock_type==='clock_in') attendance.clockIn=time; else attendance.clockOut=time;
+      });
+      drawAttendance();
     }
 
     // ===== 特休天數計算（依勞基法規則，依到職日推算） =====
@@ -843,7 +858,6 @@
       else state.textContent='今日尚未上班打卡';
     }
     function saveAttendance(message){
-      localStorage.setItem(attendanceKey,JSON.stringify(attendance));
       const success=document.querySelector('#attendanceSuccess');
       success.textContent=message;success.classList.add('show');drawAttendance();
     }
