@@ -1061,7 +1061,7 @@
       document.querySelector('#childLeaveCalMonthLabel').textContent = `${childLeaveCalendarYear-1911}年${childLeaveCalendarMonth}月`;
       const { data, error } = await sb
         .from('child_leave_requests')
-        .select('id, leave_type, start_date, end_date, children(name)')
+        .select('id, leave_type, start_date, end_date, reason, children(name)')
         .lte('start_date', monthEnd)
         .gte('end_date', monthStart)
         .order('start_date');
@@ -1085,7 +1085,7 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
-        const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
+        const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}" data-reason="${(r.reason||'（未填寫事由）').replace(/"/g,'&quot;')}" data-name="${r.children?r.children.name:''}" data-type="${r.leave_type}" style="cursor:pointer;">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
         const isHoliday=monthHolidays.includes(dateKeyOfDay);
         const closureLabel=CLOSURE_LABELS[dateKeyOfDay];
         const closureHtml=closureLabel?`<span class="leave-cal-daynum holiday" style="display:block;font-size:10px;">${closureLabel}</span>`:'';
@@ -1113,6 +1113,11 @@
       loadChildLeaveBoard();
     });
     loadChildLeaveBoard();
+    document.querySelector('#childLeaveCalendarGrid').addEventListener('click', e=>{
+      const pill=e.target.closest('.leave-cal-pill');
+      if(!pill) return;
+      alert(`${pill.dataset.name}　${pill.dataset.type}\n事由：${pill.dataset.reason}`);
+    });
     document.querySelector('#toggleChildLeaveFormButton').addEventListener('click',()=>{
       const form=document.querySelector('#childLeaveForm');
       form.hidden=!form.hidden;
@@ -1192,17 +1197,41 @@
       document.querySelector('#rollCallPersonalLeaveCount').textContent=counts['事假'];
       document.querySelector('#rollCallSickLeaveCount').textContent=counts['病假'];
     }
-    async function saveRollCallStatus(childId, status){
+    async function saveRollCallStatus(childId, status, note){
       if(!currentTeacher) return false;
       const { error } = await sb.from('roll_call_records').upsert(
-        { child_id: childId, roll_date: dateKey, status, teacher_id: currentTeacher.id },
+        { child_id: childId, roll_date: dateKey, status, note: note||null, teacher_id: currentTeacher.id },
         { onConflict: 'child_id,roll_date' }
       );
       const errorBox=document.querySelector('#rollCallError');
       if(error){errorBox.textContent=`儲存失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return false;}
       errorBox.classList.remove('show');
       rollCallToday.set(childId, status);
+      rollCallNotesToday.set(childId, note||'');
       return true;
+    }
+    // 點名標記事假／病假時，把原因同步寫回幼兒請假看板（child_leave_requests），
+    // 如果今天已經有登記就更新假別與事由，沒有才新增一筆
+    async function syncRollCallLeaveToBoard(childId, leaveType, reason){
+      const existing=childLeaveTodayForRollCall.get(childId);
+      if(existing){
+        const { error } = await sb.from('child_leave_requests')
+          .update({ leave_type: leaveType, reason: reason || existing.reason || null })
+          .eq('id', existing.id);
+        if(error){console.error('同步幼兒請假看板失敗：',error);return;}
+        childLeaveTodayForRollCall.set(childId, { id: existing.id, leaveType, reason: reason || existing.reason || '' });
+      } else {
+        const { data, error } = await sb.from('child_leave_requests').insert({
+          child_id: childId,
+          teacher_id: currentTeacher.id,
+          leave_type: leaveType,
+          start_date: dateKey,
+          end_date: dateKey,
+          reason: reason || null,
+        }).select('id').single();
+        if(error){console.error('同步幼兒請假看板失敗：',error);return;}
+        childLeaveTodayForRollCall.set(childId, { id: data.id, leaveType, reason: reason||'' });
+      }
     }
     document.querySelector('#rollCallClass').addEventListener('change', drawRollCallList);
     document.querySelector('#rollCallAllPresentButton').addEventListener('click', async ()=>{
@@ -1222,18 +1251,29 @@
       if(!chip) return;
       const mode=document.querySelector('input[name="rollCallMode"]:checked')?.value || '未到';
       const childId=chip.dataset.childId;
-      const ok=await saveRollCallStatus(childId, mode);
+      const childName=chip.textContent.replace(/^\d+\.\s*/,'');
+      const isLeaveMode = mode==='事假' || mode==='病假';
+      const existingLeave=childLeaveTodayForRollCall.get(childId);
+
+      let note='';
+      if(mode==='晚到' || isLeaveMode){
+        const defaultReason = isLeaveMode && existingLeave ? existingLeave.reason : '';
+        const input=prompt(`${childName}「${mode}」的原因（選填，可留空）：`, defaultReason||'');
+        if(input===null){ return; } // 使用者按取消就不繼續標記
+        note=input.trim();
+      }
+
+      const ok=await saveRollCallStatus(childId, mode, note);
       if(ok) chip.className=`rollcall-chip ${mode}`;
       updateRollCallStats();
+
       const mismatchNotice=document.querySelector('#rollCallMismatchNotice');
-      const leaveType=childLeaveTodayForRollCall.get(childId);
-      const isLeaveMode = mode==='事假' || mode==='病假';
-      const childName=chip.textContent.replace(/^\d+\.\s*/,'');
-      if(isLeaveMode && !leaveType){
-        mismatchNotice.textContent=`提醒：${childName} 標記為「${mode}」，但幼兒請假看板沒有登記請假，請確認是否需要幫忙補登記。`;
-        mismatchNotice.classList.add('show');
-      } else if(!isLeaveMode && leaveType){
-        mismatchNotice.textContent=`提醒：${childName} 幼兒請假看板已登記「${leaveType}」，但點名標記為「${mode}」，請確認是否點錯。`;
+      if(isLeaveMode){
+        // 標記事假/病假時，把原因同步寫回幼兒請假看板，之後在請假看板點孩子名字就能看到
+        await syncRollCallLeaveToBoard(childId, mode, note);
+        mismatchNotice.classList.remove('show');
+      } else if(existingLeave){
+        mismatchNotice.textContent=`提醒：${childName} 幼兒請假看板已登記「${existingLeave.leaveType}」，但點名標記為「${mode}」，請確認是否點錯。`;
         mismatchNotice.classList.add('show');
       } else {
         mismatchNotice.classList.remove('show');
