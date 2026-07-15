@@ -54,9 +54,6 @@
     #rollCallModeChoices span { padding:8px 7px; }
     #rollCallEarlyPickupRadio:checked + span { border-color:#6b4e0a; box-shadow:inset 0 0 0 2px #6b4e0a; }
     .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
-    .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
-    .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
-    .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
     #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
@@ -383,54 +380,7 @@
         </div>
       </section>
       <section id="incident" class="view">
-        <div class="card hello"><div><h1>班級日誌</h1><p>每日教室日誌：幼兒身體狀況、用藥、受傷通報等紀錄</p></div></div>
-        <div class="card">
-          <h2>選擇班級</h2>
-          <select id="classLogClassSelect"></select>
-          <p class="sub" id="classLogDate" style="margin-bottom:0;"></p>
-        </div>
-        <div class="card">
-          <h2>幼兒身體狀況記錄</h2>
-          <p class="sub">先點選孩子，再點下方症狀即可記錄，同一個孩子可以連續點多個症狀；只需記錄有症狀的孩子。</p>
-          <div id="symptomChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
-          <p class="sub" id="symptomSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
-          <div id="symptomButtonGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px;">
-            <button type="button" class="secondary symptom-btn" data-symptom="咳嗽" style="margin:0;">咳嗽</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="透明鼻水" style="margin:0;">透明鼻水</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="黃鼻涕" style="margin:0;">黃鼻涕</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="有痰" style="margin:0;">有痰</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="發燒" style="margin:0;">發燒</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="腹瀉" style="margin:0;">腹瀉</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="便秘" style="margin:0;">便秘</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="尿布疹" style="margin:0;">尿布疹</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="皮膚過敏" style="margin:0;">皮膚過敏</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="眼疾" style="margin:0;">眼疾</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="其它" style="margin:0;">其它</button>
-          </div>
-          <p class="sub" style="margin-top:8px;">時段代號：1.到校前已有症狀　2.在校上午　3.在校下午　4.回家前（點症狀會先記為 1，如需更改請在下方紀錄旁的下拉選單調整）</p>
-          <div id="symptomSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:14px;line-height:1.7;margin-top:14px;"></div>
-        </div>
-        <form id="medicationForm" class="card">
-          <h2>用藥紀錄</h2>
-          <label for="medicationChild">幼兒姓名 <span class="required">＊</span></label>
-          <select id="medicationChild"><option value="">請選擇幼兒</option></select>
-          <label for="medicationClinic">看診院所（選填）</label>
-          <input id="medicationClinic" type="text" placeholder="例如：理想家診所" />
-          <label for="medicationReason">用藥原因（選填）</label>
-          <input id="medicationReason" type="text" placeholder="例如：黃鼻涕" />
-          <label>用藥項目（可複選）</label>
-          <div style="display:flex;gap:16px;margin:6px 0 14px;">
-            <label style="display:flex;align-items:center;gap:6px;margin:0;width:auto;"><input type="checkbox" name="medType" value="藥粉" style="width:auto;" />藥粉</label>
-            <label style="display:flex;align-items:center;gap:6px;margin:0;width:auto;"><input type="checkbox" name="medType" value="藥水" style="width:auto;" />藥水</label>
-            <label style="display:flex;align-items:center;gap:6px;margin:0;width:auto;"><input type="checkbox" name="medType" value="藥膏" style="width:auto;" />藥膏</label>
-          </div>
-          <label for="medicationDays">已用藥天數（選填）</label>
-          <input id="medicationDays" type="number" min="1" placeholder="例如：1" />
-          <button class="primary" type="submit">新增用藥紀錄</button>
-          <div id="medicationSuccess" class="success"></div>
-          <div id="medicationError" class="error-box"></div>
-          <div id="medicationTodayList" style="margin-top:16px;"></div>
-        </form>
+        <div class="card hello"><div><h1>班級日誌</h1><p>幼兒發生疾病、發燒、住院、受傷等事件時填寫通報</p></div></div>
         <form id="incidentForm" class="card">
           <h2>受傷／事件通報</h2>
           <label for="incidentChild">幼兒姓名 <span class="required">＊</span></label>
@@ -771,7 +721,7 @@
       const unassignedOptions = unassigned.length
         ? `<optgroup label="未分班">${unassigned.map(child=>`<option value="${child.id}">${child.name}</option>`).join('')}</optgroup>`
         : '';
-      ['#childLeaveChild', '#incidentChild', '#medicationChild'].forEach(selector=>{
+      ['#childLeaveChild', '#incidentChild'].forEach(selector=>{
         const select = document.querySelector(selector);
         if(select) select.innerHTML = '<option value="">請選擇幼兒</option>' + optionsByClass + unassignedOptions;
       });
@@ -787,15 +737,6 @@
       const rollCallHistoryClassSelect = document.querySelector('#rollCallHistoryClass');
       if(rollCallHistoryClassSelect){
         rollCallHistoryClassSelect.innerHTML = '<option value="">全部班級</option>' + activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
-      }
-      const classLogClassSelect = document.querySelector('#classLogClassSelect');
-      if(classLogClassSelect){
-        classLogClassSelect.innerHTML = activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
-        if(currentTeacher){
-          const myClass = activeClasses.find(cls=>(cls.teacher_ids||[]).includes(currentTeacher.id));
-          if(myClass) classLogClassSelect.value = myClass.id;
-        }
-        drawSymptomGrid();
       }
     }
 
@@ -1614,155 +1555,6 @@
       successBox.textContent = notifyResult.ok ? '已分享到群組。' : `發送到群組失敗：${notifyResult.error}`;
       successBox.classList.add('show');
       setTimeout(()=>successBox.classList.remove('show'), notifyResult.ok ? 3000 : 8000);
-    });
-
-    // ===== 班級日誌：幼兒身體狀況記錄 =====
-    // 操作順序：先點孩子（選定對象）→ 再點症狀（立即記錄，預設時段「到校前已有症狀」，同一孩子可連續點多個症狀）
-    let symptomRecordsToday = []; // 今日該班所有症狀紀錄（可能一位孩子多筆）
-    let selectedSymptomChildId = null;
-    async function loadSymptomsToday(classId){
-      const kids=activeChildren.filter(child=>child.class_id===classId);
-      if(!kids.length){ symptomRecordsToday=[]; return; }
-      const { data, error } = await sb.from('class_daily_log_symptoms')
-        .select('id, child_id, symptom, timing, note')
-        .eq('class_id', classId)
-        .eq('log_date', dateKey)
-        .in('child_id', kids.map(k=>k.id));
-      if(error){ console.error('讀取幼兒身體狀況失敗：',error); symptomRecordsToday=[]; return; }
-      symptomRecordsToday = data || [];
-    }
-    async function drawSymptomGrid(){
-      const classId=document.querySelector('#classLogClassSelect').value;
-      document.querySelector('#classLogDate').textContent=dateText;
-      selectedSymptomChildId=null;
-      await loadSymptomsToday(classId);
-      const kids=sortedKidsForClass(classId);
-      const grid=document.querySelector('#symptomChildGrid');
-      grid.innerHTML = kids.map((child,index)=>{
-        const hasSymptom=symptomRecordsToday.some(r=>r.child_id===child.id);
-        const nameClass = child.name.length>=4 ? 'rollcall-chip-name name-long' : 'rollcall-chip-name';
-        return `<div class="rollcall-chip${hasSymptom?' has-symptom':''}" data-child-id="${child.id}"><span class="rollcall-chip-num">${index+1}</span><span class="${nameClass}">${child.name}</span></div>`;
-      }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
-      document.querySelector('#symptomSelectedChildLabel').textContent='尚未選擇孩子';
-      updateSymptomSummary(kids);
-    }
-    const SYMPTOM_TIMING_OPTIONS=['到校前已有症狀','在校上午','在校下午','回家前'];
-    function updateSymptomSummary(kids){
-      const box=document.querySelector('#symptomSummary');
-      const lines=kids.map(child=>{
-        const records=symptomRecordsToday.filter(r=>r.child_id===child.id);
-        if(!records.length) return null;
-        const detail=records.map(r=>{
-          const timingSelect=`<select data-record-id="${r.id}" class="symptom-timing-select" style="width:auto;display:inline-block;padding:2px 4px;font-size:12px;margin:0 2px;">${SYMPTOM_TIMING_OPTIONS.map((t,i)=>`<option value="${t}"${t===r.timing?' selected':''}>${i+1}</option>`).join('')}</select>`;
-          return `${r.symptom}${timingSelect}${r.note?'（'+r.note+'）':''}`;
-        }).join('、');
-        return `・${child.name}：${detail}`;
-      }).filter(Boolean);
-      if(lines.length){
-        box.innerHTML = `<b>今日症狀紀錄</b><br>${lines.join('<br>')}`;
-        box.classList.add('show');
-        box.querySelectorAll('.symptom-timing-select').forEach(select=>{
-          select.addEventListener('change', async ()=>{
-            const { error } = await sb.from('class_daily_log_symptoms').update({ timing: select.value }).eq('id', select.dataset.recordId);
-            if(error){ alert('更新失敗，請確認網路連線後再試一次。'); console.error(error); return; }
-            const record=symptomRecordsToday.find(r=>r.id===select.dataset.recordId);
-            if(record) record.timing=select.value;
-          });
-        });
-      } else {
-        box.classList.remove('show');
-      }
-    }
-    document.querySelector('#classLogClassSelect').addEventListener('change', drawSymptomGrid);
-    document.querySelector('#symptomChildGrid').addEventListener('click', e=>{
-      const chip=e.target.closest('.rollcall-chip');
-      if(!chip) return;
-      selectedSymptomChildId=chip.dataset.childId;
-      document.querySelectorAll('#symptomChildGrid .rollcall-chip').forEach(c=>c.classList.remove('selected-child'));
-      chip.classList.add('selected-child');
-      document.querySelector('#symptomSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-    });
-    document.querySelector('#symptomButtonGrid').addEventListener('click', async e=>{
-      const btn=e.target.closest('.symptom-btn');
-      if(!btn) return;
-      if(!selectedSymptomChildId){ alert('請先點選孩子。'); return; }
-      const symptom=btn.dataset.symptom;
-      let note='';
-      if(symptom==='其它'){
-        const input=await customPrompt('請說明症狀內容（選填，可留空）：','');
-        if(input===null) return;
-        note=input.trim();
-      }
-      const classId=document.querySelector('#classLogClassSelect').value;
-      const { error } = await sb.from('class_daily_log_symptoms').insert({
-        class_id: classId, log_date: dateKey, child_id: selectedSymptomChildId, symptom, timing: SYMPTOM_TIMING_OPTIONS[0], note: note||null, teacher_id: currentTeacher.id,
-      });
-      if(error){ alert('記錄失敗，請確認網路連線後再試一次。'); console.error(error); return; }
-      const keepChildId=selectedSymptomChildId;
-      await drawSymptomGrid();
-      const kids=sortedKidsForClass(classId);
-      const stillThere=kids.find(k=>k.id===keepChildId);
-      if(stillThere){
-        selectedSymptomChildId=keepChildId;
-        const chip=document.querySelector(`#symptomChildGrid .rollcall-chip[data-child-id="${keepChildId}"]`);
-        if(chip){
-          chip.classList.add('selected-child');
-          document.querySelector('#symptomSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-        }
-      }
-    });
-
-    // ===== 班級日誌：幼兒用藥紀錄 =====
-    async function loadMedicationToday(){
-      const listBox=document.querySelector('#medicationTodayList');
-      const { data, error } = await sb.from('class_daily_log_medications')
-        .select('id, clinic, med_reason, med_types, days_used, children(name)')
-        .eq('log_date', dateKey)
-        .order('created_at');
-      if(error){ console.error('讀取用藥紀錄失敗：',error); listBox.innerHTML=''; return; }
-      const rows=(data||[]).map(r=>`
-        <div class="teacher-row">
-          <div>
-            <div class="teacher-row-name">${r.children?r.children.name:''}${r.med_types?'・'+r.med_types:''}</div>
-            <div class="teacher-row-code">${r.clinic?'看診：'+r.clinic+'　':''}${r.med_reason?'原因：'+r.med_reason+'　':''}${r.days_used?'已用藥 '+r.days_used+' 天':''}</div>
-          </div>
-          <button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button>
-        </div>`).join('');
-      listBox.innerHTML = rows || '<p class="sub">今日尚無用藥紀錄。</p>';
-      listBox.querySelectorAll('[data-delete-id]').forEach(button=>{
-        button.addEventListener('click', async ()=>{
-          if(!confirm('確定要刪除這筆用藥紀錄嗎？')) return;
-          const { error: deleteError } = await sb.from('class_daily_log_medications').delete().eq('id', button.dataset.deleteId);
-          if(deleteError){alert('刪除失敗，請確認網路連線後再試一次。');console.error(deleteError);return;}
-          loadMedicationToday();
-        });
-      });
-    }
-    loadMedicationToday();
-    document.querySelector('#medicationForm').addEventListener('submit', async e=>{
-      e.preventDefault();
-      const errorBox=document.querySelector('#medicationError');
-      const successBox=document.querySelector('#medicationSuccess');
-      errorBox.classList.remove('show'); successBox.classList.remove('show');
-      const childId=document.querySelector('#medicationChild').value;
-      if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
-      const child=activeChildren.find(c=>c.id===childId);
-      const medTypes=[...document.querySelectorAll('input[name="medType"]:checked')].map(el=>el.value).join('、');
-      const { error } = await sb.from('class_daily_log_medications').insert({
-        class_id: child ? child.class_id : null,
-        log_date: dateKey,
-        child_id: childId,
-        clinic: document.querySelector('#medicationClinic').value.trim() || null,
-        med_reason: document.querySelector('#medicationReason').value.trim() || null,
-        med_types: medTypes || null,
-        days_used: document.querySelector('#medicationDays').value ? Number(document.querySelector('#medicationDays').value) : null,
-        teacher_id: currentTeacher.id,
-      });
-      if(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
-      successBox.textContent='已新增用藥紀錄。';
-      successBox.classList.add('show');
-      document.querySelector('#medicationForm').reset();
-      loadMedicationToday();
     });
 
     // ===== 事件通報 =====
