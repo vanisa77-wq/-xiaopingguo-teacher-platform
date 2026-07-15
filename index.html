@@ -394,12 +394,6 @@
           <p class="sub">先點選孩子，再點下方症狀即可記錄，同一個孩子可以連續點多個症狀；只需記錄有症狀的孩子。</p>
           <div id="symptomChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
           <p class="sub" id="symptomSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
-          <div class="choices" id="symptomTimingChoices" style="grid-template-columns:repeat(4,1fr);gap:6px;">
-            <label><input type="radio" name="symptomTiming" value="到校前已有症狀" checked><span>到校前已有</span></label>
-            <label><input type="radio" name="symptomTiming" value="在校上午"><span>在校上午</span></label>
-            <label><input type="radio" name="symptomTiming" value="在校下午"><span>在校下午</span></label>
-            <label><input type="radio" name="symptomTiming" value="回家前"><span>回家前</span></label>
-          </div>
           <div id="symptomButtonGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px;">
             <button type="button" class="secondary symptom-btn" data-symptom="咳嗽" style="margin:0;">咳嗽</button>
             <button type="button" class="secondary symptom-btn" data-symptom="透明鼻水" style="margin:0;">透明鼻水</button>
@@ -413,6 +407,7 @@
             <button type="button" class="secondary symptom-btn" data-symptom="眼疾" style="margin:0;">眼疾</button>
             <button type="button" class="secondary symptom-btn" data-symptom="其它" style="margin:0;">其它</button>
           </div>
+          <p class="sub" style="margin-top:8px;">時段代號：1.到校前已有症狀　2.在校上午　3.在校下午　4.回家前（點症狀會先記為 1，如需更改請在下方紀錄旁的下拉選單調整）</p>
           <div id="symptomSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:14px;line-height:1.7;margin-top:14px;"></div>
         </div>
         <form id="medicationForm" class="card">
@@ -1651,17 +1646,29 @@
       document.querySelector('#symptomSelectedChildLabel').textContent='尚未選擇孩子';
       updateSymptomSummary(kids);
     }
+    const SYMPTOM_TIMING_OPTIONS=['到校前已有症狀','在校上午','在校下午','回家前'];
     function updateSymptomSummary(kids){
       const box=document.querySelector('#symptomSummary');
       const lines=kids.map(child=>{
         const records=symptomRecordsToday.filter(r=>r.child_id===child.id);
         if(!records.length) return null;
-        const detail=records.map(r=>`${r.symptom}（${r.timing}${r.note?'：'+r.note:''}）`).join('、');
+        const detail=records.map(r=>{
+          const timingSelect=`<select data-record-id="${r.id}" class="symptom-timing-select" style="width:auto;display:inline-block;padding:2px 4px;font-size:12px;margin:0 2px;">${SYMPTOM_TIMING_OPTIONS.map((t,i)=>`<option value="${t}"${t===r.timing?' selected':''}>${i+1}</option>`).join('')}</select>`;
+          return `${r.symptom}${timingSelect}${r.note?'（'+r.note+'）':''}`;
+        }).join('、');
         return `・${child.name}：${detail}`;
       }).filter(Boolean);
       if(lines.length){
         box.innerHTML = `<b>今日症狀紀錄</b><br>${lines.join('<br>')}`;
         box.classList.add('show');
+        box.querySelectorAll('.symptom-timing-select').forEach(select=>{
+          select.addEventListener('change', async ()=>{
+            const { error } = await sb.from('class_daily_log_symptoms').update({ timing: select.value }).eq('id', select.dataset.recordId);
+            if(error){ alert('更新失敗，請確認網路連線後再試一次。'); console.error(error); return; }
+            const record=symptomRecordsToday.find(r=>r.id===select.dataset.recordId);
+            if(record) record.timing=select.value;
+          });
+        });
       } else {
         box.classList.remove('show');
       }
@@ -1686,10 +1693,9 @@
         if(input===null) return;
         note=input.trim();
       }
-      const timing=document.querySelector('input[name="symptomTiming"]:checked')?.value || '到校前已有症狀';
       const classId=document.querySelector('#classLogClassSelect').value;
       const { error } = await sb.from('class_daily_log_symptoms').insert({
-        class_id: classId, log_date: dateKey, child_id: selectedSymptomChildId, symptom, timing, note: note||null, teacher_id: currentTeacher.id,
+        class_id: classId, log_date: dateKey, child_id: selectedSymptomChildId, symptom, timing: SYMPTOM_TIMING_OPTIONS[0], note: note||null, teacher_id: currentTeacher.id,
       });
       if(error){ alert('記錄失敗，請確認網路連線後再試一次。'); console.error(error); return; }
       const keepChildId=selectedSymptomChildId;
