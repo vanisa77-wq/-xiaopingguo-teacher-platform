@@ -54,6 +54,7 @@
     #rollCallModeChoices span { padding:8px 7px; }
     #rollCallEarlyPickupRadio:checked + span { border-color:#6b4e0a; box-shadow:inset 0 0 0 2px #6b4e0a; }
     .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
+    .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
@@ -98,6 +99,9 @@
     #simpleModal { align-items:center; justify-content:flex-start; }
     #simpleModal .simple-modal-box { width:min(140px,55%); padding:8px 7px; border-radius:10px; margin-top:0; border:2px solid var(--morandi); }
     #simpleModal .simple-modal-box p { margin:0; }
+    .timing-pick-btn { padding:10px 4px; font-size:12px; }
+    .timing-pick-btn[data-timing="到校前已有症狀"] { background:var(--green); }
+    #timingPickerCancel { width:100%; }
     .identity-panel { width:min(440px,100%); padding:24px; border:1px solid var(--line); border-radius:20px; background:#fff; box-shadow:0 18px 50px rgba(35,55,25,.14); }
     .identity-panel h2 { margin-bottom:9px; font-size:22px; }
     .identity-panel p { margin:0 0 16px; color:var(--muted); line-height:1.6; }
@@ -174,9 +178,21 @@
       </div>
     </div>
   </div>
+  <div id="timingPickerModal" class="simple-modal">
+    <div class="simple-modal-box" style="width:min(260px,85%);">
+      <p style="margin:0 0 10px;">請選擇時段</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <button type="button" class="timing-pick-btn" data-timing="到校前已有症狀">1.到校前已有</button>
+        <button type="button" class="timing-pick-btn" data-timing="在校上午">2.在校上午</button>
+        <button type="button" class="timing-pick-btn" data-timing="在校下午">3.在校下午</button>
+        <button type="button" class="timing-pick-btn" data-timing="回家前">4.回家前</button>
+      </div>
+      <button id="timingPickerCancel" type="button" style="margin-top:8px;background:#f1f3ed;color:var(--muted);">取消</button>
+    </div>
+  </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">事件通報</button><button data-view="director">主任<br>查看</button></nav>
+    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">班級日誌</button><button data-view="director">主任<br>查看</button></nav>
     <main>
       <section id="teacher" class="view">
         <div class="card" id="leaveApprovedShareCard" hidden>
@@ -380,9 +396,33 @@
         </div>
       </section>
       <section id="incident" class="view">
-        <div class="card hello"><div><h1>事件通報</h1><p>幼兒發生疾病、發燒、住院、受傷等事件時填寫通報</p></div></div>
+        <div class="card hello"><div><h1>班級日誌</h1><p>每日教室日誌：幼兒身體狀況、用藥、受傷通報等紀錄</p></div></div>
+        <div class="card">
+          <h2>選擇班級</h2>
+          <select id="classLogClassSelect"></select>
+          <p class="sub" id="classLogDate" style="margin-bottom:0;"></p>
+        </div>
+        <div class="card">
+          <h2>幼兒身體狀況記錄</h2>
+          <p class="sub">先點選症狀，再點孩子的名字即可記錄，會跳出時段選擇；只需記錄有症狀的孩子。</p>
+          <div class="choices" id="symptomModeChoices" style="grid-template-columns:repeat(4,1fr);gap:6px;">
+            <label><input type="radio" name="symptomMode" value="咳嗽" checked><span>咳嗽</span></label>
+            <label><input type="radio" name="symptomMode" value="透明鼻水"><span>透明鼻水</span></label>
+            <label><input type="radio" name="symptomMode" value="黃鼻涕"><span>黃鼻涕</span></label>
+            <label><input type="radio" name="symptomMode" value="有痰"><span>有痰</span></label>
+            <label><input type="radio" name="symptomMode" value="發燒"><span>發燒</span></label>
+            <label><input type="radio" name="symptomMode" value="腹瀉"><span>腹瀉</span></label>
+            <label><input type="radio" name="symptomMode" value="便秘"><span>便秘</span></label>
+            <label><input type="radio" name="symptomMode" value="尿布疹"><span>尿布疹</span></label>
+            <label><input type="radio" name="symptomMode" value="皮膚過敏"><span>皮膚過敏</span></label>
+            <label><input type="radio" name="symptomMode" value="眼疾"><span>眼疾</span></label>
+            <label><input type="radio" name="symptomMode" value="其它"><span>其它</span></label>
+          </div>
+          <div id="symptomChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
+          <div id="symptomSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:14px;line-height:1.7;"></div>
+        </div>
         <form id="incidentForm" class="card">
-          <h2>新增事件通報</h2>
+          <h2>受傷／事件通報</h2>
           <label for="incidentChild">幼兒姓名 <span class="required">＊</span></label>
           <select id="incidentChild"><option value="">請選擇幼兒</option></select>
           <label>事件類型 <span class="required">＊</span></label>
@@ -737,6 +777,15 @@
       const rollCallHistoryClassSelect = document.querySelector('#rollCallHistoryClass');
       if(rollCallHistoryClassSelect){
         rollCallHistoryClassSelect.innerHTML = '<option value="">全部班級</option>' + activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
+      }
+      const classLogClassSelect = document.querySelector('#classLogClassSelect');
+      if(classLogClassSelect){
+        classLogClassSelect.innerHTML = activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
+        if(currentTeacher){
+          const myClass = activeClasses.find(cls=>(cls.teacher_ids||[]).includes(currentTeacher.id));
+          if(myClass) classLogClassSelect.value = myClass.id;
+        }
+        drawSymptomGrid();
       }
     }
 
@@ -1555,6 +1604,86 @@
       successBox.textContent = notifyResult.ok ? '已分享到群組。' : `發送到群組失敗：${notifyResult.error}`;
       successBox.classList.add('show');
       setTimeout(()=>successBox.classList.remove('show'), notifyResult.ok ? 3000 : 8000);
+    });
+
+    // ===== 班級日誌：幼兒身體狀況記錄 =====
+    let symptomRecordsToday = []; // 今日該班所有症狀紀錄（可能一位孩子多筆）
+    function pickTiming(){
+      return new Promise(resolve=>{
+        const modal=document.querySelector('#timingPickerModal');
+        modal.classList.add('show');
+        const buttons=[...modal.querySelectorAll('.timing-pick-btn')];
+        const cancelBtn=document.querySelector('#timingPickerCancel');
+        function cleanup(){
+          modal.classList.remove('show');
+          buttons.forEach(b=>b.removeEventListener('click', onPick));
+          cancelBtn.removeEventListener('click', onCancel);
+        }
+        function onPick(e){ const timing=e.currentTarget.dataset.timing; cleanup(); resolve(timing); }
+        function onCancel(){ cleanup(); resolve(null); }
+        buttons.forEach(b=>b.addEventListener('click', onPick));
+        cancelBtn.addEventListener('click', onCancel);
+      });
+    }
+    async function loadSymptomsToday(classId){
+      const kids=activeChildren.filter(child=>child.class_id===classId);
+      if(!kids.length){ symptomRecordsToday=[]; return; }
+      const { data, error } = await sb.from('class_daily_log_symptoms')
+        .select('id, child_id, symptom, timing, note')
+        .eq('class_id', classId)
+        .eq('log_date', dateKey)
+        .in('child_id', kids.map(k=>k.id));
+      if(error){ console.error('讀取幼兒身體狀況失敗：',error); symptomRecordsToday=[]; return; }
+      symptomRecordsToday = data || [];
+    }
+    async function drawSymptomGrid(){
+      const classId=document.querySelector('#classLogClassSelect').value;
+      document.querySelector('#classLogDate').textContent=dateText;
+      await loadSymptomsToday(classId);
+      const kids=sortedKidsForClass(classId);
+      const grid=document.querySelector('#symptomChildGrid');
+      grid.innerHTML = kids.map((child,index)=>{
+        const hasSymptom=symptomRecordsToday.some(r=>r.child_id===child.id);
+        const nameClass = child.name.length>=4 ? 'rollcall-chip-name name-long' : 'rollcall-chip-name';
+        return `<div class="rollcall-chip${hasSymptom?' has-symptom':''}" data-child-id="${child.id}"><span class="rollcall-chip-num">${index+1}</span><span class="${nameClass}">${child.name}</span></div>`;
+      }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
+      updateSymptomSummary(kids);
+    }
+    function updateSymptomSummary(kids){
+      const box=document.querySelector('#symptomSummary');
+      const lines=kids.map(child=>{
+        const records=symptomRecordsToday.filter(r=>r.child_id===child.id);
+        if(!records.length) return null;
+        const detail=records.map(r=>`${r.symptom}（${r.timing}${r.note?'：'+r.note:''}）`).join('、');
+        return `・${child.name}：${detail}`;
+      }).filter(Boolean);
+      if(lines.length){
+        box.innerHTML = `<b>今日症狀紀錄</b><br>${lines.join('<br>')}`;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
+    }
+    document.querySelector('#classLogClassSelect').addEventListener('change', drawSymptomGrid);
+    document.querySelector('#symptomChildGrid').addEventListener('click', async e=>{
+      const chip=e.target.closest('.rollcall-chip');
+      if(!chip) return;
+      const symptom=document.querySelector('input[name="symptomMode"]:checked')?.value || '咳嗽';
+      const childId=chip.dataset.childId;
+      let note='';
+      if(symptom==='其它'){
+        const input=await customPrompt('請說明症狀內容（選填，可留空）：','');
+        if(input===null) return;
+        note=input.trim();
+      }
+      const timing=await pickTiming();
+      if(!timing) return;
+      const classId=document.querySelector('#classLogClassSelect').value;
+      const { error } = await sb.from('class_daily_log_symptoms').insert({
+        class_id: classId, log_date: dateKey, child_id: childId, symptom, timing, note: note||null, teacher_id: currentTeacher.id,
+      });
+      if(error){ alert('記錄失敗，請確認網路連線後再試一次。'); console.error(error); return; }
+      await drawSymptomGrid();
     });
 
     // ===== 事件通報 =====
