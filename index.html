@@ -41,6 +41,11 @@
     .status-choices .status-symptom { background:#fbeeee; border-color:#efd1d1; color:#875f62; }
     .choices input:checked + span { border-color:var(--green); color:#4e7000; background:#f1f8d9; box-shadow:inset 0 0 0 1px var(--green); }
     .status-choices input[value="有症狀"]:checked + span { border-color:var(--morandi); color:#7d4f56; background:#f7dfe3; box-shadow:inset 0 0 0 1px var(--morandi); }
+    #rollCallModeChoices input[value="全到"]:checked + span { border-color:#c7e2ac; color:#3f6b1a; background:#e3f3d8; box-shadow:inset 0 0 0 1px #c7e2ac; }
+    #rollCallModeChoices input[value="未到"]:checked + span { border-color:#dfe4d9; color:#556; background:#f6f7f3; box-shadow:inset 0 0 0 1px #b8beb2; }
+    #rollCallModeChoices input[value="晚到"]:checked + span { border-color:#f3caa0; color:#a3591a; background:#ffe6cc; box-shadow:inset 0 0 0 1px #f3caa0; }
+    #rollCallModeChoices input[value="事假"]:checked + span { border-color:#bcd7f5; color:#2b5a99; background:#dbe9fb; box-shadow:inset 0 0 0 1px #bcd7f5; }
+    #rollCallModeChoices input[value="病假"]:checked + span { border-color:#f3c3cd; color:#a34a63; background:#fbe1e6; box-shadow:inset 0 0 0 1px #f3c3cd; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
     .symptoms input:checked + span { background:#fff0ed; border-color:var(--coral); color:#a93e38; }
@@ -331,9 +336,9 @@
         <div class="card">
           <h2>今日點名</h2>
           <p class="sub">先點選下方狀態，再點小朋友的名字即可標記，會立即儲存。</p>
-          <div id="rollCallExistingNotice" class="success" style="background:#fff2da;color:#8a6416;display:none;align-items:center;justify-content:space-between;gap:10px;">
-            <span id="rollCallExistingNoticeText" style="flex:1;"></span>
-            <button id="rollCallExistingNoticeConfirm" type="button" style="flex:none;padding:4px 12px;font-size:12px;background:#8a6416;color:#fff;">確定</button>
+          <div id="rollCallExistingNotice" class="success" style="background:#fff2da;color:#8a6416;display:none;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;">
+            <span id="rollCallExistingNoticeText" style="flex:1;font-size:13px;line-height:1.5;"></span>
+            <button id="rollCallExistingNoticeConfirm" type="button" style="flex:none;padding:10px 18px;font-size:14px;background:#8a6416;color:#fff;">確定</button>
           </div>
           <div id="rollCallMismatchNotice" class="success" style="background:#fbe1e6;color:#a34a63;"></div>
           <button id="rollCallAllPresentButton" class="primary" type="button">全到（全班標記為已到）</button>
@@ -345,6 +350,7 @@
             <label><input type="radio" name="rollCallMode" value="病假"><span>病假</span></label>
           </div>
           <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
+          <div id="rollCallReasonSummary" class="success" style="background:#eef4e4;color:#4a5a34;font-size:13px;line-height:1.6;"></div>
           <div id="rollCallError" class="error-box"></div>
           <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">■ 分享點名結果到群組</button>
           <div id="rollCallShareSuccess" class="success"></div>
@@ -1301,6 +1307,23 @@
       document.querySelector('#rollCallLateCount').textContent=counts['晚到'];
       document.querySelector('#rollCallPersonalLeaveCount').textContent=counts['事假'];
       document.querySelector('#rollCallSickLeaveCount').textContent=counts['病假'];
+      updateRollCallReasonSummary(kids);
+    }
+    function updateRollCallReasonSummary(kids){
+      const box=document.querySelector('#rollCallReasonSummary');
+      const lines=kids.map(child=>{
+        const status=getEffectiveRollCallStatus(child.id);
+        if(status==='全到') return null;
+        const note=rollCallNotesToday.get(child.id) || childLeaveTodayForRollCall.get(child.id)?.reason || '';
+        if(!note) return null;
+        return `・${child.name}（${status}）：${note}`;
+      }).filter(Boolean);
+      if(lines.length){
+        box.innerHTML = `<b>原因說明</b><br>${lines.join('<br>')}`;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
     }
     async function saveRollCallStatus(childId, status, note){
       if(!currentTeacher) return false;
