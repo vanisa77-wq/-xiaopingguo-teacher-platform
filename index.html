@@ -80,6 +80,7 @@
     .attendance-item { padding:14px; border-radius:13px; background:#f6f7f3; }
     .attendance-item span { display:block; color:var(--muted); font-size:12px; }
     .attendance-item b { display:block; margin-top:5px; font-size:20px; }
+    .reset-link { display:block; margin-top:7px; border:0; background:none; padding:0; color:#a3591a; font-size:12px; font-weight:700; text-decoration:underline; cursor:pointer; }
     .location-check { margin-top:14px; padding:13px 14px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:13px; line-height:1.55; }
     .location-check.checking { background:#fff8e5; color:#795f15; }
     .location-check.allowed { background:#eff7dc; color:#527000; }
@@ -210,9 +211,10 @@
         <div class="card">
           <h2>今日打卡紀錄</h2>
           <div class="attendance-list">
-            <div class="attendance-item"><span>上班時間</span><b id="clockInRecord">—</b></div>
-            <div class="attendance-item"><span>下班時間</span><b id="clockOutRecord">—</b></div>
+            <div class="attendance-item"><span>上班時間</span><b id="clockInRecord">—</b><button id="clockInResetButton" type="button" class="reset-link" hidden>重新打卡</button></div>
+            <div class="attendance-item"><span>下班時間</span><b id="clockOutRecord">—</b><button id="clockOutResetButton" type="button" class="reset-link" hidden>重新打卡</button></div>
           </div>
+          <p class="sub" style="margin-top:10px;">打卡後 10 分鐘內按錯可自己按「重新打卡」清除重打；超過 10 分鐘請聯繫主任協助更正。</p>
         </div>
         <form id="healthForm" class="card">
           <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
@@ -412,6 +414,7 @@
             <button class="secondary" type="button" data-jump="dpReportRoster" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">回報名單</button>
             <button class="secondary" type="button" data-jump="dpAttendance" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">出勤打卡</button>
             <button class="secondary" type="button" data-jump="dpAttendanceHistory" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">打卡查詢</button>
+            <button class="secondary" type="button" data-jump="dpAttendanceCorrections" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">打卡修正</button>
             <button class="secondary" type="button" data-jump="dpLeaveApproval" style="width:auto;padding:8px 12px;margin:0;font-size:12px;position:relative;">請假審核<span id="leavePendingBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:10px;padding:1px 5px;">0</span></button>
             <button class="secondary" type="button" data-jump="dpBackfillLeave" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">代登記假單</button>
             <button class="secondary" type="button" data-jump="dpTeacherManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">老師名單</button>
@@ -432,6 +435,11 @@
             <p class="sub" id="attendanceDirectorDate"></p>
             <div class="stat-grid"><div class="stat"><b id="clockedInCount">0</b><span>已上班</span></div><div class="stat"><b id="clockedOutCount">0</b><span>已下班</span></div><div class="stat"><b id="notClockedCount">0</b><span>尚未打卡</span></div></div>
             <table><thead><tr><th>老師</th><th>上班時間</th><th>下班時間</th></tr></thead><tbody id="attendanceRows"></tbody></table>
+          </div>
+          <div class="card wide" id="dpAttendanceCorrections">
+            <h2>打卡修正紀錄</h2>
+            <p class="sub">老師自己重新打卡的紀錄，最近 50 筆。</p>
+            <table><thead><tr><th>日期</th><th>老師</th><th>類型</th><th>原打卡時間</th><th>原因</th><th>修正時間</th></tr></thead><tbody id="attendanceCorrectionRows"></tbody></table>
           </div>
           <div class="card wide" id="dpAttendanceHistory">
             <h2>打卡歷史查詢</h2>
@@ -640,7 +648,7 @@
     let currentTeacher = null;
     let healthKey = '';
     let report = null;
-    let attendance = {name:'',date:dateKey,clockIn:'',clockOut:''};
+    let attendance = {name:'',date:dateKey,clockIn:'',clockOut:'',clockInAt:null,clockOutAt:null};
     const teacherSelect = document.querySelector('#teacherSelect');
 
     async function loadActiveTeachers() {
@@ -727,7 +735,7 @@
       document.querySelectorAll('[data-teacher-name]').forEach(element=>element.textContent=displayName);
       healthKey=`apple-health-report-${dateKey}-${teacher.teacher_code}`;
       report=JSON.parse(localStorage.getItem(healthKey) || 'null');
-      attendance={name:displayName,date:dateKey,clockIn:'',clockOut:''};
+      attendance={name:displayName,date:dateKey,clockIn:'',clockOut:'',clockInAt:null,clockOutAt:null};
       if(report){document.querySelector('#todayBadge').textContent='已完成回報';document.querySelector('#todayBadge').style.background='#edf8d9';document.querySelector('#todayBadge').style.color='#4d7200';}
       drawAttendance();
       loadTodayAttendanceFromServer(teacher.id);
@@ -744,10 +752,11 @@
         .eq('work_date', dateKey)
         .order('clock_time');
       if(error){ console.error('讀取今日打卡紀錄失敗：',error); return; }
-      attendance.clockIn=''; attendance.clockOut='';
+      attendance.clockIn=''; attendance.clockOut=''; attendance.clockInAt=null; attendance.clockOutAt=null;
       (data||[]).forEach(r=>{
         const time=toROCTimeOnly(r.clock_time);
-        if(r.clock_type==='clock_in') attendance.clockIn=time; else attendance.clockOut=time;
+        if(r.clock_type==='clock_in'){ attendance.clockIn=time; attendance.clockInAt=r.clock_time; }
+        else { attendance.clockOut=time; attendance.clockOutAt=r.clock_time; }
       });
       drawAttendance();
     }
@@ -901,6 +910,10 @@
     document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();if(!currentTeacher)return;const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}const statusInput=document.querySelector('input[name="status"]:checked');if(!statusInput){alert('請選擇身體狀況。');return;}const status=statusInput.value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:`${currentTeacher.name}老師`,teacherCode:currentTeacher.teacher_code,temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem(healthKey,JSON.stringify(report));submitHealthReportToSupabase(report);document.querySelector('#todayBadge').textContent='已完成回報';const message=`已於 ${report.time} 完成今日回報。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');});
 
     function currentTime(){return new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});}
+    function withinCorrectionWindow(clockAtIso){
+      if(!clockAtIso) return false;
+      return (Date.now() - new Date(clockAtIso).getTime()) <= 10*60*1000;
+    }
     function drawAttendance(){
       document.querySelector('#clockDate').textContent=dateText;
       document.querySelector('#clockInTime').textContent=attendance.clockIn || '尚未打卡';
@@ -909,6 +922,8 @@
       document.querySelector('#clockOutRecord').textContent=attendance.clockOut || '—';
       document.querySelector('#clockInButton').disabled=Boolean(attendance.clockIn);
       document.querySelector('#clockOutButton').disabled=!attendance.clockIn || Boolean(attendance.clockOut);
+      document.querySelector('#clockInResetButton').hidden=!(attendance.clockIn && withinCorrectionWindow(attendance.clockInAt));
+      document.querySelector('#clockOutResetButton').hidden=!(attendance.clockOut && withinCorrectionWindow(attendance.clockOutAt));
       const state=document.querySelector('#attendanceState');
       state.className='attendance-state';
       if(attendance.clockOut){state.textContent='今日上下班打卡已完成';state.classList.add('finished');}
@@ -977,7 +992,34 @@
       if(!attendance.clockOut) attendance.clockOut=currentTime(); // 讀回失敗時的畫面顯示備援，資料庫紀錄本身已寫入成功
       saveAttendance(`下班打卡成功，時間為 ${attendance.clockOut}。今日辛苦了！`);
     });
-    setInterval(()=>{document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});},1000);
+    async function resetAttendanceClock(clockType){
+      const label = clockType==='clock_in' ? '上班' : '下班';
+      const oldAt = clockType==='clock_in' ? attendance.clockInAt : attendance.clockOutAt;
+      const reason = await customPrompt(`確定要清除原本的「${label}打卡」重新打卡嗎？請填寫原因（例如：誤按）：`, '');
+      if(reason===null) return;
+      const { error: delError } = await sb.from('attendance_records')
+        .delete()
+        .eq('teacher_id', currentTeacher.id)
+        .eq('work_date', dateKey)
+        .eq('clock_type', clockType);
+      if(delError){ alert('修正失敗，請確認網路連線後再試一次。'); console.error(delError); return; }
+      const { error: logError } = await sb.from('attendance_corrections').insert({
+        teacher_id: currentTeacher.id,
+        work_date: dateKey,
+        clock_type: clockType,
+        old_clock_time: oldAt,
+        reason: reason.trim() || '（未填寫原因）',
+      });
+      if(logError) console.error('寫入打卡修正紀錄失敗：',logError);
+      await loadTodayAttendanceFromServer(currentTeacher.id);
+      saveAttendance(`已清除原本的${label}打卡紀錄，請重新按「${label}打卡」。`);
+    }
+    document.querySelector('#clockInResetButton').addEventListener('click', ()=>resetAttendanceClock('clock_in'));
+    document.querySelector('#clockOutResetButton').addEventListener('click', ()=>resetAttendanceClock('clock_out'));
+    setInterval(()=>{
+      document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
+      if(currentTeacher) drawAttendance();
+    },1000);
     document.querySelector('#clockNow').textContent=new Date().toLocaleTimeString('zh-TW',{hour12:false});
 
     // ===== 請假申請與公佈欄 =====
@@ -1605,6 +1647,7 @@
       await Promise.all([
         loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending(),
         loadAllClasses(), loadAllChildren(), loadDirectorChildLeave(), loadRollCallOverview(), loadIncidentManageList(),
+        loadAttendanceCorrections(),
       ]);
       document.querySelector('#directorRefreshedAt').textContent = `最後更新：${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`;
     }
@@ -1746,6 +1789,19 @@
       document.querySelector('#clockedOutCount').textContent=clockedOut;
       document.querySelector('#notClockedCount').textContent=Math.max(activeTeachers.length-clockedIn,0);
       document.querySelector('#attendanceRows').innerHTML=rows;
+    }
+    async function loadAttendanceCorrections(){
+      const { data, error } = await sb
+        .from('attendance_corrections')
+        .select('work_date, clock_type, old_clock_time, reason, corrected_at, teachers(name)')
+        .order('corrected_at', { ascending:false })
+        .limit(50);
+      const rowsBody=document.querySelector('#attendanceCorrectionRows');
+      if(error){console.error('讀取打卡修正紀錄失敗：',error);rowsBody.innerHTML='';return;}
+      const typeLabel={clock_in:'上班',clock_out:'下班'};
+      const timeText=t=>t ? new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false}) : '—';
+      const rows=(data||[]).map(r=>`<tr><td>${toROC(r.work_date)}</td><td>${r.teachers?r.teachers.name:''}老師</td><td>${typeLabel[r.clock_type]||r.clock_type}</td><td>${timeText(r.old_clock_time)}</td><td>${r.reason||'—'}</td><td>${timeText(r.corrected_at)}</td></tr>`).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="6">目前沒有打卡修正紀錄。</td></tr>';
     }
     async function loadDirectorReports(){
       const { data, error } = await sb
