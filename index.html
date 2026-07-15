@@ -1227,7 +1227,9 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
-        const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}" data-reason="${(r.reason||'（未填寫事由）').replace(/"/g,'&quot;')}" data-name="${r.children?r.children.name:''}" data-type="${r.leave_type}" style="cursor:pointer;">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
+        const weekdayChar=['日','一','二','三','四','五','六'][new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, d).getDay()];
+        const dayLabel=`${childLeaveCalendarMonth}/${d}(${weekdayChar})`;
+        const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}" data-reason="${(r.reason||'（未填寫事由）').replace(/"/g,'&quot;')}" data-name="${r.children?r.children.name:''}" data-type="${r.leave_type}" data-date="${dayLabel}" style="cursor:pointer;">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
         const isHoliday=monthHolidays.includes(dateKeyOfDay);
         const closureLabel=CLOSURE_LABELS[dateKeyOfDay];
         const closureHtml=closureLabel?`<span class="leave-cal-daynum holiday" style="display:block;font-size:10px;">${closureLabel}</span>`:'';
@@ -1290,7 +1292,7 @@
     document.querySelector('#childLeaveCalendarGrid').addEventListener('click', e=>{
       const pill=e.target.closest('.leave-cal-pill');
       if(!pill) return;
-      showSimpleModal(`${pill.dataset.name}　${pill.dataset.type}\n事由：${pill.dataset.reason}`);
+      showSimpleModal(`${pill.dataset.date}\n${pill.dataset.name}　${pill.dataset.type}\n事由：${pill.dataset.reason}`);
     });
     document.querySelector('#toggleChildLeaveFormButton').addEventListener('click',()=>{
       const form=document.querySelector('#childLeaveForm');
