@@ -46,6 +46,7 @@
     #rollCallModeChoices input[value="晚到"]:checked + span { border-color:#f3caa0; color:#a3591a; background:#ffe6cc; box-shadow:inset 0 0 0 1px #f3caa0; }
     #rollCallModeChoices input[value="事假"]:checked + span { border-color:#bcd7f5; color:#2b5a99; background:#dbe9fb; box-shadow:inset 0 0 0 1px #bcd7f5; }
     #rollCallModeChoices input[value="病假"]:checked + span { border-color:#f3c3cd; color:#a34a63; background:#fbe1e6; box-shadow:inset 0 0 0 1px #f3c3cd; }
+    .rollcall-locked { opacity:0.45; pointer-events:none; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
     .symptoms input:checked + span { background:#fff0ed; border-color:var(--coral); color:#a93e38; }
@@ -1241,7 +1242,7 @@
       const kids=activeChildren.filter(child=>child.class_id===classId);
       const notice=document.querySelector('#rollCallExistingNotice');
       document.querySelector('#rollCallMismatchNotice').classList.remove('show');
-      if(!kids.length){ rollCallToday=new Map(); childLeaveTodayForRollCall=new Map(); rollCallNotesToday=new Map(); notice.style.display='none'; return; }
+      if(!kids.length){ rollCallToday=new Map(); childLeaveTodayForRollCall=new Map(); rollCallNotesToday=new Map(); notice.style.display='none'; setRollCallLocked(false); return; }
       const [rollCallResult, leaveResult] = await Promise.all([
         sb.from('roll_call_records')
           .select('child_id, status, note, teacher_id, teachers(name)')
@@ -1261,12 +1262,20 @@
         const teacherNames=[...new Set(records.map(r=>r.teachers?r.teachers.name:null).filter(Boolean))];
         document.querySelector('#rollCallExistingNoticeText').textContent = `提醒：此班級今日已有點名紀錄（${teacherNames.join('、')}老師），共 ${records.length} 筆，若已點過請確認是否需要修改。`;
         notice.style.display='flex';
+        setRollCallLocked(true);
       } else {
         notice.style.display='none';
+        setRollCallLocked(false);
       }
+    }
+    function setRollCallLocked(locked){
+      ['#rollCallAllPresentButton', '#rollCallModeChoices', '#rollCallList'].forEach(sel=>{
+        document.querySelector(sel)?.classList.toggle('rollcall-locked', locked);
+      });
     }
     document.querySelector('#rollCallExistingNoticeConfirm').addEventListener('click', ()=>{
       document.querySelector('#rollCallExistingNotice').style.display='none';
+      setRollCallLocked(false);
     });
     function sortedKidsForClass(classId){
       return activeChildren
