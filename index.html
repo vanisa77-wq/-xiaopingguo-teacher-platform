@@ -421,6 +421,27 @@
           <div id="symptomChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
           <div id="symptomSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:14px;line-height:1.7;"></div>
         </div>
+        <form id="medicationForm" class="card">
+          <h2>用藥紀錄</h2>
+          <label for="medicationChild">幼兒姓名 <span class="required">＊</span></label>
+          <select id="medicationChild"><option value="">請選擇幼兒</option></select>
+          <label for="medicationClinic">看診院所（選填）</label>
+          <input id="medicationClinic" type="text" placeholder="例如：理想家診所" />
+          <label for="medicationReason">用藥原因（選填）</label>
+          <input id="medicationReason" type="text" placeholder="例如：黃鼻涕" />
+          <label>用藥項目（可複選）</label>
+          <div style="display:flex;gap:16px;margin:6px 0 14px;">
+            <label style="display:flex;align-items:center;gap:6px;margin:0;width:auto;"><input type="checkbox" name="medType" value="藥粉" style="width:auto;" />藥粉</label>
+            <label style="display:flex;align-items:center;gap:6px;margin:0;width:auto;"><input type="checkbox" name="medType" value="藥水" style="width:auto;" />藥水</label>
+            <label style="display:flex;align-items:center;gap:6px;margin:0;width:auto;"><input type="checkbox" name="medType" value="藥膏" style="width:auto;" />藥膏</label>
+          </div>
+          <label for="medicationDays">已用藥天數（選填）</label>
+          <input id="medicationDays" type="number" min="1" placeholder="例如：1" />
+          <button class="primary" type="submit">新增用藥紀錄</button>
+          <div id="medicationSuccess" class="success"></div>
+          <div id="medicationError" class="error-box"></div>
+          <div id="medicationTodayList" style="margin-top:16px;"></div>
+        </form>
         <form id="incidentForm" class="card">
           <h2>受傷／事件通報</h2>
           <label for="incidentChild">幼兒姓名 <span class="required">＊</span></label>
@@ -761,7 +782,7 @@
       const unassignedOptions = unassigned.length
         ? `<optgroup label="未分班">${unassigned.map(child=>`<option value="${child.id}">${child.name}</option>`).join('')}</optgroup>`
         : '';
-      ['#childLeaveChild', '#incidentChild'].forEach(selector=>{
+      ['#childLeaveChild', '#incidentChild', '#medicationChild'].forEach(selector=>{
         const select = document.querySelector(selector);
         if(select) select.innerHTML = '<option value="">請選擇幼兒</option>' + optionsByClass + unassignedOptions;
       });
@@ -1684,6 +1705,59 @@
       });
       if(error){ alert('記錄失敗，請確認網路連線後再試一次。'); console.error(error); return; }
       await drawSymptomGrid();
+    });
+
+    // ===== 班級日誌：幼兒用藥紀錄 =====
+    async function loadMedicationToday(){
+      const listBox=document.querySelector('#medicationTodayList');
+      const { data, error } = await sb.from('class_daily_log_medications')
+        .select('id, clinic, med_reason, med_types, days_used, children(name)')
+        .eq('log_date', dateKey)
+        .order('created_at');
+      if(error){ console.error('讀取用藥紀錄失敗：',error); listBox.innerHTML=''; return; }
+      const rows=(data||[]).map(r=>`
+        <div class="teacher-row">
+          <div>
+            <div class="teacher-row-name">${r.children?r.children.name:''}${r.med_types?'・'+r.med_types:''}</div>
+            <div class="teacher-row-code">${r.clinic?'看診：'+r.clinic+'　':''}${r.med_reason?'原因：'+r.med_reason+'　':''}${r.days_used?'已用藥 '+r.days_used+' 天':''}</div>
+          </div>
+          <button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button>
+        </div>`).join('');
+      listBox.innerHTML = rows || '<p class="sub">今日尚無用藥紀錄。</p>';
+      listBox.querySelectorAll('[data-delete-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          if(!confirm('確定要刪除這筆用藥紀錄嗎？')) return;
+          const { error: deleteError } = await sb.from('class_daily_log_medications').delete().eq('id', button.dataset.deleteId);
+          if(deleteError){alert('刪除失敗，請確認網路連線後再試一次。');console.error(deleteError);return;}
+          loadMedicationToday();
+        });
+      });
+    }
+    loadMedicationToday();
+    document.querySelector('#medicationForm').addEventListener('submit', async e=>{
+      e.preventDefault();
+      const errorBox=document.querySelector('#medicationError');
+      const successBox=document.querySelector('#medicationSuccess');
+      errorBox.classList.remove('show'); successBox.classList.remove('show');
+      const childId=document.querySelector('#medicationChild').value;
+      if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
+      const child=activeChildren.find(c=>c.id===childId);
+      const medTypes=[...document.querySelectorAll('input[name="medType"]:checked')].map(el=>el.value).join('、');
+      const { error } = await sb.from('class_daily_log_medications').insert({
+        class_id: child ? child.class_id : null,
+        log_date: dateKey,
+        child_id: childId,
+        clinic: document.querySelector('#medicationClinic').value.trim() || null,
+        med_reason: document.querySelector('#medicationReason').value.trim() || null,
+        med_types: medTypes || null,
+        days_used: document.querySelector('#medicationDays').value ? Number(document.querySelector('#medicationDays').value) : null,
+        teacher_id: currentTeacher.id,
+      });
+      if(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      successBox.textContent='已新增用藥紀錄。';
+      successBox.classList.add('show');
+      document.querySelector('#medicationForm').reset();
+      loadMedicationToday();
     });
 
     // ===== 事件通報 =====
