@@ -52,7 +52,9 @@
     #rollCallModeChoices input[value="事假"]:checked + span { border-color:#1f4678; box-shadow:inset 0 0 0 2px #1f4678; }
     #rollCallModeChoices input[value="病假"]:checked + span { border-color:#8a3348; box-shadow:inset 0 0 0 2px #8a3348; }
     #rollCallModeChoices span { padding:8px 7px; }
-    #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked { pointer-events:none; }
+    #rollCallEarlyPickupRadio:checked + span { border-color:#6b4e0a; box-shadow:inset 0 0 0 2px #6b4e0a; }
+    .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
+    #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
     .symptoms input:checked + span { background:#fff0ed; border-color:var(--coral); color:#a93e38; }
@@ -342,7 +344,8 @@
             未到 <b id="rollCallNotArrivedCount" style="color:var(--red);">0</b>・
             晚到 <b id="rollCallLateCount" style="color:var(--red);">0</b>・
             事假 <b id="rollCallPersonalLeaveCount" style="color:var(--red);">0</b>・
-            病假 <b id="rollCallSickLeaveCount" style="color:var(--red);">0</b>
+            病假 <b id="rollCallSickLeaveCount" style="color:var(--red);">0</b>・
+            提早接回 <b id="rollCallEarlyPickupCount" style="color:var(--red);">0</b>
           </div>
         </div>
         <div class="card">
@@ -353,7 +356,13 @@
             <button id="rollCallExistingNoticeConfirm" type="button" style="flex:none;padding:10px 18px;font-size:14px;background:#8a6416;color:#fff;">確定</button>
           </div>
           <div id="rollCallMismatchNotice" class="success" style="background:#fbe1e6;color:#a34a63;"></div>
-          <button id="rollCallAllPresentButton" class="primary" type="button">全到（全班標記為已到）</button>
+          <div style="display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:22px;">
+            <button id="rollCallAllPresentButton" class="primary" type="button" style="grid-column:1/8;margin-top:0;">全到（全班標記為已到）</button>
+            <label id="rollCallEarlyPickupWrap" style="grid-column:8/11;margin:0;">
+              <input type="radio" name="rollCallMode" value="提早接回" id="rollCallEarlyPickupRadio" style="display:none;">
+              <span id="rollCallEarlyPickupSpan" style="display:flex;align-items:center;justify-content:center;height:100%;text-align:center;padding:8px 4px;border:1px solid #e0bd54;border-radius:13px;color:#6b4e0a;background:#fbe9b0;font-weight:700;font-size:13px;">提早接回</span>
+            </label>
+          </div>
           <div class="choices" id="rollCallModeChoices" style="grid-template-columns:repeat(5,1fr);margin-top:14px;">
             <label><input type="radio" name="rollCallMode" value="全到"><span>已到</span></label>
             <label><input type="radio" name="rollCallMode" value="未到" checked><span>未到</span></label>
@@ -1320,7 +1329,7 @@
       }
     }
     function setRollCallLocked(locked){
-      ['#rollCallAllPresentButton', '#rollCallModeChoices', '#rollCallList'].forEach(sel=>{
+      ['#rollCallAllPresentButton', '#rollCallModeChoices', '#rollCallList', '#rollCallEarlyPickupWrap'].forEach(sel=>{
         document.querySelector(sel)?.classList.toggle('rollcall-locked', locked);
       });
     }
@@ -1357,7 +1366,7 @@
     function updateRollCallStats(){
       const classId=document.querySelector('#rollCallClass').value;
       const kids=sortedKidsForClass(classId);
-      const counts={'全到':0,'未到':0,'晚到':0,'事假':0,'病假':0};
+      const counts={'全到':0,'未到':0,'晚到':0,'事假':0,'病假':0,'提早接回':0};
       kids.forEach(child=>{
         const status=getEffectiveRollCallStatus(child.id);
         counts[status]=(counts[status]||0)+1;
@@ -1368,6 +1377,7 @@
       document.querySelector('#rollCallLateCount').textContent=counts['晚到'];
       document.querySelector('#rollCallPersonalLeaveCount').textContent=counts['事假'];
       document.querySelector('#rollCallSickLeaveCount').textContent=counts['病假'];
+      document.querySelector('#rollCallEarlyPickupCount').textContent=counts['提早接回'];
       updateRollCallReasonSummary(kids);
     }
     function updateRollCallReasonSummary(kids){
@@ -1445,7 +1455,7 @@
       const existingLeave=childLeaveTodayForRollCall.get(childId);
 
       let note='';
-      if(mode==='晚到' || isLeaveMode){
+      if(mode==='晚到' || mode==='提早接回' || isLeaveMode){
         const defaultReason = isLeaveMode && existingLeave ? existingLeave.reason : '';
         const input=await customPrompt(`${childName}「${mode}」的原因（選填，可留空）：`, defaultReason||'');
         if(input===null){ return; } // 使用者按取消就不繼續標記
@@ -1461,7 +1471,7 @@
         // 標記事假/病假時，把原因同步寫回幼兒請假看板，之後在請假看板點孩子名字就能看到
         await syncRollCallLeaveToBoard(childId, mode, note);
         mismatchNotice.classList.remove('show');
-      } else if(existingLeave){
+      } else if(existingLeave && mode!=='提早接回'){
         mismatchNotice.textContent=`提醒：${childName} 幼兒請假看板已登記「${existingLeave.leaveType}」，但點名標記為「${mode}」，請確認是否點錯。`;
         mismatchNotice.classList.add('show');
       } else {
@@ -1473,7 +1483,7 @@
       const className=document.querySelector('#rollCallClass').selectedOptions[0]?.textContent || '';
       const dateLabel=toROCWithWeekday(dateKey);
       const kids=sortedKidsForClass(classId);
-      const byStatus={'未到':[],'晚到':[],'事假':[],'病假':[]};
+      const byStatus={'未到':[],'晚到':[],'事假':[],'病假':[],'提早接回':[]};
       kids.forEach(child=>{
         const status=getEffectiveRollCallStatus(child.id);
         if(!byStatus[status]) return;
@@ -1491,7 +1501,8 @@
         +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
         +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
         +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
-        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}${listBlock}\n點名：${currentTeacher.name}老師`;
+        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}・`
+        +`提早接回${document.querySelector('#rollCallEarlyPickupCount').textContent}${listBlock}\n點名：${currentTeacher.name}老師`;
       const notifyResult = await notifyGroupChat(text);
       const successBox=document.querySelector('#rollCallShareSuccess');
       successBox.textContent = notifyResult.ok ? '已分享到群組。' : `發送到群組失敗：${notifyResult.error}`;
