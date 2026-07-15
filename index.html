@@ -1392,7 +1392,9 @@
       const byStatus={'未到':[],'晚到':[],'事假':[],'病假':[]};
       kids.forEach(child=>{
         const status=getEffectiveRollCallStatus(child.id);
-        if(byStatus[status]) byStatus[status].push(child.name);
+        if(!byStatus[status]) return;
+        const note=rollCallNotesToday.get(child.id) || childLeaveTodayForRollCall.get(child.id)?.reason || '';
+        byStatus[status].push(note ? `${child.name}（${note}）` : child.name);
       });
       const nameLines=Object.entries(byStatus)
         .filter(([,names])=>names.length)
