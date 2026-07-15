@@ -95,6 +95,8 @@
     .simple-modal-box { width:min(240px,80%); padding:16px 14px; border-radius:14px; background:#fff; box-shadow:0 18px 50px rgba(35,55,25,.2); text-align:center; }
     .simple-modal-box p { font-size:14px; font-weight:700; line-height:1.5; margin:0 0 12px; white-space:pre-line; }
     .simple-modal-box button { width:100%; border:0; border-radius:9px; padding:9px; font-size:13px; font-weight:800; color:#fff; background:var(--morandi); }
+    #simpleModal .simple-modal-box { width:min(140px,55%); padding:8px 7px; border-radius:10px; }
+    #simpleModal .simple-modal-box p { font-size:12px; margin:0; line-height:1.4; }
     .identity-panel { width:min(440px,100%); padding:24px; border:1px solid var(--line); border-radius:20px; background:#fff; box-shadow:0 18px 50px rgba(35,55,25,.14); }
     .identity-panel h2 { margin-bottom:9px; font-size:22px; }
     .identity-panel p { margin:0 0 16px; color:var(--muted); line-height:1.6; }
@@ -159,7 +161,6 @@
   <div id="simpleModal" class="simple-modal">
     <div class="simple-modal-box">
       <p id="simpleModalText"></p>
-      <button id="simpleModalClose" type="button">確定</button>
     </div>
   </div>
   <div id="customPromptModal" class="simple-modal">
@@ -1257,8 +1258,11 @@
       document.querySelector('#simpleModalText').textContent=text;
       document.querySelector('#simpleModal').classList.add('show');
     }
-    document.querySelector('#simpleModalClose').addEventListener('click',()=>{
-      document.querySelector('#simpleModal').classList.remove('show');
+    document.addEventListener('click', e=>{
+      const modal=document.querySelector('#simpleModal');
+      if(!modal.classList.contains('show')) return;
+      if(e.target.closest('.simple-modal-box') || e.target.closest('.leave-cal-pill')) return;
+      modal.classList.remove('show');
     });
     // 自訂輸入彈窗，取代瀏覽器內建 prompt()（會強制顯示網址，無法拿掉）
     function customPrompt(message, defaultValue){
