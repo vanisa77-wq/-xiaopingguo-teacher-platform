@@ -854,6 +854,45 @@
         return { ok:false, error: String(error) };
       }
     }
+    // ===== 免費版「今明兩日請假摘要」：不用付費伺服器排程，改成老師從群組打開網頁時（07:00~11:00 或 17:00~21:00），
+    // 順便用免費的 liff.sendMessages() 帶出去，每天每節只送一次（用 daily_summary_sent 表記錄避免重複發送）=====
+    function tomorrowKey(){
+      const t=new Date(today.getTime()+24*60*60*1000);
+      return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+    }
+    async function buildDailyLeaveSummaryText(){
+      async function sectionFor(key, label){
+        const [teacherRes, childRes] = await Promise.all([
+          sb.from('leave_requests').select('leave_type, teachers!leave_requests_teacher_id_fkey(name)').eq('status','approved').lte('start_date', key).gte('end_date', key),
+          sb.from('child_leave_requests').select('leave_type, reason, children(name)').lte('start_date', key).gte('end_date', key),
+        ]);
+        const teacherLines=(teacherRes.data||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${r.leave_type}）` : null).filter(Boolean);
+        const childLines=(childRes.data||[]).map(r=> r.children ? `・${r.children.name}（${r.leave_type}${r.reason?'：'+r.reason:''}）` : null).filter(Boolean);
+        return `${label}\n老師請假：\n${teacherLines.length?teacherLines.join('\n'):'無'}\n幼兒請假：\n${childLines.length?childLines.join('\n'):'無'}`;
+      }
+      const todaySection=await sectionFor(dateKey, `📅 今日 ${toROCWithWeekday(dateKey)}`);
+      const tomorrowSection=await sectionFor(tomorrowKey(), `📅 明日 ${toROCWithWeekday(tomorrowKey())}`);
+      return `■ 請假看板提醒\n\n${todaySection}\n\n${tomorrowSection}`;
+    }
+    async function maybeSendDailyLeaveSummary(){
+      try{
+        if(!liff.isInClient()) return;
+        const context=liff.getContext();
+        if(!context || (context.type!=='group' && context.type!=='room')) return;
+        const hour=new Date().getHours();
+        let slot=null;
+        if(hour>=7 && hour<11) slot='morning';
+        else if(hour>=17 && hour<21) slot='evening';
+        if(!slot) return;
+        const { data: existing } = await sb.from('daily_summary_sent').select('sent_date').eq('slot', slot).maybeSingle();
+        if(existing && existing.sent_date===dateKey) return; // 這一節今天已經發送過了，避免重複
+        const text=await buildDailyLeaveSummaryText();
+        await liff.sendMessages([{ type:'text', text }]);
+        await sb.from('daily_summary_sent').upsert({ slot, sent_date: dateKey }, { onConflict:'slot' });
+      }catch(error){
+        console.error('免費版每日請假摘要發送失敗（不影響其他功能）：', error);
+      }
+    }
     // ===== 圖文選單深連結：例如 ?view=attendance 開起來直接跳到指定頁籤 =====
     const VALID_VIEWS=['teacher','attendance','leave','childLeave','rollCall','incident','director'];
     (function captureRequestedView(){
@@ -875,7 +914,7 @@
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
         const profile=await liff.getProfile();
         const { data: boundRow } = await sb.from('teachers').select('id, teacher_code, name, hire_date').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
-        if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');applyRequestedView();return;}
+        if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary();return;}
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
         bindingPanel.hidden=false;
@@ -888,6 +927,7 @@
           applyTeacher(selected);
           gate.classList.add('hidden');
           applyRequestedView();
+          maybeSendDailyLeaveSummary();
         };
       }catch(error){
         message.textContent='目前無法連接 LINE 身分，請從官方帳號的老師行政平台按鈕重新開啟。';
