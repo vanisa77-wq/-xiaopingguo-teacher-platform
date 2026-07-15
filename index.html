@@ -119,7 +119,9 @@
     .leave-cal-pill.sick { background:#fbe1e6; color:#a34a63; }
     .leave-cal-pill.early { background:#ffe6cc; color:#a3591a; }
     .leave-cal-pill.other { background:#fff2da; color:#8a6416; }
-    .rollcall-chip { border:1px solid #dfe4d9; border-radius:8px; padding:9px 1px; text-align:center; font-size:16px; font-weight:800; background:#f6f7f3; color:#333d33; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .rollcall-chip { border:1px solid #dfe4d9; border-radius:8px; padding:9px 4px; text-align:center; background:#f6f7f3; color:#333d33; cursor:pointer; display:flex; align-items:baseline; justify-content:center; gap:4px; white-space:normal; word-break:break-all; }
+    .rollcall-chip-num { font-size:11px; font-weight:600; opacity:0.7; flex:none; }
+    .rollcall-chip-name { font-size:17px; font-weight:800; line-height:1.25; }
     .rollcall-chip.全到 { background:#e3f3d8; color:#2c4d13; border-color:#c7e2ac; }
     .rollcall-chip.晚到 { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.事假 { background:#dbe9fb; color:#1c3f6e; border-color:#bcd7f5; }
@@ -356,7 +358,7 @@
             <label><input type="radio" name="rollCallMode" value="事假"><span>事假</span></label>
             <label><input type="radio" name="rollCallMode" value="病假"><span>病假</span></label>
           </div>
-          <div id="rollCallList" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:16px;"></div>
+          <div id="rollCallList" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:16px;"></div>
           <div id="rollCallReasonSummary" class="success" style="background:#eef4e4;color:#4a5a34;font-size:13px;line-height:1.6;"></div>
           <div id="rollCallError" class="error-box"></div>
           <button id="rollCallShareButton" class="secondary" type="button" style="margin-top:16px;">■ 分享點名結果到群組</button>
@@ -1304,7 +1306,7 @@
       const list=document.querySelector('#rollCallList');
       list.innerHTML = kids.map((child,index)=>{
         const status=getEffectiveRollCallStatus(child.id);
-        return `<div class="rollcall-chip ${status}" data-child-id="${child.id}">${index+1}. ${child.name}</div>`;
+        return `<div class="rollcall-chip ${status}" data-child-id="${child.id}"><span class="rollcall-chip-num">${index+1}</span><span class="rollcall-chip-name">${child.name}</span></div>`;
       }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
       updateRollCallStats();
     }
@@ -1394,7 +1396,7 @@
       if(!chip) return;
       const mode=document.querySelector('input[name="rollCallMode"]:checked')?.value || '未到';
       const childId=chip.dataset.childId;
-      const childName=chip.textContent.replace(/^\d+\.\s*/,'');
+      const childName=chip.querySelector('.rollcall-chip-name')?.textContent || '';
       const isLeaveMode = mode==='事假' || mode==='病假';
       const existingLeave=childLeaveTodayForRollCall.get(childId);
 
