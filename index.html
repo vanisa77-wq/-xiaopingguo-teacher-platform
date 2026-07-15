@@ -52,7 +52,10 @@
     #rollCallModeChoices input[value="事假"]:checked + span { border-color:#1f4678; box-shadow:inset 0 0 0 2px #1f4678; }
     #rollCallModeChoices input[value="病假"]:checked + span { border-color:#8a3348; box-shadow:inset 0 0 0 2px #8a3348; }
     #rollCallModeChoices span { padding:8px 7px; }
-    .rollcall-locked { opacity:0.45; pointer-events:none; }
+    #rollCallAllPresentButton.rollcall-locked { opacity:0.45; pointer-events:none; }
+    #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked { pointer-events:none; }
+    #rollCallModeChoices.rollcall-locked span { background:#eef0ea !important; border-color:#dfe4d9 !important; box-shadow:none !important; }
+    #rollCallList.rollcall-locked .rollcall-chip { background:#eef0ea; border-color:#dfe4d9; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
     .symptoms input:checked + span { background:#fff0ed; border-color:var(--coral); color:#a93e38; }
