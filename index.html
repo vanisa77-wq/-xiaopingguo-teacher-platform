@@ -58,7 +58,7 @@
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
-    .secondary.detail-chip { border-radius:0; font-size:13px; padding:1px 6px; margin-top:0; font-weight:700; white-space:nowrap; line-height:1.1; color:#2b2b2b; }
+    .secondary.detail-chip { border-radius:0; font-size:14px; padding:1px 7px; margin-top:0; font-weight:700; white-space:nowrap; line-height:1.15; color:#2b2b2b; }
     .detail-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
     .detail-chip.active.custom-active { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
     #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
@@ -1743,7 +1743,7 @@
     // daily_records 對 anon 完全鎖死，前端不能直接查 sb.from('daily_records')，一律呼叫 Edge Function。
     // 需要細節的症狀，統一用「症狀名稱＋方格打勾（可複選）」的列，取代跳出文字輸入框，操作更快。
     const SYMPTOM_DETAIL_CONFIG = {
-      '鼻涕': { groups: [['透','白','黃','綠','稠','稀','少','多']] },
+      '鼻涕': { groups: [['透明','白','黃','綠','稠','稀','少','多']] },
       '鼻塞': { groups: [['輕微','嚴重']] },
       '咳嗽': { groups: [['偶爾','持續','乾咳','有痰','有喘']] },
       '打噴嚏': { groups: [['輕微','明顯']] },
@@ -1778,7 +1778,7 @@
       const countHtml = config.needsCount ? `<span style="display:flex;align-items:center;gap:4px;flex:none;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></span>` : '';
       return `<div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;">
         <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${num}. ${symptom}</div>
-        <div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
       </div>`;
     }
     function renderDetailRows(){
