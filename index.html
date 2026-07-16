@@ -967,7 +967,7 @@
         .not('handover_teacher_id','is',null)
         .eq('start_date', tmrKey); // 只在請假第一天的前一天提醒，連續多天請假不會每天重複提醒
       if(error || !data || !data.length) return '';
-      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請協助完成「請假人員職務交辦表」紙本簽名確認` : null).filter(Boolean);
+      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請至「請假看板」完成職務交辦表簽名確認` : null).filter(Boolean);
       if(!lines.length) return '';
       return `\n\n■ 職務交接提醒\n${lines.join('\n')}`;
     }
@@ -1206,7 +1206,7 @@
       const reminder=document.querySelector('#leaveHandoverReminder');
       const handoverTeacherId=document.querySelector('#leaveHandoverTeacher').value;
       if(!handoverTeacherId || !leaveRangeStart){ reminder.textContent=''; return; }
-      reminder.textContent = `提醒：請於 ${toROC(leaveRangeStart)} 前填寫紙本「請假人員職務交辦表」，並請代理人簽名確認。`;
+      reminder.textContent = `提醒：請於 ${toROC(leaveRangeStart)} 前到「請假看板」填寫職務交辦表並簽名。`;
     }
     document.querySelector('#leaveHandoverTeacher').addEventListener('change', updateLeaveHandoverReminder);
 
