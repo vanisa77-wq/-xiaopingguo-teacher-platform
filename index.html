@@ -1777,7 +1777,7 @@
       }).join('');
       const countHtml = config.needsCount ? `<span style="display:flex;align-items:center;gap:4px;flex:none;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></span>` : '';
       return `<div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;">
-        <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${num}. ${symptom}</div>
+        <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${num}. ${symptom}</div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
       </div>`;
     }
