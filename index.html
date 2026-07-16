@@ -945,7 +945,7 @@
         .lte('start_date', tmrKey)
         .gte('end_date', tmrKey);
       if(error || !data || !data.length) return '';
-      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請記得完成「請假人員職務交辦表」紙本簽名確認` : null).filter(Boolean);
+      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請協助完成「請假人員職務交辦表」紙本簽名確認` : null).filter(Boolean);
       if(!lines.length) return '';
       return `\n\n■ 職務交接提醒\n${lines.join('\n')}`;
     }
