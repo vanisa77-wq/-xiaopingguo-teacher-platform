@@ -1756,7 +1756,7 @@
     };
     // 眼睛排在最後（13），畫面上要放在「脹氣／食慾降」簡易按鈕之後，所以獨立成另一個容器渲染
     const EYE_DETAIL_CONFIG = { groups: [['左眼','右眼','雙眼'],['紅','腫'],['分泌物','透明','白色','黃色','黃綠色']] };
-    const NAIL_DETAIL_CONFIG = { groups: [['太長','左','右','手','腳','須磨']] };
+    const NAIL_DETAIL_CONFIG = { groups: [['左','右','手','腳','太長','須磨']] };
     const ALL_SYMPTOM_CONFIGS = { ...SYMPTOM_DETAIL_CONFIG, '指甲': NAIL_DETAIL_CONFIG, '眼睛': EYE_DETAIL_CONFIG };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
