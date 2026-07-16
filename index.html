@@ -1772,7 +1772,7 @@
       const groupsHtml = config.groups.map((group,gi)=>{
         const chips = group.map(opt=>`<button type="button" class="secondary detail-chip" data-symptom="${symptom}" data-detail="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
         const customChip = config.customInGroup===gi ? `<button type="button" class="secondary detail-chip" data-symptom="${symptom}" data-detail="其他" data-custom="true" data-custom-value="" style="width:auto;margin:0;flex:none;">其他</button>` : '';
-        const spacer = gi>0 ? '<span style="flex:none;width:1px;background:#dfe4d9;margin:1px 3px;"></span>' : '';
+        const spacer = gi>0 ? '<span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>' : '';
         return spacer + chips + customChip;
       }).join('');
       const countHtml = config.needsCount ? `<span style="display:flex;align-items:center;gap:4px;flex:none;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></span>` : '';
