@@ -199,10 +199,6 @@
     <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">班級日誌</button><button data-view="director">主任<br>查看</button></nav>
     <main>
       <section id="teacher" class="view">
-        <div class="card" id="leaveApprovedShareCard" hidden>
-          <h2>請假已核准</h2>
-          <div id="leaveApprovedShareList"></div>
-        </div>
         <div class="card" style="padding-top:8px;">
           <div class="filter" style="justify-content:space-between;margin-top:0;">
             <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
@@ -211,8 +207,12 @@
           </div>
           <div id="leaveCalendarGrid" class="leave-calendar"></div>
         </div>
+        <div class="card" id="leaveApprovedShareCard" hidden>
+          <h2>請假已核准</h2>
+          <div id="leaveApprovedShareList"></div>
+        </div>
         <div class="card" id="handoverListCard" hidden>
-          <h2>職務交接單</h2>
+          <h2>職務交辦表</h2>
           <p class="sub">特休／事假核准後的職務交接，所有老師都能看到內容與簽名情形。</p>
           <div id="handoverList"></div>
         </div>
@@ -1988,7 +1988,7 @@
     });
     loadLeaveBoard();
 
-    // ===== 職務交接單（特休／事假核准後，請假人員填交辦事項，代理人回填處理紀錄；所有老師都能看） =====
+    // ===== 職務交辦表（特休／事假核准後，請假人員填交辦事項，代理人回填處理紀錄；所有老師都能看） =====
     function attachSignaturePad(canvas){
       const ctx=canvas.getContext('2d');
       ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.strokeStyle='#2d342d';
@@ -2026,7 +2026,7 @@
         .gte('end_date', cutoffKey)
         .order('start_date');
       const card=document.querySelector('#handoverListCard');
-      if(error){ console.error('讀取職務交接單失敗：',error); card.hidden=true; return; }
+      if(error){ console.error('讀取職務交辦表失敗：',error); card.hidden=true; return; }
       handoverRecords = data||[];
       card.hidden = handoverRecords.length===0;
       drawHandovers();
