@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
     return json({ error: "unknown action" }, 400);
   } catch (err) {
     console.error("contact-book error:", err);
-    return json({ error: String(err) }, 500);
+    const message = err instanceof Error ? err.message : (err as any)?.message || JSON.stringify(err);
+    return json({ error: message }, 500);
   }
 });
