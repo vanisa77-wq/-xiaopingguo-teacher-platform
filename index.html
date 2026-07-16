@@ -1774,11 +1774,10 @@
           const spacer = gi>0 ? '<span style="flex:none;width:1px;background:#dfe4d9;margin:2px 4px;"></span>' : '';
           return spacer + chips + customChip;
         }).join('');
-        const countHtml = config.needsCount ? `<div style="display:flex;align-items:center;gap:6px;margin-top:0;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:64px;padding:4px 8px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></div>` : '';
+        const countHtml = config.needsCount ? `<span style="display:flex;align-items:center;gap:4px;flex:none;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></span>` : '';
         return `<div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;">
           <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${index+2}. ${symptom}</div>
-          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${groupsHtml}</div>
-          ${countHtml}
+          <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
         </div>`;
       }).join('');
     }
