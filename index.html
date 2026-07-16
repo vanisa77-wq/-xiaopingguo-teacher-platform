@@ -1905,7 +1905,8 @@
       const lines=kids.map((child,index)=>{
         const record=contactBookRecords.find(r=>r.child_id===child.id);
         if(!record || !record.symptoms || record.symptoms.good || !record.symptoms.checked?.length) return null;
-        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${record.symptoms.checked.join('、')}</span></div>`;
+        const display = record.symptoms.checked.map(c=>c.replace('（','：').replace('）','')).join('／');
+        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${display}</span></div>`;
       }).filter(Boolean);
       if(lines.length){
         box.innerHTML = `<b>今日身體狀況</b>${lines.join('')}`;
