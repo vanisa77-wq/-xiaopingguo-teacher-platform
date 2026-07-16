@@ -1783,7 +1783,22 @@
     }
     function renderDetailRows(){
       const container=document.querySelector('#detailSymptomRows');
-      container.innerHTML = Object.entries(SYMPTOM_DETAIL_CONFIG).map(([symptom,config], index)=>buildDetailRowHtml(symptom, config, index+2)).join('');
+      const entries = Object.entries(SYMPTOM_DETAIL_CONFIG);
+      const parts = [];
+      for(let i=0;i<entries.length;i++){
+        const [symptom,config] = entries[i];
+        const num = i+2;
+        const next = entries[i+1];
+        if(symptom==='打噴嚏' && next && next[0]==='痰音'){
+          const rowA = buildDetailRowHtml(symptom, config, num);
+          const rowB = buildDetailRowHtml(next[0], next[1], num+1);
+          parts.push(`<div style="display:flex;gap:8px;align-items:stretch;"><div style="flex:1;min-width:0;">${rowA}</div><div style="flex:1;min-width:0;">${rowB}</div></div>`);
+          i++;
+          continue;
+        }
+        parts.push(buildDetailRowHtml(symptom, config, num));
+      }
+      container.innerHTML = parts.join('');
       document.querySelector('#eyeDetailRow').innerHTML = buildDetailRowHtml('眼睛', EYE_DETAIL_CONFIG, 13);
     }
     function parseDetailEntry(entry){
