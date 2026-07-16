@@ -440,10 +440,9 @@
           <p class="sub" id="contactBookSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
           <button type="button" class="secondary symptom-btn" data-symptom="良好" style="margin:0 0 8px;background:#e3f3d8;white-space:nowrap;">1. 良好</button>
           <div id="detailSymptomRows" style="display:flex;flex-direction:column;gap:8px;"></div>
-          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px;">
+          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:8px;">
             <button type="button" class="secondary symptom-btn" data-symptom="脹氣" style="margin:0;white-space:nowrap;font-size:15px;font-weight:700;color:#2b2b2b;">11. 脹氣</button>
             <button type="button" class="secondary symptom-btn" data-symptom="食慾降" style="margin:0;white-space:nowrap;font-size:15px;font-weight:700;color:#2b2b2b;">12. 食慾降</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="指甲" style="margin:0;white-space:nowrap;font-size:15px;font-weight:700;color:#2b2b2b;">13. 指甲</button>
           </div>
           <div id="nailDetailRow" style="margin-top:8px;"></div>
           <div id="eyeDetailRow" style="margin-top:8px;"></div>
@@ -1803,7 +1802,7 @@
         parts.push(buildDetailRowHtml(symptom, config, num));
       }
       container.innerHTML = parts.join('');
-      document.querySelector('#nailDetailRow').innerHTML = buildDetailRowHtml('指甲', NAIL_DETAIL_CONFIG, null);
+      document.querySelector('#nailDetailRow').innerHTML = buildDetailRowHtml('指甲', NAIL_DETAIL_CONFIG, 13);
       document.querySelector('#eyeDetailRow').innerHTML = buildDetailRowHtml('眼睛', EYE_DETAIL_CONFIG, 14);
     }
     function parseDetailEntry(entry){
@@ -1962,7 +1961,6 @@
     document.querySelector('#contactBookSymptomGrid').parentElement.addEventListener('click', async e=>{
       const btn=e.target.closest('.symptom-btn');
       if(!btn) return;
-      if(btn.dataset.symptom==='指甲') return; // 指甲改用下方細節格子記錄，本身只是標題
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
       const symptom=btn.dataset.symptom;
       const classId=document.querySelector('#contactBookClassSelect').value;
