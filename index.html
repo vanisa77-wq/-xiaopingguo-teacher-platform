@@ -54,6 +54,9 @@
     #rollCallModeChoices span { padding:8px 7px; }
     #rollCallEarlyPickupRadio:checked + span { border-color:#6b4e0a; box-shadow:inset 0 0 0 2px #6b4e0a; }
     .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
+    .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
+    .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
     #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
@@ -381,6 +384,34 @@
       </section>
       <section id="incident" class="view">
         <div class="card hello"><div><h1>班級日誌</h1><p>幼兒發生疾病、發燒、住院、受傷等事件時填寫通報</p></div></div>
+        <div class="card">
+          <h2>選擇班級</h2>
+          <select id="contactBookClassSelect"></select>
+          <p class="sub" id="contactBookDate" style="margin-bottom:0;"></p>
+        </div>
+        <div class="card">
+          <h2>幼兒身體狀況（聯絡簿）</h2>
+          <p class="sub">先點孩子，再點下方症狀；預設「良好」不用特別點，只有異常才記錄。同一個孩子可連續點多個症狀。</p>
+          <div id="contactBookChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
+          <p class="sub" id="contactBookSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
+          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px;">
+            <button type="button" class="secondary symptom-btn" data-symptom="良好" style="margin:0;background:#e3f3d8;">良好</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="鼻涕" style="margin:0;">鼻涕</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="鼻塞" style="margin:0;">鼻塞</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="打噴嚏" style="margin:0;">打噴嚏</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="咳嗽" style="margin:0;">咳嗽</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="痰音" style="margin:0;">痰音</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="脹氣" style="margin:0;">脹氣</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="腹瀉" style="margin:0;">腹瀉</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="嘔吐" style="margin:0;">嘔吐</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="食慾降" style="margin:0;">食慾降</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="眼睛分泌物" style="margin:0;">眼睛分泌物</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="尿布疹/紅疹/蚊子叮" style="margin:0;">尿布疹/紅疹/蚊子叮</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="瘀青/外傷" style="margin:0;">瘀青/外傷</button>
+          </div>
+          <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:14px;line-height:1.7;margin-top:14px;"></div>
+          <div id="contactBookError" class="error-box"></div>
+        </div>
         <form id="incidentForm" class="card">
           <h2>受傷／事件通報</h2>
           <label for="incidentChild">幼兒姓名 <span class="required">＊</span></label>
@@ -737,6 +768,15 @@
       const rollCallHistoryClassSelect = document.querySelector('#rollCallHistoryClass');
       if(rollCallHistoryClassSelect){
         rollCallHistoryClassSelect.innerHTML = '<option value="">全部班級</option>' + activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
+      }
+      const contactBookClassSelect = document.querySelector('#contactBookClassSelect');
+      if(contactBookClassSelect){
+        contactBookClassSelect.innerHTML = activeClasses.map(cls=>`<option value="${cls.id}">${cls.name}</option>`).join('');
+        if(currentTeacher){
+          const myClass = activeClasses.find(cls=>(cls.teacher_ids||[]).includes(currentTeacher.id));
+          if(myClass) contactBookClassSelect.value = myClass.id;
+        }
+        drawContactBookGrid();
       }
     }
 
@@ -1555,6 +1595,121 @@
       successBox.textContent = notifyResult.ok ? '已分享到群組。' : `發送到群組失敗：${notifyResult.error}`;
       successBox.classList.add('show');
       setTimeout(()=>successBox.classList.remove('show'), notifyResult.ok ? 3000 : 8000);
+    });
+
+    // ===== 電子聯絡簿：幼兒身體狀況（symptoms 存在 daily_records，透過 contact-book Edge Function 存取） =====
+    // daily_records 對 anon 完全鎖死，前端不能直接查 sb.from('daily_records')，一律呼叫 Edge Function。
+    const SYMPTOM_NEEDS_DETAIL = {
+      '鼻涕': '鼻涕狀況（透明／黃／綠／稠／稀，選填）：',
+      '咳嗽': '咳嗽程度（少／多，選填）：',
+      '腹瀉': '腹瀉次數（選填）：',
+      '嘔吐': '嘔吐內容＋次數（例如：奶2次，選填）：',
+      '眼睛分泌物': '眼睛分泌物（左／右，少／多，例如：左眼，少量，選填）：',
+      '尿布疹/紅疹/蚊子叮': '部位（選填）：',
+      '瘀青/外傷': '部位（選填）：',
+    };
+    let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
+    let selectedContactBookChildId = null;
+    async function callContactBook(body){
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/contact-book`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
+      return data;
+    }
+    async function drawContactBookGrid(){
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      document.querySelector('#contactBookDate').textContent=dateText;
+      selectedContactBookChildId=null;
+      const errorBox=document.querySelector('#contactBookError');
+      errorBox.classList.remove('show');
+      try{
+        const result=await callContactBook({ action:'get_today_symptoms', teacherId:currentTeacher.id, classId, date:dateKey });
+        contactBookRecords = result.records || [];
+      }catch(error){
+        console.error('讀取幼兒身體狀況失敗：',error);
+        errorBox.textContent=`讀取失敗：${error.message}`;
+        errorBox.classList.add('show');
+        contactBookRecords=[];
+      }
+      const kids=sortedKidsForClass(classId);
+      const grid=document.querySelector('#contactBookChildGrid');
+      grid.innerHTML = kids.map((child,index)=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        const hasSymptom=record && record.symptoms && !record.symptoms.good;
+        const nameClass = child.name.length>=4 ? 'rollcall-chip-name name-long' : 'rollcall-chip-name';
+        return `<div class="rollcall-chip${hasSymptom?' has-symptom':''}" data-child-id="${child.id}"><span class="rollcall-chip-num">${index+1}</span><span class="${nameClass}">${child.name}</span></div>`;
+      }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
+      document.querySelector('#contactBookSelectedChildLabel').textContent='尚未選擇孩子';
+      updateContactBookSummary(kids);
+    }
+    function updateContactBookSummary(kids){
+      const box=document.querySelector('#contactBookSummary');
+      const lines=kids.map(child=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        if(!record || !record.symptoms || record.symptoms.good || !record.symptoms.checked?.length) return null;
+        return `・${child.name}：${record.symptoms.checked.join('、')}`;
+      }).filter(Boolean);
+      if(lines.length){
+        box.innerHTML = `<b>今日身體狀況</b><br>${lines.join('<br>')}`;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
+    }
+    document.querySelector('#contactBookClassSelect').addEventListener('change', drawContactBookGrid);
+    document.querySelector('#contactBookChildGrid').addEventListener('click', e=>{
+      const chip=e.target.closest('.rollcall-chip');
+      if(!chip) return;
+      selectedContactBookChildId=chip.dataset.childId;
+      document.querySelectorAll('#contactBookChildGrid .rollcall-chip').forEach(c=>c.classList.remove('selected-child'));
+      chip.classList.add('selected-child');
+      document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
+    });
+    document.querySelector('#contactBookSymptomGrid').addEventListener('click', async e=>{
+      const btn=e.target.closest('.symptom-btn');
+      if(!btn) return;
+      if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+      const symptom=btn.dataset.symptom;
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      const errorBox=document.querySelector('#contactBookError');
+      errorBox.classList.remove('show');
+      let checked;
+      if(symptom==='良好'){
+        checked=[];
+      } else {
+        const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+        const existingChecked=(existingRecord && existingRecord.symptoms && existingRecord.symptoms.checked) || [];
+        let entry=symptom;
+        if(SYMPTOM_NEEDS_DETAIL[symptom]){
+          const input=await customPrompt(SYMPTOM_NEEDS_DETAIL[symptom], '');
+          if(input===null) return;
+          entry = input.trim() ? `${symptom}（${input.trim()}）` : symptom;
+        }
+        checked=[...existingChecked, entry];
+      }
+      try{
+        await callContactBook({ action:'update_symptoms', teacherId:currentTeacher.id, classId, childId:selectedContactBookChildId, date:dateKey, checked });
+      }catch(error){
+        console.error('記錄失敗：',error);
+        errorBox.textContent=`記錄失敗：${error.message}`;
+        errorBox.classList.add('show');
+        return;
+      }
+      const keepChildId=selectedContactBookChildId;
+      await drawContactBookGrid();
+      const kids=sortedKidsForClass(classId);
+      if(kids.find(k=>k.id===keepChildId)){
+        selectedContactBookChildId=keepChildId;
+        const chip=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${keepChildId}"]`);
+        if(chip){
+          chip.classList.add('selected-child');
+          document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
+        }
+      }
     });
 
     // ===== 事件通報 =====
