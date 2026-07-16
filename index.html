@@ -440,12 +440,14 @@
           <p class="sub" id="contactBookSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
           <button type="button" class="secondary symptom-btn" data-symptom="良好" style="margin:0 0 8px;background:#e3f3d8;white-space:nowrap;">1. 良好</button>
           <div id="detailSymptomRows" style="display:flex;flex-direction:column;gap:8px;"></div>
-          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:8px;">
+          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px;">
             <button type="button" class="secondary symptom-btn" data-symptom="脹氣" style="margin:0;white-space:nowrap;font-size:15px;font-weight:700;color:#2b2b2b;">11. 脹氣</button>
             <button type="button" class="secondary symptom-btn" data-symptom="食慾降" style="margin:0;white-space:nowrap;font-size:15px;font-weight:700;color:#2b2b2b;">12. 食慾降</button>
+            <button type="button" class="secondary symptom-btn" data-symptom="指甲" style="margin:0;white-space:nowrap;font-size:15px;font-weight:700;color:#2b2b2b;">13. 指甲</button>
           </div>
+          <div id="nailDetailRow" style="margin-top:8px;"></div>
           <div id="eyeDetailRow" style="margin-top:8px;"></div>
-          <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;line-height:1.7;margin-top:14px;"></div>
+          <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;margin-top:14px;"></div>
           <div id="contactBookError" class="error-box"></div>
         </div>
         <form id="incidentForm" class="card">
@@ -1755,7 +1757,8 @@
     };
     // 眼睛排在最後（13），畫面上要放在「脹氣／食慾降」簡易按鈕之後，所以獨立成另一個容器渲染
     const EYE_DETAIL_CONFIG = { groups: [['左眼','右眼','雙眼'],['紅','腫'],['分泌物','透明','白色','黃色','黃綠色']] };
-    const ALL_SYMPTOM_CONFIGS = { ...SYMPTOM_DETAIL_CONFIG, '眼睛': EYE_DETAIL_CONFIG };
+    const NAIL_DETAIL_CONFIG = { groups: [['太長','左','右','手','腳','須磨']] };
+    const ALL_SYMPTOM_CONFIGS = { ...SYMPTOM_DETAIL_CONFIG, '指甲': NAIL_DETAIL_CONFIG, '眼睛': EYE_DETAIL_CONFIG };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
     async function callContactBook(body){
@@ -1776,8 +1779,9 @@
         return spacer + chips + customChip;
       }).join('');
       const countHtml = config.needsCount ? `<span style="display:flex;align-items:center;gap:4px;flex:none;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></span>` : '';
+      const header = num!=null ? `<div style="font-weight:700;font-size:15px;margin-bottom:4px;">${num}. ${symptom}</div>` : '';
       return `<div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;">
-        <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${num}. ${symptom}</div>
+        ${header}
         <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
       </div>`;
     }
@@ -1799,7 +1803,8 @@
         parts.push(buildDetailRowHtml(symptom, config, num));
       }
       container.innerHTML = parts.join('');
-      document.querySelector('#eyeDetailRow').innerHTML = buildDetailRowHtml('眼睛', EYE_DETAIL_CONFIG, 13);
+      document.querySelector('#nailDetailRow').innerHTML = buildDetailRowHtml('指甲', NAIL_DETAIL_CONFIG, null);
+      document.querySelector('#eyeDetailRow').innerHTML = buildDetailRowHtml('眼睛', EYE_DETAIL_CONFIG, 14);
     }
     function parseDetailEntry(entry){
       const inside = entry.match(/（(.*)）/)?.[1] || '';
@@ -1952,9 +1957,12 @@
     document.querySelector('#detailSymptomRows').addEventListener('change', handleDetailCountChange);
     document.querySelector('#eyeDetailRow').addEventListener('click', handleDetailChipClick);
     document.querySelector('#eyeDetailRow').addEventListener('change', handleDetailCountChange);
+    document.querySelector('#nailDetailRow').addEventListener('click', handleDetailChipClick);
+    document.querySelector('#nailDetailRow').addEventListener('change', handleDetailCountChange);
     document.querySelector('#contactBookSymptomGrid').parentElement.addEventListener('click', async e=>{
       const btn=e.target.closest('.symptom-btn');
       if(!btn) return;
+      if(btn.dataset.symptom==='指甲') return; // 指甲改用下方細節格子記錄，本身只是標題
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
       const symptom=btn.dataset.symptom;
       const classId=document.querySelector('#contactBookClassSelect').value;
