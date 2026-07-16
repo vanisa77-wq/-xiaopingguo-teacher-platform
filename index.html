@@ -1361,9 +1361,12 @@
         leave_end_time: leaveEndTime,
       });
       if(error){errorBox.textContent=`送出失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return;}
+      const successDateLabel = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
       successBox.textContent = isEarlyLeave
-        ? `已送出 提早下班 申請（${toROC(startDate)}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
-        : `已送出 ${leaveType} 申請（${toROC(startDate)} ～ ${toROC(endDate)}，共 ${days} 天），請等候主任審核。`;
+        ? `已送出 提早下班 申請（${successDateLabel}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
+        : leaveStartTime && leaveEndTime
+          ? `已送出 ${leaveType} 申請（${successDateLabel}，${leaveStartTime}～${leaveEndTime}），請等候主任審核。`
+          : `已送出 ${leaveType} 申請（${successDateLabel}，共 ${days} 天），請等候主任審核。`;
       successBox.classList.add('show');
       document.querySelector('#leaveForm').reset();
       clearSignature();
