@@ -217,10 +217,9 @@
           <p class="sub">打卡後會立即記錄時間；若有誤請聯繫主任協助更正。</p>
           <div class="punch-grid">
             <button id="clockInButton" class="punch-button start" type="button">○ 上班打卡<span id="clockInTime" class="punch-time">尚未打卡</span></button>
-            <button id="clockOutButton" class="punch-button end" type="button">◇ 下班打卡<span id="clockOutTime" class="punch-time">尚未打卡</span></button>
+            <div class="location-check location-check-box">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
           </div>
-          <div id="locationCheck" class="location-check">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
-          <div id="attendanceSuccess" class="success"></div>
+          <div class="success attendance-success-box"></div>
         </div>
         <div class="card">
           <h2>今日打卡紀錄</h2>
@@ -246,6 +245,15 @@
           </div>
           <button class="primary" type="submit">送出今日回報</button><div id="success" class="success"></div>
         </form>
+        <div class="card">
+          <h2>下班打卡</h2>
+          <p class="sub">準備離開前記得打卡。</p>
+          <div class="punch-grid">
+            <button id="clockOutButton" class="punch-button end" type="button">◇ 下班打卡<span id="clockOutTime" class="punch-time">尚未打卡</span></button>
+            <div class="location-check location-check-box">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
+          </div>
+          <div class="success attendance-success-box"></div>
+        </div>
       </section>
       <section id="leave" class="view">
         <div class="card" hidden>
@@ -1056,8 +1064,10 @@
       else state.textContent='今日尚未上班打卡';
     }
     function saveAttendance(message){
-      const success=document.querySelector('#attendanceSuccess');
-      success.textContent=message;success.classList.add('show');drawAttendance();
+      document.querySelectorAll('.attendance-success-box').forEach(success=>{
+        success.textContent=message;success.classList.add('show');
+      });
+      drawAttendance();
     }
     async function submitAttendanceToSupabase(clockType){
       // 只負責寫入，不用 .select().single() 立刻讀回，避免讀回權限的細節問題連帶讓寫入被誤判失敗
@@ -1070,8 +1080,9 @@
       return true;
     }
     function updateLocationMessage(message,state){
-      const box=document.querySelector('#locationCheck');
-      box.textContent=message;box.className=`location-check ${state || ''}`.trim();
+      document.querySelectorAll('.location-check-box').forEach(box=>{
+        box.textContent=message;box.className=`location-check location-check-box ${state || ''}`.trim();
+      });
     }
     // ===== GPS 定位打卡（改回定位方式，範圍40公尺；扣掉定位誤差後仍在範圍內就算通過，避免手機訊號誤差誤判） =====
     const centerLocation = {latitude:24.1867241, longitude:120.6185212, radius:40};
