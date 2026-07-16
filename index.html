@@ -58,7 +58,7 @@
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
-    .detail-chip { border-radius:6px; font-size:13px; padding:1px 9px; font-weight:700; white-space:nowrap; line-height:1.15; color:#2b2b2b; }
+    .detail-chip { border-radius:0; font-size:13px; padding:1px 6px; font-weight:700; white-space:nowrap; line-height:1.1; color:#2b2b2b; }
     .detail-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
     .detail-chip.active.custom-active { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
     #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
@@ -1772,13 +1772,13 @@
       const groupsHtml = config.groups.map((group,gi)=>{
         const chips = group.map(opt=>`<button type="button" class="secondary detail-chip" data-symptom="${symptom}" data-detail="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
         const customChip = config.customInGroup===gi ? `<button type="button" class="secondary detail-chip" data-symptom="${symptom}" data-detail="其他" data-custom="true" data-custom-value="" style="width:auto;margin:0;flex:none;">其他</button>` : '';
-        const spacer = gi>0 ? '<span style="flex:none;width:1px;background:#dfe4d9;margin:2px 4px;"></span>' : '';
+        const spacer = gi>0 ? '<span style="flex:none;width:1px;background:#dfe4d9;margin:1px 3px;"></span>' : '';
         return spacer + chips + customChip;
       }).join('');
       const countHtml = config.needsCount ? `<span style="display:flex;align-items:center;gap:4px;flex:none;"><span style="font-size:13px;color:#2b2b2b;">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="選填" /></span>` : '';
       return `<div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;">
         <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${num}. ${symptom}</div>
-        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
+        <div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;">${groupsHtml}${countHtml}</div>
       </div>`;
     }
     function renderDetailRows(){
