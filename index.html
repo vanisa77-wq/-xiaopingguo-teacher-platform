@@ -441,8 +441,6 @@
           <button type="button" class="secondary symptom-btn" data-symptom="良好" style="margin:0 0 8px;background:#e3f3d8;white-space:nowrap;">1. 良好</button>
           <div id="detailSymptomRows" style="display:flex;flex-direction:column;gap:8px;"></div>
           <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:8px;">
-            <button type="button" class="secondary symptom-btn" data-symptom="打噴嚏" style="margin:0;white-space:nowrap;">10. 打噴嚏</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="痰音" style="margin:0;white-space:nowrap;">11. 痰音</button>
             <button type="button" class="secondary symptom-btn" data-symptom="脹氣" style="margin:0;white-space:nowrap;">12. 脹氣</button>
             <button type="button" class="secondary symptom-btn" data-symptom="食慾降" style="margin:0;white-space:nowrap;">13. 食慾降</button>
           </div>
@@ -1752,6 +1750,8 @@
       '眼睛': { groups: [['左眼','右眼','雙眼'],['紅','腫'],['透明','白色','黃色','黃綠色']] },
       '尿布疹': { groups: [['臀部','肛門口','鼠蹊部','生殖器周圍'],['微紅','泛紅','紅腫','紅疹','白點','破皮','出血','疼痛']], customInGroup:0 },
       '皮膚': { groups: [['蚊叮','瘀青','乾燥脫皮','抓擦傷','濕疹','異膚'],['紅','腫','熱'],['左','右'],['臉部','頸部','胸','腹','背部','臀部','鼠蹊部','手部','手臂','腿部','腳背','腳底']] },
+      '痰音': { groups: [['輕微','明顯','喘']] },
+      '打噴嚏': { groups: [['輕微','明顯']] },
     };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
