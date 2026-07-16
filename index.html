@@ -58,7 +58,8 @@
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
-    .nose-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
+    .detail-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
+    .detail-chip.active.custom-active { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
     #rollCallAllPresentButton.rollcall-locked, #rollCallModeChoices.rollcall-locked, #rollCallList.rollcall-locked, #rollCallEarlyPickupWrap.rollcall-locked { pointer-events:none; }
     .symptom-box { display:none; margin-top:18px; padding:16px; background:#fff7f5; border:1px solid #ffd9d3; border-radius:14px; } .symptom-box.show, #healthForm:has(input[name="status"][value="有症狀"]:checked) #symptomBox { display:block; } .symptom-box label:first-child { margin-top:0; color:#983c34; }
     .symptoms { display:flex; flex-wrap:wrap; gap:8px; } .symptoms label { margin:0; } .symptoms input { display:none; } .symptoms span { display:block; border:1px solid #dfe4d9; border-radius:999px; padding:9px 12px; font-size:14px; }
@@ -436,30 +437,13 @@
           <p class="sub">先點孩子，再點下方症狀；預設「良好」不用特別點，只有異常才記錄。同一個孩子可連續點多個症狀。</p>
           <div id="contactBookChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
           <p class="sub" id="contactBookSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
-          <div id="noseRow" style="display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow-x:auto;margin-top:6px;padding:8px 8px;border:1px solid #dfe4d9;border-radius:12px;">
-            <span style="font-weight:700;font-size:13px;flex:none;">鼻涕</span>
-            <button type="button" class="secondary nose-chip" data-detail="透" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">透</button>
-            <button type="button" class="secondary nose-chip" data-detail="白" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">白</button>
-            <button type="button" class="secondary nose-chip" data-detail="黃" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">黃</button>
-            <button type="button" class="secondary nose-chip" data-detail="綠" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">綠</button>
-            <button type="button" class="secondary nose-chip" data-detail="稠" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">稠</button>
-            <button type="button" class="secondary nose-chip" data-detail="稀" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">稀</button>
-            <button type="button" class="secondary nose-chip" data-detail="少" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">少</button>
-            <button type="button" class="secondary nose-chip" data-detail="多" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">多</button>
-          </div>
-          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:6px;">
+          <div id="detailSymptomRows" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+          <div id="contactBookSymptomGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:8px;">
             <button type="button" class="secondary symptom-btn" data-symptom="良好" style="margin:0;background:#e3f3d8;">良好</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="鼻塞" style="margin:0;">鼻塞</button>
             <button type="button" class="secondary symptom-btn" data-symptom="打噴嚏" style="margin:0;">打噴嚏</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="咳嗽" style="margin:0;">咳嗽</button>
             <button type="button" class="secondary symptom-btn" data-symptom="痰音" style="margin:0;">痰音</button>
             <button type="button" class="secondary symptom-btn" data-symptom="脹氣" style="margin:0;">脹氣</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="腹瀉" style="margin:0;">腹瀉</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="嘔吐" style="margin:0;">嘔吐</button>
             <button type="button" class="secondary symptom-btn" data-symptom="食慾降" style="margin:0;">食慾降</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="眼睛分泌物" style="margin:0;">眼睛分泌物</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="尿布疹/紅疹/蚊子叮" style="margin:0;">尿布疹/紅疹/蚊子叮</button>
-            <button type="button" class="secondary symptom-btn" data-symptom="瘀青/外傷" style="margin:0;">瘀青/外傷</button>
           </div>
           <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:14px;line-height:1.7;margin-top:14px;"></div>
           <div id="contactBookError" class="error-box"></div>
@@ -1757,13 +1741,16 @@
 
     // ===== 電子聯絡簿：幼兒身體狀況（symptoms 存在 daily_records，透過 contact-book Edge Function 存取） =====
     // daily_records 對 anon 完全鎖死，前端不能直接查 sb.from('daily_records')，一律呼叫 Edge Function。
-    const SYMPTOM_NEEDS_DETAIL = {
-      '咳嗽': '咳嗽程度（少／多，選填）：',
-      '腹瀉': '腹瀉次數（選填）：',
-      '嘔吐': '嘔吐內容＋次數（例如：奶2次，選填）：',
-      '眼睛分泌物': '眼睛分泌物（左／右，少／多，例如：左眼，少量，選填）：',
-      '尿布疹/紅疹/蚊子叮': '部位（選填）：',
-      '瘀青/外傷': '部位（選填）：',
+    // 需要細節的症狀，統一用「症狀名稱＋方格打勾（可複選）」的列，取代跳出文字輸入框，操作更快。
+    const SYMPTOM_DETAIL_CONFIG = {
+      '鼻涕': { groups: [['透','白','黃','綠','稠','稀','少','多']] },
+      '鼻塞': { groups: [['輕微','嚴重']] },
+      '咳嗽': { groups: [['偶爾','持續','乾咳','有痰']] },
+      '嘔吐': { groups: [['奶','食物'],['量少','量多']], needsCount:true },
+      '腹瀉': { groups: [['軟','糊','稀','水','血','黏液','黃','黃綠','綠','褐']], needsCount:true },
+      '眼睛': { groups: [['左眼','右眼','雙眼'],['紅','腫'],['透明','白色','黃色','黃綠色']] },
+      '尿布疹': { groups: [['臀部','肛門口','鼠蹊部','生殖器周圍'],['微紅','泛紅','紅腫','紅疹','白點','破皮','出血','疼痛']], customInGroup:0 },
+      '皮膚': { groups: [['蚊叮','瘀青','乾燥脫皮','抓擦傷','濕疹','異膚'],['紅','腫','熱'],['左','右'],['臉部','頸部','胸','腹','背部','臀部','鼠蹊部','手部','手臂','腿部','腳背','腳底']] },
     };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
@@ -1777,11 +1764,103 @@
       if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
       return data;
     }
+    function renderDetailRows(){
+      const container=document.querySelector('#detailSymptomRows');
+      container.innerHTML = Object.entries(SYMPTOM_DETAIL_CONFIG).map(([symptom,config])=>{
+        const groupsHtml = config.groups.map((group,gi)=>{
+          const chips = group.map(opt=>`<button type="button" class="secondary detail-chip" data-symptom="${symptom}" data-detail="${opt}" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">${opt}</button>`).join('');
+          const customChip = config.customInGroup===gi ? `<button type="button" class="secondary detail-chip" data-symptom="${symptom}" data-detail="其他" data-custom="true" data-custom-value="" style="width:auto;padding:5px 7px;font-size:11px;margin:0;flex:none;">其他</button>` : '';
+          return `<div style="display:flex;gap:4px;overflow-x:auto;margin-bottom:4px;">${chips}${customChip}</div>`;
+        }).join('');
+        const countHtml = config.needsCount ? `<div style="display:flex;align-items:center;gap:6px;margin-top:2px;"><span style="font-size:12px;color:var(--muted);">次數：</span><input type="number" min="0" class="detail-count" data-symptom="${symptom}" style="width:64px;padding:5px 8px;font-size:12px;border:1px solid #dfe4d9;border-radius:8px;" placeholder="選填" /></div>` : '';
+        return `<div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;">
+          <div style="font-weight:700;font-size:13px;margin-bottom:4px;">${symptom}</div>
+          ${groupsHtml}${countHtml}
+        </div>`;
+      }).join('');
+    }
+    function parseDetailEntry(entry){
+      const inside = entry.match(/（(.*)）/)?.[1] || '';
+      const parts = inside.split('、');
+      let count=null;
+      const details=[];
+      parts.forEach(p=>{
+        const countMatch=p.match(/^(\d+)次$/);
+        if(countMatch){ count=countMatch[1]; }
+        else if(p) details.push(p);
+      });
+      return { details, count };
+    }
+    function buildDetailEntry(symptom, activeDetails, count){
+      const parts=[...activeDetails];
+      if(count) parts.push(`${count}次`);
+      if(!parts.length) return null;
+      return `${symptom}（${parts.join('、')}）`;
+    }
+    function syncDetailRow(symptom, childId){
+      const config=SYMPTOM_DETAIL_CONFIG[symptom];
+      const record=contactBookRecords.find(r=>r.child_id===childId);
+      const checked=(record && record.symptoms && record.symptoms.checked) || [];
+      const entry=checked.find(c=>c.startsWith(`${symptom}（`));
+      const parsed = entry ? parseDetailEntry(entry) : { details:[], count:null };
+      const allPresetOptions = config.groups.flat();
+      document.querySelectorAll(`.detail-chip[data-symptom="${symptom}"]`).forEach(chip=>{
+        if(chip.dataset.custom==='true'){
+          const customVal = parsed.details.find(d=>!allPresetOptions.includes(d));
+          chip.classList.toggle('active', Boolean(customVal));
+          chip.classList.toggle('custom-active', Boolean(customVal));
+          chip.dataset.customValue = customVal || '';
+          chip.textContent = customVal || '其他';
+        } else {
+          chip.classList.toggle('active', parsed.details.includes(chip.dataset.detail));
+        }
+      });
+      const countInput=document.querySelector(`.detail-count[data-symptom="${symptom}"]`);
+      if(countInput) countInput.value = parsed.count || '';
+    }
+    function syncAllDetailRows(childId){
+      Object.keys(SYMPTOM_DETAIL_CONFIG).forEach(symptom=>syncDetailRow(symptom, childId));
+    }
+    async function saveDetailSymptom(symptom){
+      if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      const errorBox=document.querySelector('#contactBookError');
+      errorBox.classList.remove('show');
+      const activeChips=[...document.querySelectorAll(`.detail-chip[data-symptom="${symptom}"].active`)];
+      const activeDetails = activeChips.map(chip=> chip.dataset.custom==='true' ? chip.dataset.customValue : chip.dataset.detail).filter(Boolean);
+      const countInput=document.querySelector(`.detail-count[data-symptom="${symptom}"]`);
+      const count = countInput && countInput.value ? countInput.value : null;
+      const newEntry = buildDetailEntry(symptom, activeDetails, count);
+      const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+      const existingChecked=(existingRecord && existingRecord.symptoms && existingRecord.symptoms.checked) || [];
+      const withoutThis = existingChecked.filter(c=>!c.startsWith(`${symptom}（`));
+      const checked = newEntry ? [...withoutThis, newEntry] : withoutThis;
+      try{
+        await callContactBook({ action:'update_symptoms', teacherId:currentTeacher.id, classId, childId:selectedContactBookChildId, date:dateKey, checked });
+      }catch(error){
+        console.error('記錄失敗：',error);
+        errorBox.textContent=`記錄失敗：${error.message}`;
+        errorBox.classList.add('show');
+        return;
+      }
+      const keepChildId=selectedContactBookChildId;
+      await drawContactBookGrid();
+      const kids=sortedKidsForClass(classId);
+      if(kids.find(k=>k.id===keepChildId)){
+        selectedContactBookChildId=keepChildId;
+        const kidChip=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${keepChildId}"]`);
+        if(kidChip){
+          kidChip.classList.add('selected-child');
+          document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${kidChip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
+        }
+        syncAllDetailRows(keepChildId);
+      }
+    }
     async function drawContactBookGrid(){
       const classId=document.querySelector('#contactBookClassSelect').value;
       document.querySelector('#contactBookDate').textContent=dateText;
       selectedContactBookChildId=null;
-      document.querySelectorAll('#noseRow .nose-chip').forEach(chip=>chip.classList.remove('active'));
+      renderDetailRows();
       const errorBox=document.querySelector('#contactBookError');
       errorBox.classList.remove('show');
       try{
@@ -1818,15 +1897,6 @@
         box.classList.remove('show');
       }
     }
-    function syncNoseChips(childId){
-      const record=contactBookRecords.find(r=>r.child_id===childId);
-      const checked=(record && record.symptoms && record.symptoms.checked) || [];
-      const noseEntry=checked.find(c=>c.startsWith('鼻涕'));
-      const activeDetails = noseEntry ? (noseEntry.match(/（(.*)）/)?.[1] || '').split('、').filter(Boolean) : [];
-      document.querySelectorAll('#noseRow .nose-chip').forEach(chip=>{
-        chip.classList.toggle('active', activeDetails.includes(chip.dataset.detail));
-      });
-    }
     document.querySelector('#contactBookClassSelect').addEventListener('change', drawContactBookGrid);
     document.querySelector('#contactBookChildGrid').addEventListener('click', e=>{
       const chip=e.target.closest('.rollcall-chip');
@@ -1835,41 +1905,30 @@
       document.querySelectorAll('#contactBookChildGrid .rollcall-chip').forEach(c=>c.classList.remove('selected-child'));
       chip.classList.add('selected-child');
       document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-      syncNoseChips(selectedContactBookChildId);
+      syncAllDetailRows(selectedContactBookChildId);
     });
-    document.querySelector('#noseRow').addEventListener('click', async e=>{
-      const chip=e.target.closest('.nose-chip');
+    document.querySelector('#detailSymptomRows').addEventListener('click', async e=>{
+      const chip=e.target.closest('.detail-chip');
       if(!chip) return;
+      const symptom=chip.dataset.symptom;
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
-      chip.classList.toggle('active');
-      const classId=document.querySelector('#contactBookClassSelect').value;
-      const errorBox=document.querySelector('#contactBookError');
-      errorBox.classList.remove('show');
-      const activeDetails=[...document.querySelectorAll('#noseRow .nose-chip.active')].map(c=>c.dataset.detail);
-      const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
-      const existingChecked=(existingRecord && existingRecord.symptoms && existingRecord.symptoms.checked) || [];
-      const withoutNose=existingChecked.filter(c=>!c.startsWith('鼻涕'));
-      const checked = activeDetails.length ? [...withoutNose, `鼻涕（${activeDetails.join('、')}）`] : withoutNose;
-      try{
-        await callContactBook({ action:'update_symptoms', teacherId:currentTeacher.id, classId, childId:selectedContactBookChildId, date:dateKey, checked });
-      }catch(error){
-        console.error('記錄失敗：',error);
-        errorBox.textContent=`記錄失敗：${error.message}`;
-        errorBox.classList.add('show');
-        return;
+      if(chip.dataset.custom==='true'){
+        const input=await customPrompt(`${symptom}其他部位／說明（選填，留空取消）：`, chip.dataset.customValue||'');
+        if(input===null) return;
+        const trimmed=input.trim();
+        chip.dataset.customValue=trimmed;
+        chip.classList.toggle('active', Boolean(trimmed));
+        chip.classList.toggle('custom-active', Boolean(trimmed));
+        chip.textContent = trimmed || '其他';
+      } else {
+        chip.classList.toggle('active');
       }
-      const keepChildId=selectedContactBookChildId;
-      await drawContactBookGrid();
-      const kids=sortedKidsForClass(classId);
-      if(kids.find(k=>k.id===keepChildId)){
-        selectedContactBookChildId=keepChildId;
-        const kidChip=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${keepChildId}"]`);
-        if(kidChip){
-          kidChip.classList.add('selected-child');
-          document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${kidChip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-        }
-        syncNoseChips(keepChildId);
-      }
+      await saveDetailSymptom(symptom);
+    });
+    document.querySelector('#detailSymptomRows').addEventListener('change', async e=>{
+      const input=e.target.closest('.detail-count');
+      if(!input) return;
+      await saveDetailSymptom(input.dataset.symptom);
     });
     document.querySelector('#contactBookSymptomGrid').addEventListener('click', async e=>{
       const btn=e.target.closest('.symptom-btn');
@@ -1885,13 +1944,7 @@
       } else {
         const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
         const existingChecked=(existingRecord && existingRecord.symptoms && existingRecord.symptoms.checked) || [];
-        let entry=symptom;
-        if(SYMPTOM_NEEDS_DETAIL[symptom]){
-          const input=await customPrompt(SYMPTOM_NEEDS_DETAIL[symptom], '');
-          if(input===null) return;
-          entry = input.trim() ? `${symptom}（${input.trim()}）` : symptom;
-        }
-        checked=[...existingChecked, entry];
+        checked=[...existingChecked, symptom];
       }
       try{
         await callContactBook({ action:'update_symptoms', teacherId:currentTeacher.id, classId, childId:selectedContactBookChildId, date:dateKey, checked });
@@ -1911,6 +1964,7 @@
           chip.classList.add('selected-child');
           document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
         }
+        syncAllDetailRows(keepChildId);
       }
     });
 
