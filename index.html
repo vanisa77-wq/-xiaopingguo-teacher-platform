@@ -932,7 +932,22 @@
       }
       const todaySection=await sectionFor(dateKey, `📅 今日 ${toROCWithWeekday(dateKey)}`);
       const tomorrowSection=await sectionFor(tomorrowKey(), `📅 明日 ${toROCWithWeekday(tomorrowKey())}`);
-      return `■ 請假看板提醒\n\n${todaySection}\n\n${tomorrowSection}`;
+      const handoverSection=await buildHandoverReminderText();
+      return `■ 請假看板提醒\n\n${todaySection}\n\n${tomorrowSection}${handoverSection}`;
+    }
+    // 明天有核准的請假、且已指定代理人時，提醒代理人記得完成紙本職務交辦表簽名（發到群組，代理人與主任都看得到）
+    async function buildHandoverReminderText(){
+      const tmrKey=tomorrowKey();
+      const { data, error } = await sb.from('leave_requests')
+        .select('leave_type, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
+        .eq('status','approved')
+        .not('handover_teacher_id','is',null)
+        .lte('start_date', tmrKey)
+        .gte('end_date', tmrKey);
+      if(error || !data || !data.length) return '';
+      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請記得完成「請假人員職務交辦表」紙本簽名確認` : null).filter(Boolean);
+      if(!lines.length) return '';
+      return `\n\n■ 職務交接提醒\n${lines.join('\n')}`;
     }
     async function maybeSendDailyLeaveSummary(){
       try{
