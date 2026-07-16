@@ -221,14 +221,6 @@
           </div>
           <div class="success attendance-success-box"></div>
         </div>
-        <div class="card">
-          <h2>今日打卡紀錄</h2>
-          <div class="attendance-list">
-            <div class="attendance-item"><span>上班時間</span><b id="clockInRecord">—</b><button id="clockInResetButton" type="button" class="reset-link" hidden>重新打卡</button></div>
-            <div class="attendance-item"><span>下班時間</span><b id="clockOutRecord">—</b><button id="clockOutResetButton" type="button" class="reset-link" hidden>重新打卡</button></div>
-          </div>
-          <p class="sub" style="margin-top:10px;">打卡後 10 分鐘內按錯可自己按「重新打卡」清除重打；超過 10 分鐘請聯繫主任協助更正。</p>
-        </div>
         <form id="healthForm" class="card">
           <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
           <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
@@ -253,6 +245,14 @@
             <div class="location-check location-check-box">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
           </div>
           <div class="success attendance-success-box"></div>
+        </div>
+        <div class="card">
+          <h2>今日打卡紀錄</h2>
+          <div class="attendance-list">
+            <div class="attendance-item"><span>上班時間</span><b id="clockInRecord">—</b><button id="clockInResetButton" type="button" class="reset-link" hidden>重新打卡</button></div>
+            <div class="attendance-item"><span>下班時間</span><b id="clockOutRecord">—</b><button id="clockOutResetButton" type="button" class="reset-link" hidden>重新打卡</button></div>
+          </div>
+          <p class="sub" style="margin-top:10px;">打卡後 10 分鐘內按錯可自己按「重新打卡」清除重打；超過 10 分鐘請聯繫主任協助更正。</p>
         </div>
       </section>
       <section id="leave" class="view">
