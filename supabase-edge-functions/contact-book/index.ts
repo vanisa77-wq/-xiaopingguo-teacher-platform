@@ -22,10 +22,11 @@ Deno.serve(async (req) => {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const { action, teacherId, classId, childId, date, checked } = await req.json();
 
-    // 老師身分檢查：teacherId 必須是有效在職老師，且該老師確實負責這個班級
+    // 老師身分檢查：teacherId 必須是有效在職老師，且該老師確實負責這個班級（主任例外，可跨班級記錄）
     async function assertTeacherOwnsClass(classIdToCheck: string) {
-      const { data: teacher } = await supabase.from("teachers").select("id, is_active").eq("id", teacherId).maybeSingle();
+      const { data: teacher } = await supabase.from("teachers").select("id, is_active, is_director").eq("id", teacherId).maybeSingle();
       if (!teacher || !teacher.is_active) throw new Error("老師身分無效");
+      if (teacher.is_director) return;
       const { data: cls } = await supabase.from("classes").select("teacher_ids").eq("id", classIdToCheck).maybeSingle();
       if (!cls || !(cls.teacher_ids || []).includes(teacherId)) throw new Error("這個老師沒有這個班級的權限");
     }
