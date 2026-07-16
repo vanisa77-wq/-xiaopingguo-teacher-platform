@@ -1865,18 +1865,13 @@
         errorBox.classList.add('show');
         return;
       }
-      const keepChildId=selectedContactBookChildId;
-      await drawContactBookGrid();
-      const kids=sortedKidsForClass(classId);
-      if(kids.find(k=>k.id===keepChildId)){
-        selectedContactBookChildId=keepChildId;
-        const kidChip=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${keepChildId}"]`);
-        if(kidChip){
-          kidChip.classList.add('selected-child');
-          document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${kidChip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-        }
-        syncAllDetailRows(keepChildId);
-      }
+      // 只更新本地資料與畫面上受影響的部分，避免整卡重繪造成閃頻
+      const symptoms = { good: checked.length===0, checked };
+      if(existingRecord){ existingRecord.symptoms = symptoms; }
+      else{ contactBookRecords.push({ child_id: selectedContactBookChildId, symptoms }); }
+      const kidChip=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${selectedContactBookChildId}"]`);
+      if(kidChip) kidChip.classList.toggle('has-symptom', !symptoms.good);
+      updateContactBookSummary(sortedKidsForClass(classId));
     }
     async function drawContactBookGrid(){
       const classId=document.querySelector('#contactBookClassSelect').value;
