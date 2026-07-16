@@ -445,7 +445,7 @@
             <button type="button" class="secondary symptom-btn" data-symptom="食慾降" style="margin:0;white-space:nowrap;">12. 食慾降</button>
           </div>
           <div id="eyeDetailRow" style="margin-top:8px;"></div>
-          <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:15px;line-height:1.7;margin-top:14px;"></div>
+          <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;line-height:1.7;margin-top:14px;"></div>
           <div id="contactBookError" class="error-box"></div>
         </div>
         <form id="incidentForm" class="card">
@@ -1905,10 +1905,10 @@
       const lines=kids.map(child=>{
         const record=contactBookRecords.find(r=>r.child_id===child.id);
         if(!record || !record.symptoms || record.symptoms.good || !record.symptoms.checked?.length) return null;
-        return `・${child.name}：${record.symptoms.checked.join('、')}`;
+        return `<div style="display:flex;"><span style="flex:none;">・${child.name}：</span><span style="flex:1;min-width:0;">${record.symptoms.checked.join('、')}</span></div>`;
       }).filter(Boolean);
       if(lines.length){
-        box.innerHTML = `<b>今日身體狀況</b><br>${lines.join('<br>')}`;
+        box.innerHTML = `<b>今日身體狀況</b>${lines.join('')}`;
         box.classList.add('show');
       } else {
         box.classList.remove('show');
