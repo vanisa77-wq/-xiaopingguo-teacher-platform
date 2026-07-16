@@ -26,6 +26,7 @@
     nav button.active { background:#e8f2c9; color:#587900; }
     main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
+    .attendance-health-reminder { background:#fff2da; border-color:#f0dcae; }
     .hello { display:flex; justify-content:space-between; align-items:flex-start; } .hello h1 { margin:0; font-size:24px; } .hello p { margin:7px 0 0; color:var(--muted); }
     .badge { padding:6px 10px; border-radius:999px; background:#fff0e8; color:#bb4a24; font-weight:700; font-size:12px; }
     .notice { padding:14px; border-radius:13px; background:#f5fae8; color:#526e00; font-size:14px; line-height:1.55; margin-bottom:18px; }
@@ -212,7 +213,7 @@
           <div id="clockDate" class="clock-date"></div>
           <div id="attendanceState" class="attendance-state">今日尚未上班打卡</div>
         </div>
-        <div class="card">
+        <div class="card attendance-health-reminder">
           <h2>今日出勤</h2>
           <p class="sub">打卡後會立即記錄時間；若有誤請聯繫主任協助更正。</p>
           <div class="punch-grid">
@@ -221,7 +222,7 @@
           </div>
           <div class="success attendance-success-box"></div>
         </div>
-        <form id="healthForm" class="card">
+        <form id="healthForm" class="card attendance-health-reminder">
           <h2>今日健康狀況</h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
           <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
           <label>身體狀況 <span class="required">＊</span></label>
