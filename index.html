@@ -194,8 +194,8 @@
           <h2>請假已核准</h2>
           <div id="leaveApprovedShareList"></div>
         </div>
-        <div class="card">
-          <div class="filter" style="justify-content:space-between;">
+        <div class="card" style="padding-top:8px;">
+          <div class="filter" style="justify-content:space-between;margin-top:0;">
             <button id="leaveCalPrev" class="secondary" type="button" style="width:auto;padding:10px 16px;">‹ 上個月</button>
             <div id="leaveCalMonthLabel" style="font-weight:800;font-size:16px;"></div>
             <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
@@ -2039,11 +2039,17 @@
       }
       const list=document.querySelector('#leaveApprovalList');
       if(!leavePending.length){ list.innerHTML='<p class="sub">目前沒有待審核的請假申請。</p>'; return; }
-      list.innerHTML = leavePending.map(request=>`
+      list.innerHTML = leavePending.map(request=>{
+        const hasTimeRange = request.leave_start_time && request.leave_end_time;
+        const isEarlyLeave = request.leave_type==='提早下班';
+        const dateLabel = request.start_date===request.end_date
+          ? toROCWithWeekday(request.start_date)
+          : `${toROCWithWeekday(request.start_date)} ～ ${toROCWithWeekday(request.end_date)}`;
+        return `
         <div class="teacher-row">
           <div>
-            <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}${request.leave_type==='提早下班' ? '' : '・'+request.days+'天'}</div>
-            <div class="teacher-row-code">${request.leave_type==='提早下班' ? `${toROC(request.start_date)}・提早 ${request.early_leave_minutes} 分鐘${request.early_leave_deduct_note ? '・扣抵：'+request.early_leave_deduct_note : ''}` : `${toROC(request.start_date)} ～ ${toROC(request.end_date)}${request.leave_start_time && request.leave_end_time ? '（'+request.leave_start_time+'～'+request.leave_end_time+'）' : ''}${request.reason ? '・'+request.reason : ''}`}</div>
+            <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}${isEarlyLeave || hasTimeRange ? '' : '・'+request.days+'天'}</div>
+            <div class="teacher-row-code">${isEarlyLeave ? `${dateLabel}・提早 ${request.early_leave_minutes} 分鐘${request.early_leave_deduct_note ? '・扣抵：'+request.early_leave_deduct_note : ''}` : `${dateLabel}${hasTimeRange ? '（'+request.leave_start_time+'～'+request.leave_end_time+'）' : ''}${request.reason ? '・'+request.reason : ''}`}</div>
             ${request.handover_teacher ? `<div class="teacher-row-code">代理人：${request.handover_teacher.name}老師${request.handover_note ? '・交接事項：'+request.handover_note : ''}</div>` : ''}
             ${request.signature ? `<img src="${request.signature}" alt="簽名" style="height:50px;margin-top:6px;border:1px solid #dfe4d9;border-radius:8px;background:#fff;" />` : ''}
           </div>
@@ -2051,7 +2057,8 @@
             <button data-id="${request.id}" data-action="approved" class="activate">核准</button>
             <button data-id="${request.id}" data-action="rejected" class="deactivate">退回</button>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
       list.querySelectorAll('button[data-action]').forEach(button=>{
         button.addEventListener('click', async ()=>{
           const update={ status: button.dataset.action, decided_at: new Date().toISOString() };
