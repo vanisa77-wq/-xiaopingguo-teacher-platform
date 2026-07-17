@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const body = await req.json();
-    const { action, idToken, date, clockType, reason, report } = body;
+    const { action, idToken, date, clockType, reason, report, id, slot, monthStart, monthEnd, leave } = body;
     if (!idToken) throw new Error("缺少登入驗證資訊");
     const lineUserId = await verifyLineIdToken(idToken);
 
@@ -78,6 +78,112 @@ Deno.serve(async (req) => {
         medical_status: report.treatment === "已就診服藥中" ? "treated" : (report.treatment === "尚未就診" ? "not_seen" : null),
         note: report.note || "",
       });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "leave_board_month") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("leave_type, start_date, end_date, teachers!leave_requests_teacher_id_fkey(name)")
+        .eq("status", "approved").lte("start_date", monthEnd).gte("end_date", monthStart);
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "leave_approved_for_date") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("leave_type, teachers!leave_requests_teacher_id_fkey(name)")
+        .eq("status", "approved").lte("start_date", date).gte("end_date", date);
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "handover_reminder_for_date") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("leave_type, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)")
+        .eq("status", "approved").not("handover_teacher_id", "is", null).eq("start_date", date);
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "leave_my_unshared") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("id, leave_type, start_date, end_date, days, early_leave_minutes, early_leave_deduct_note")
+        .eq("teacher_id", teacherId).eq("status", "approved").is("shared_to_group_at", null)
+        .order("decided_at", { ascending: false });
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "leave_mark_shared") {
+      const { error } = await supabase.from("leave_requests")
+        .update({ shared_to_group_at: new Date().toISOString() }).eq("id", id).eq("teacher_id", teacherId);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "leave_create") {
+      const { error } = await supabase.from("leave_requests").insert({
+        teacher_id: teacherId,
+        leave_type: leave.leave_type,
+        start_date: leave.start_date,
+        end_date: leave.end_date,
+        days: leave.days,
+        reason: leave.reason,
+        signature: leave.signature,
+        handover_teacher_id: leave.handover_teacher_id,
+        early_leave_minutes: leave.early_leave_minutes,
+        early_leave_deduct_note: leave.early_leave_deduct_note,
+        leave_start_time: leave.leave_start_time,
+        leave_end_time: leave.leave_end_time,
+      });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "handover_list") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("id, teacher_id, handover_teacher_id, leave_type, start_date, end_date, handover_admin_items, handover_classroom_items, handover_leaver_signature, handover_filled_at, handover_admin_result, handover_classroom_result, handover_teacher_signature, handover_confirmed_at, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)")
+        .eq("status", "approved").in("leave_type", ["特休", "事假"]).not("handover_teacher_id", "is", null)
+        .gte("end_date", body.cutoffKey).order("start_date");
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "handover_fill") {
+      const { data: existing } = await supabase.from("leave_requests").select("teacher_id").eq("id", id).maybeSingle();
+      if (!existing || existing.teacher_id !== teacherId) throw new Error("只有請假本人可以填寫交接單");
+      const { error } = await supabase.from("leave_requests").update({
+        handover_admin_items: body.adminItems || null,
+        handover_classroom_items: body.classroomItems || null,
+        handover_leaver_signature: body.signature,
+        handover_filled_at: new Date().toISOString(),
+      }).eq("id", id);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "handover_confirm") {
+      const { data: existing } = await supabase.from("leave_requests").select("handover_teacher_id").eq("id", id).maybeSingle();
+      if (!existing || existing.handover_teacher_id !== teacherId) throw new Error("只有代理人可以確認交接單");
+      const { error } = await supabase.from("leave_requests").update({
+        handover_admin_result: body.adminResult || null,
+        handover_classroom_result: body.classroomResult || null,
+        handover_teacher_signature: body.signature,
+        handover_confirmed_at: new Date().toISOString(),
+      }).eq("id", id);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "daily_summary_check_sent") {
+      const { data, error } = await supabase.from("daily_summary_sent").select("sent_date").eq("slot", slot).maybeSingle();
+      if (error) throw error;
+      return json({ ok: true, sentDate: data?.sent_date || null });
+    }
+
+    if (action === "daily_summary_mark_sent") {
+      const { error } = await supabase.from("daily_summary_sent").upsert({ slot, sent_date: date }, { onConflict: "slot" });
       if (error) throw error;
       return json({ ok: true });
     }

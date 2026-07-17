@@ -833,6 +833,7 @@
       drawLeaveFormCalendar();
       loadHandovers();
       loadChildLeaveBoard();
+      loadLeaveBoard();
     }
     // 打卡狀態一律以資料庫今天的實際紀錄為準，不再依賴手機本機暫存資料
     // （避免換裝置、清快取後對不上，或反過來被本機舊資料卡住無法重新打卡）
@@ -941,10 +942,10 @@
     async function buildDailyLeaveSummaryText(){
       async function sectionFor(key, label){
         const [teacherRes, childRes] = await Promise.all([
-          sb.from('leave_requests').select('leave_type, teachers!leave_requests_teacher_id_fkey(name)').eq('status','approved').lte('start_date', key).gte('end_date', key),
+          callTeacherSelfApi({ action:'leave_approved_for_date', date:key }).catch(()=>({records:[]})),
           callClassApi({ action:'child_leave_list_month', monthStart:key, monthEnd:key }).catch(()=>({records:[]})),
         ]);
-        const teacherLines=(teacherRes.data||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${r.leave_type}）` : null).filter(Boolean);
+        const teacherLines=(teacherRes.records||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${r.leave_type}）` : null).filter(Boolean);
         const childLines=(childRes.records||[]).map(r=> r.children ? `・${r.children.name}（${r.leave_type}${r.reason?'：'+r.reason:''}）` : null).filter(Boolean);
         return `${label}\n老師請假：\n${teacherLines.length?teacherLines.join('\n'):'無'}\n幼兒請假：\n${childLines.length?childLines.join('\n'):'無'}`;
       }
@@ -956,12 +957,12 @@
     // 明天有核准的請假、且已指定代理人時，提醒代理人記得完成紙本職務交辦表簽名（發到群組，代理人與主任都看得到）
     async function buildHandoverReminderText(){
       const tmrKey=tomorrowKey();
-      const { data, error } = await sb.from('leave_requests')
-        .select('leave_type, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
-        .eq('status','approved')
-        .not('handover_teacher_id','is',null)
-        .eq('start_date', tmrKey); // 只在請假第一天的前一天提醒，連續多天請假不會每天重複提醒
-      if(error || !data || !data.length) return '';
+      let result;
+      try{
+        result = await callTeacherSelfApi({ action:'handover_reminder_for_date', date:tmrKey });
+      }catch(error){ return ''; }
+      const data=result.records||[];
+      if(!data.length) return '';
       const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請至「請假看板」完成職務交辦表簽名確認` : null).filter(Boolean);
       if(!lines.length) return '';
       return `\n\n■ 職務交接提醒\n${lines.join('\n')}`;
@@ -976,11 +977,11 @@
         if(hour>=7 && hour<11) slot='morning';
         else if(hour>=17 && hour<21) slot='evening';
         if(!slot) return;
-        const { data: existing } = await sb.from('daily_summary_sent').select('sent_date').eq('slot', slot).maybeSingle();
-        if(existing && existing.sent_date===dateKey) return; // 這一節今天已經發送過了，避免重複
+        const { sentDate } = await callTeacherSelfApi({ action:'daily_summary_check_sent', slot });
+        if(sentDate===dateKey) return; // 這一節今天已經發送過了，避免重複
         const text=await buildDailyLeaveSummaryText();
         await liff.sendMessages([{ type:'text', text }]);
-        await sb.from('daily_summary_sent').upsert({ slot, sent_date: dateKey }, { onConflict:'slot' });
+        await callTeacherSelfApi({ action:'daily_summary_mark_sent', slot, date:dateKey });
       }catch(error){
         console.error('免費版每日請假摘要發送失敗（不影響其他功能）：', error);
       }
@@ -1331,21 +1332,21 @@
       if(!hasSignature){errorBox.textContent='請簽名後再送出。';errorBox.classList.add('show');return;}
       const signature=signatureCanvas.toDataURL('image/png');
       const handoverTeacherId=document.querySelector('#leaveHandoverTeacher').value;
-      const { error } = await sb.from('leave_requests').insert({
-        teacher_id: currentTeacher.id,
-        leave_type: leaveType,
-        start_date: startDate,
-        end_date: endDate,
-        days,
-        reason: isEarlyLeave ? null : reason,
-        signature,
-        handover_teacher_id: isEarlyLeave ? null : (handoverTeacherId || null),
-        early_leave_minutes: earlyLeaveMinutes,
-        early_leave_deduct_note: earlyLeaveDeductNote,
-        leave_start_time: leaveStartTime,
-        leave_end_time: leaveEndTime,
-      });
-      if(error){errorBox.textContent=`送出失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return;}
+      try{
+        await callTeacherSelfApi({ action:'leave_create', leave: {
+          leave_type: leaveType,
+          start_date: startDate,
+          end_date: endDate,
+          days,
+          reason: isEarlyLeave ? null : reason,
+          signature,
+          handover_teacher_id: isEarlyLeave ? null : (handoverTeacherId || null),
+          early_leave_minutes: earlyLeaveMinutes,
+          early_leave_deduct_note: earlyLeaveDeductNote,
+          leave_start_time: leaveStartTime,
+          leave_end_time: leaveEndTime,
+        }});
+      }catch(error){errorBox.textContent=`送出失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
       const successDateLabel = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
       successBox.textContent = isEarlyLeave
         ? `已送出 提早下班 申請（${successDateLabel}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
@@ -2029,15 +2030,11 @@
       if(!currentTeacher) return;
       const card=document.querySelector('#leaveApprovedShareCard');
       const list=document.querySelector('#leaveApprovedShareList');
-      const { data, error } = await sb
-        .from('leave_requests')
-        .select('id, leave_type, start_date, end_date, days, early_leave_minutes, early_leave_deduct_note')
-        .eq('teacher_id', currentTeacher.id)
-        .eq('status','approved')
-        .is('shared_to_group_at', null)
-        .order('decided_at', { ascending:false });
-      if(error){console.error('讀取已核准請假失敗：',error);card.hidden=true;return;}
-      const rows=data||[];
+      let result;
+      try{
+        result = await callTeacherSelfApi({ action:'leave_my_unshared' });
+      }catch(error){console.error('讀取已核准請假失敗：',error);card.hidden=true;return;}
+      const rows=result.records||[];
       if(!rows.length){card.hidden=true;list.innerHTML='';return;}
       card.hidden=false;
       list.innerHTML=rows.map(r=>`
@@ -2060,8 +2057,9 @@
             alert(`發送到群組失敗：${notifyResult.error}\n請稍後再試一次，或聯繫主任確認。`);
             return;
           }
-          const { error: updateError } = await sb.from('leave_requests').update({ shared_to_group_at: new Date().toISOString() }).eq('id', record.id);
-          if(updateError) console.error('標記已分享失敗：', updateError);
+          try{
+            await callTeacherSelfApi({ action:'leave_mark_shared', id: record.id });
+          }catch(updateError){ console.error('標記已分享失敗：', updateError); }
           loadMyApprovedUnshared();
           loadLeaveBoard();
         });
@@ -2072,15 +2070,12 @@
       const monthStart = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-01`;
       const monthEnd = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
       document.querySelector('#leaveCalMonthLabel').textContent = `${leaveCalendarYear-1911}年${leaveCalendarMonth}月`;
-      const { data, error } = await sb
-        .from('leave_requests')
-        .select('leave_type, start_date, end_date, teachers!leave_requests_teacher_id_fkey(name)')
-        .eq('status','approved')
-        .lte('start_date', monthEnd)
-        .gte('end_date', monthStart);
       const grid=document.querySelector('#leaveCalendarGrid');
-      if(error){console.error('讀取請假看板失敗：',error);grid.innerHTML='<p class="sub">目前無法讀取，請稍後再試。</p>';return;}
-      const records=data||[];
+      let boardResult;
+      try{
+        boardResult = await callTeacherSelfApi({ action:'leave_board_month', monthStart, monthEnd });
+      }catch(error){console.error('讀取請假看板失敗：',error);grid.innerHTML='<p class="sub">目前無法讀取，請稍後再試。</p>';return;}
+      const records=boardResult.records||[];
       const firstWeekday=new Date(leaveCalendarYear, leaveCalendarMonth-1, 1).getDay();
       const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
       let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
@@ -2110,7 +2105,6 @@
       leaveCalendarMonth++; if(leaveCalendarMonth>12){leaveCalendarMonth=1;leaveCalendarYear++;}
       loadLeaveBoard();
     });
-    loadLeaveBoard();
 
     // ===== 職務交辦表（特休／事假核准後，請假人員填交辦事項，代理人回填處理紀錄；所有老師都能看） =====
     function attachSignaturePad(canvas){
@@ -2142,16 +2136,12 @@
     async function loadHandovers(){
       const cutoff=new Date(today.getTime()-3*24*60*60*1000);
       const cutoffKey=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}-${String(cutoff.getDate()).padStart(2,'0')}`;
-      const { data, error } = await sb.from('leave_requests')
-        .select('id, teacher_id, handover_teacher_id, leave_type, start_date, end_date, handover_admin_items, handover_classroom_items, handover_leaver_signature, handover_filled_at, handover_admin_result, handover_classroom_result, handover_teacher_signature, handover_confirmed_at, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
-        .eq('status','approved')
-        .in('leave_type', ['特休','事假'])
-        .not('handover_teacher_id','is',null)
-        .gte('end_date', cutoffKey)
-        .order('start_date');
       const card=document.querySelector('#handoverListCard');
-      if(error){ console.error('讀取職務交辦表失敗：',error); card.hidden=true; return; }
-      handoverRecords = data||[];
+      let handoverResult;
+      try{
+        handoverResult = await callTeacherSelfApi({ action:'handover_list', cutoffKey });
+      }catch(error){ console.error('讀取職務交辦表失敗：',error); card.hidden=true; return; }
+      handoverRecords = handoverResult.records||[];
       card.hidden = handoverRecords.length===0;
       drawHandovers();
     }
@@ -2229,13 +2219,13 @@
           errorBox.classList.remove('show');
           const pad=cardEl.querySelector('.handover-sig-canvas').__pad;
           if(!pad.hasSignature()){ errorBox.textContent='請簽名後再送出。'; errorBox.classList.add('show'); return; }
-          const { error } = await sb.from('leave_requests').update({
-            handover_admin_items: cardEl.querySelector('.handover-admin-items').value.trim() || null,
-            handover_classroom_items: cardEl.querySelector('.handover-classroom-items').value.trim() || null,
-            handover_leaver_signature: pad.toDataURL(),
-            handover_filled_at: new Date().toISOString(),
-          }).eq('id', btn.dataset.id);
-          if(error){ errorBox.textContent='送出失敗，請確認網路連線後再試一次。'; errorBox.classList.add('show'); console.error(error); return; }
+          try{
+            await callTeacherSelfApi({ action:'handover_fill', id: btn.dataset.id,
+              adminItems: cardEl.querySelector('.handover-admin-items').value.trim() || null,
+              classroomItems: cardEl.querySelector('.handover-classroom-items').value.trim() || null,
+              signature: pad.toDataURL(),
+            });
+          }catch(error){ errorBox.textContent='送出失敗，請確認網路連線後再試一次。'; errorBox.classList.add('show'); console.error(error); return; }
           loadHandovers();
         });
       });
@@ -2246,18 +2236,17 @@
           errorBox.classList.remove('show');
           const pad=cardEl.querySelector('.handover-sig-canvas').__pad;
           if(!pad.hasSignature()){ errorBox.textContent='請簽名後再送出。'; errorBox.classList.add('show'); return; }
-          const { error } = await sb.from('leave_requests').update({
-            handover_admin_result: cardEl.querySelector('.handover-admin-result').value.trim() || null,
-            handover_classroom_result: cardEl.querySelector('.handover-classroom-result').value.trim() || null,
-            handover_teacher_signature: pad.toDataURL(),
-            handover_confirmed_at: new Date().toISOString(),
-          }).eq('id', btn.dataset.id);
-          if(error){ errorBox.textContent='送出失敗，請確認網路連線後再試一次。'; errorBox.classList.add('show'); console.error(error); return; }
+          try{
+            await callTeacherSelfApi({ action:'handover_confirm', id: btn.dataset.id,
+              adminResult: cardEl.querySelector('.handover-admin-result').value.trim() || null,
+              classroomResult: cardEl.querySelector('.handover-classroom-result').value.trim() || null,
+              signature: pad.toDataURL(),
+            });
+          }catch(error){ errorBox.textContent='送出失敗，請確認網路連線後再試一次。'; errorBox.classList.add('show'); console.error(error); return; }
           loadHandovers();
         });
       });
     }
-    loadHandovers();
 
     // ===== 主任登入與查看（Supabase Auth） =====
     let directorReports = [];
