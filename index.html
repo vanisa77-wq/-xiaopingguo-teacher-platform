@@ -1764,15 +1764,17 @@
         .filter(([,names])=>names.length)
         .map(([label,names])=>`${label}：${names.map((name,i)=>`${i+1}.${name}`).join(' ')}`)
         .join('\n');
-      const listBlock = nameLines ? `\n\n${nameLines}` : '';
-      const text=`■ ${className} 點名完成\n${dateLabel}\n`
-        +`應到${document.querySelector('#rollCallExpectedCount').textContent}・`
-        +`已到${document.querySelector('#rollCallPresentCount').textContent}・`
-        +`未到${document.querySelector('#rollCallNotArrivedCount').textContent}・`
-        +`晚到${document.querySelector('#rollCallLateCount').textContent}・`
-        +`事假${document.querySelector('#rollCallPersonalLeaveCount').textContent}・`
-        +`病假${document.querySelector('#rollCallSickLeaveCount').textContent}・`
-        +`提早接回${document.querySelector('#rollCallEarlyPickupCount').textContent}${listBlock}\n點名：${currentTeacher.name}老師`;
+      const listBlock = nameLines ? `\n${nameLines}` : '';
+      const summaryParts=[
+        `應到${document.querySelector('#rollCallExpectedCount').textContent}`,
+        `已到${document.querySelector('#rollCallPresentCount').textContent}`,
+        ['未到', document.querySelector('#rollCallNotArrivedCount').textContent],
+        ['晚到', document.querySelector('#rollCallLateCount').textContent],
+        ['事假', document.querySelector('#rollCallPersonalLeaveCount').textContent],
+        ['病假', document.querySelector('#rollCallSickLeaveCount').textContent],
+        ['提早接回', document.querySelector('#rollCallEarlyPickupCount').textContent],
+      ].map(part=> Array.isArray(part) ? (part[1]!=='0' ? `${part[0]}${part[1]}` : null) : part).filter(Boolean).join('・');
+      const text=`■ ${className} 點名完成\n${dateLabel}\n${summaryParts}${listBlock}\n點名：${currentTeacher.name}老師`;
       const notifyResult = await notifyGroupChat(text);
       const successBox=document.querySelector('#rollCallShareSuccess');
       successBox.textContent = notifyResult.ok ? '已分享到群組。' : `發送到群組失敗：${notifyResult.error}`;
