@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, idToken, classId, childId, date, checked } = await req.json();
+    const { action, idToken, classId, childId, date, checked, slot, time, temp } = await req.json();
     if (!idToken) throw new Error("缺少登入驗證資訊");
     const lineUserId = await verifyLineIdToken(idToken);
     const { data: caller } = await supabase.from("teachers").select("id, is_active").eq("line_user_id", lineUserId).maybeSingle();
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       const childIds = (kids || []).map((k: any) => k.id);
       if (!childIds.length) return json({ ok: true, records: [] });
       const { data, error } = await supabase.from("daily_records")
-        .select("child_id, symptoms")
+        .select("child_id, symptoms, temps")
         .eq("record_date", date)
         .in("child_id", childIds);
       if (error) throw error;
@@ -78,6 +78,29 @@ Deno.serve(async (req) => {
         if (error) throw error;
       }
       return json({ ok: true });
+    }
+
+    if (action === "update_temps") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, temps").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const temps = { ...(existing?.temps || {}) };
+      if (temp === null || temp === "") {
+        delete temps[slot];
+      } else {
+        temps[slot] = { time: time || null, temp: Number(temp) };
+      }
+      temps.high_flag = ["morning", "noon", "afternoon"].some((s) => temps[s] && Number(temps[s].temp) >= 37.5);
+      if (existing) {
+        const { error } = await supabase.from("daily_records")
+          .update({ temps, teacher_id: teacherId }).eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("daily_records")
+          .insert({ child_id: childId, record_date: date, temps, teacher_id: teacherId });
+        if (error) throw error;
+      }
+      return json({ ok: true, highFlag: temps.high_flag });
     }
 
     return json({ error: "unknown action" }, 400);
