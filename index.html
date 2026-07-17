@@ -2450,14 +2450,21 @@
       loadLeaveBoard();
     });
     let directorAttendance = [];
+    let directorTeacherLeaveToday = new Map(); // teacher_id -> leave_type，今天有核准請假的老師
     async function loadDirectorAttendance(){
-      const { data, error } = await sb
-        .from('attendance_records')
-        .select('clock_type, clock_time, teachers(name, teacher_code)')
-        .eq('work_date', dateKey)
-        .order('clock_time');
-      if(error){console.error('讀取打卡紀錄失敗：',error);directorAttendance=[];}
-      else directorAttendance = data || [];
+      const [attendanceResult, leaveResult] = await Promise.all([
+        sb.from('attendance_records')
+          .select('clock_type, clock_time, teachers(name, teacher_code)')
+          .eq('work_date', dateKey)
+          .order('clock_time'),
+        sb.from('leave_requests')
+          .select('teacher_id, leave_type')
+          .eq('status','approved')
+          .lte('start_date', dateKey).gte('end_date', dateKey),
+      ]);
+      if(attendanceResult.error){console.error('讀取打卡紀錄失敗：',attendanceResult.error);directorAttendance=[];}
+      else directorAttendance = attendanceResult.data || [];
+      directorTeacherLeaveToday = new Map((leaveResult.data||[]).map(r=>[r.teacher_id, r.leave_type]));
       drawDirectorAttendance();
     }
     function drawDirectorAttendance(){
@@ -2473,9 +2480,13 @@
       let clockedIn=0, clockedOut=0;
       const rows = directorTeachers.map(teacher=>{
         const entry=byTeacher.get(teacher.teacher_code);
+        const leaveType=directorTeacherLeaveToday.get(teacher.id);
         if(entry && entry.clockIn) clockedIn++;
         if(entry && entry.clockOut) clockedOut++;
-        return `<tr><td>${teacher.name}老師</td><td>${entry && entry.clockIn ? entry.clockIn : '<span class="pill missing">尚未打卡</span>'}</td><td>${entry && entry.clockOut ? entry.clockOut : '<span class="pill missing">尚未打卡</span>'}</td></tr>`;
+        const leavePill=leaveType?`<span class="pill" style="background:#dbe9fb;color:#2b5a99;">${leaveType}</span>`:'';
+        const clockInCell = entry && entry.clockIn ? entry.clockIn : (leavePill || '<span class="pill missing">尚未打卡</span>');
+        const clockOutCell = entry && entry.clockOut ? entry.clockOut : (leavePill || '<span class="pill missing">尚未打卡</span>');
+        return `<tr><td>${teacher.name}老師</td><td>${clockInCell}</td><td>${clockOutCell}</td></tr>`;
       }).join('');
       document.querySelector('#clockedInCount').textContent=clockedIn;
       document.querySelector('#clockedOutCount').textContent=clockedOut;
