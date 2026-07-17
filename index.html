@@ -464,7 +464,6 @@
           <div id="tempChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
           <p class="sub" id="tempSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
           <div id="tempRows"></div>
-          <div id="tempSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;margin-top:14px;"></div>
           <div id="tempError" class="error-box"></div>
         </div>
         <form id="incidentForm" class="card">
@@ -1978,6 +1977,7 @@
             <button type="button" class="secondary temp-add-row-btn" data-slot="${slot}" style="width:auto;margin:0;padding:4px 12px;font-size:13px;">+ 新增</button>
           </div>
           <div class="temp-row-list" data-slot="${slot}"></div>
+          <div class="temp-slot-summary success" data-slot="${slot}" style="background:#eef4e4;color:#69736a;font-size:15px;font-weight:700;line-height:1.7;margin-top:10px;"></div>
         </div>
       `).join('');
     }
@@ -2092,33 +2092,26 @@
       updateTempSummary(sortedKidsForClass(classId));
     }
     function updateTempSummary(kids){
-      const box=document.querySelector('#tempSummary');
-      const blocks=kids.map((child,index)=>{
-        const record=contactBookRecords.find(r=>r.child_id===child.id);
-        const temps=record && record.temps;
-        if(!temps || !TEMP_SLOTS.some(([slot])=>Array.isArray(temps[slot]) && temps[slot].length)) return null;
-        const [firstSlot, ...restSlots] = TEMP_SLOTS;
-        const slotText=([slot,label])=>{
-          const list=temps[slot]||[];
-          if(!list.length) return label;
-          const readings=list.map(e=>`${e.time?e.time+' ':''}${e.temp}°C`).join('、');
-          return `${label}${readings}`;
-        };
-        const slotStyle=([slot])=>{
-          const list=temps[slot]||[];
-          return list.some(e=>Number(e.temp)>=37.5) ? 'color:#c0392b;' : '';
-        };
-        const labelHtml=`・${index+1}. ${child.name}：`;
-        const firstLine=`<div style="display:flex;"><span style="flex:none;">${labelHtml}</span><span style="flex:1;min-width:0;${slotStyle(firstSlot)}">${slotText(firstSlot)}</span></div>`;
-        const restLines=restSlots.map(s=>`<div style="display:flex;"><span style="flex:none;visibility:hidden;">${labelHtml}</span><span style="flex:1;min-width:0;${slotStyle(s)}">${slotText(s)}</span></div>`).join('');
-        return firstLine+restLines;
-      }).filter(Boolean);
-      if(blocks.length){
-        box.innerHTML = `<b>今日體溫記錄</b>${blocks.join('')}`;
-        box.classList.add('show');
-      } else {
-        box.classList.remove('show');
-      }
+      TEMP_SLOTS.forEach(([slot,label])=>{
+        const box=document.querySelector(`.temp-slot-summary[data-slot="${slot}"]`);
+        const lines=kids.map((child,index)=>{
+          const record=contactBookRecords.find(r=>r.child_id===child.id);
+          const list=record && record.temps && record.temps[slot];
+          if(!list || !list.length) return null;
+          const readings=list.map(e=>{
+            const isHigh=Number(e.temp)>=37.5;
+            const text=`${e.time?e.time+' ':''}${e.temp}°C`;
+            return isHigh ? `<span style="color:#c0392b;">${text}</span>` : text;
+          }).join('、');
+          return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${readings}</span></div>`;
+        }).filter(Boolean);
+        if(lines.length){
+          box.innerHTML = `<b>今日${label}體溫記錄</b>${lines.join('')}`;
+          box.classList.add('show');
+        } else {
+          box.classList.remove('show');
+        }
+      });
     }
     document.querySelector('#tempRows').addEventListener('click', e=>{
       const chip=e.target.closest('.temp-chip');
