@@ -57,7 +57,9 @@
     .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
-    .rollcall-chip.has-temp-recorded { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .rollcall-chip.has-temp-recorded-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .rollcall-chip.has-temp-recorded-noon { background:#fbd7e6; color:#99295b; border-color:#f0b8d4; }
+    .rollcall-chip.has-temp-recorded-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
     .rollcall-chip.has-hightemp { box-shadow:inset 0 0 0 2px #c0392b; }
     .temp-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
     .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
@@ -2013,7 +2015,7 @@
     function setTempSlotCollapsed(slot, collapsed){
       tempSlotCollapsed[slot]=collapsed;
       applyTempSlotCollapse(slot);
-      if(!collapsed) currentTempActiveSlot=slot;
+      if(!collapsed && currentTempActiveSlot!==slot){ currentTempActiveSlot=slot; refreshTempChildGrid(); }
     }
     function updateTempRowDisplay(slot, row){
       const time=composeTempTime(row);
@@ -2080,14 +2082,19 @@
       if(idx===-1) list.push(entry); else list[idx]=entry;
       existingRecord.temps[slot]=list;
       existingRecord.temps.high_flag=highFlag;
-      updateTempChildChipMarks(selectedContactBookChildId, existingRecord.temps);
+      refreshTempChildGrid();
     }
-    function updateTempChildChipMarks(childId, temps){
-      const kidChip=document.querySelector(`#tempChildGrid .rollcall-chip[data-child-id="${childId}"]`);
-      if(!kidChip) return;
-      const hasAny = temps && TEMP_SLOTS.some(([slot])=>Array.isArray(temps[slot]) && temps[slot].length);
-      kidChip.classList.toggle('has-temp-recorded', Boolean(hasAny));
-      kidChip.classList.toggle('has-hightemp', Boolean(temps && temps.high_flag));
+    const TEMP_SLOT_CHIP_CLASS = { morning:'has-temp-recorded-morning', noon:'has-temp-recorded-noon', afternoon:'has-temp-recorded-afternoon' };
+    function refreshTempChildGrid(){
+      document.querySelectorAll('#tempChildGrid .rollcall-chip').forEach(chip=>{
+        const childId=chip.dataset.childId;
+        const record=contactBookRecords.find(r=>r.child_id===childId);
+        const list = record && record.temps && record.temps[currentTempActiveSlot];
+        const hasAny = Array.isArray(list) && list.length>0;
+        Object.values(TEMP_SLOT_CHIP_CLASS).forEach(c=>chip.classList.remove(c));
+        if(hasAny) chip.classList.add(TEMP_SLOT_CHIP_CLASS[currentTempActiveSlot]);
+        chip.classList.toggle('has-hightemp', hasAny && list.some(e=>Number(e.temp)>=37.5));
+      });
     }
     async function saveTempRow(slot, row){
       const time=composeTempTime(row);
@@ -2139,7 +2146,7 @@
       tempRows[slot] = tempRows[slot].filter(r=>r.uid!==row.uid);
       if(!tempRows[slot].length){ tempRows[slot]=[blankTempRow(slot)]; }
       renderTempSlotRows(slot);
-      updateTempChildChipMarks(selectedContactBookChildId, existingRecord && existingRecord.temps);
+      refreshTempChildGrid();
       updateTempSummary(sortedKidsForClass(classId));
     }
     function updateTempSummary(kids){
@@ -2261,15 +2268,8 @@
         const record=contactBookRecords.find(r=>r.child_id===child.id);
         return record && record.symptoms && !record.symptoms.good ? 'has-symptom' : '';
       });
-      renderChildGrid('#tempChildGrid', kids, child=>{
-        const record=contactBookRecords.find(r=>r.child_id===child.id);
-        const temps=record && record.temps;
-        const hasAny = temps && TEMP_SLOTS.some(([slot])=>Array.isArray(temps[slot]) && temps[slot].length);
-        const classes=[];
-        if(hasAny) classes.push('has-temp-recorded');
-        if(temps && temps.high_flag) classes.push('has-hightemp');
-        return classes.join(' ');
-      });
+      renderChildGrid('#tempChildGrid', kids, ()=>'');
+      refreshTempChildGrid();
       document.querySelector('#contactBookSelectedChildLabel').textContent='尚未選擇孩子';
       TEMP_SLOTS.forEach(([slot])=>{
         const el=document.querySelector(`.temp-slot-child[data-slot="${slot}"]`);
