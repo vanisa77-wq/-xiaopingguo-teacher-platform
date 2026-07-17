@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, idToken, classId, childId, date, checked, slot, time, temp } = await req.json();
+    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId } = await req.json();
     if (!idToken) throw new Error("缺少登入驗證資訊");
     const lineUserId = await verifyLineIdToken(idToken);
     const { data: caller } = await supabase.from("teachers").select("id, is_active").eq("line_user_id", lineUserId).maybeSingle();
@@ -80,17 +80,16 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
-    if (action === "update_temps") {
-      await assertTeacherOwnsClass(classId);
+    function recomputeHighFlag(temps: any) {
+      return ["morning", "noon", "afternoon"].some((s) =>
+        Array.isArray(temps[s]) && temps[s].some((e: any) => Number(e.temp) >= 37.5)
+      );
+    }
+
+    async function saveTemps(temps: any) {
+      temps.high_flag = recomputeHighFlag(temps);
       const { data: existing } = await supabase.from("daily_records")
-        .select("id, temps").eq("child_id", childId).eq("record_date", date).maybeSingle();
-      const temps = { ...(existing?.temps || {}) };
-      if (temp === null || temp === "") {
-        delete temps[slot];
-      } else {
-        temps[slot] = { time: time || null, temp: Number(temp) };
-      }
-      temps.high_flag = ["morning", "noon", "afternoon"].some((s) => temps[s] && Number(temps[s].temp) >= 37.5);
+        .select("id").eq("child_id", childId).eq("record_date", date).maybeSingle();
       if (existing) {
         const { error } = await supabase.from("daily_records")
           .update({ temps, teacher_id: teacherId }).eq("id", existing.id);
@@ -100,7 +99,31 @@ Deno.serve(async (req) => {
           .insert({ child_id: childId, record_date: date, temps, teacher_id: teacherId });
         if (error) throw error;
       }
-      return json({ ok: true, highFlag: temps.high_flag });
+      return temps;
+    }
+
+    if (action === "add_temp") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, temps").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const temps = { ...(existing?.temps || {}) };
+      const list = Array.isArray(temps[slot]) ? [...temps[slot]] : [];
+      const entry = { id: crypto.randomUUID(), time: time || null, temp: Number(temp) };
+      list.push(entry);
+      temps[slot] = list;
+      const saved = await saveTemps(temps);
+      return json({ ok: true, entry, highFlag: saved.high_flag });
+    }
+
+    if (action === "delete_temp") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, temps").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const temps = { ...(existing?.temps || {}) };
+      const list = Array.isArray(temps[slot]) ? temps[slot] : [];
+      temps[slot] = list.filter((e: any) => e.id !== entryId);
+      const saved = await saveTemps(temps);
+      return json({ ok: true, highFlag: saved.high_flag });
     }
 
     return json({ error: "unknown action" }, 400);
