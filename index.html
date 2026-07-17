@@ -2327,8 +2327,10 @@
     }
     let directorAutoRefreshTimer=null;
     async function loadDirectorPanelData(){
+      // directorTeachers 要先讀好，drawDirectorReports／drawDirectorAttendance 才會有正確的老師名單可以比對
+      await loadAllTeachers();
       await Promise.all([
-        loadDirectorReports(), loadAllTeachers(), loadDirectorAttendance(), loadLeavePending(),
+        loadDirectorReports(), loadDirectorAttendance(), loadLeavePending(),
         loadAllClasses(), loadAllChildren(), loadDirectorChildLeave(), loadRollCallOverview(), loadIncidentManageList(),
         loadAttendanceCorrections(),
       ]);
