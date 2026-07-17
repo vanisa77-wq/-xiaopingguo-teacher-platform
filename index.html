@@ -1987,6 +1987,8 @@
     let tempSlotCollapsed = { morning:false, noon:false, afternoon:false };
     let currentTempActiveSlot = 'morning'; // 目前正在記錄的時段，只有這個時段選新孩子時才會自動套用預設值並存檔
     function renderTempRows(){
+      tempSlotCollapsed = { morning:false, noon:false, afternoon:false };
+      currentTempActiveSlot = 'morning';
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -2018,13 +2020,14 @@
       if(!collapsed && currentTempActiveSlot!==slot){ currentTempActiveSlot=slot; refreshTempChildGrid(); }
     }
     function updateTempRowDisplay(slot, row){
+      const display=document.querySelector(`.temp-display[data-row-id="${row.uid}"]`);
+      if(!display) return; // 這一列已經因為切換孩子被重繪掉了，不用再更新
       const time=composeTempTime(row);
       const value=composeTempValue(row);
       const isHigh = value!==null && Number(value)>=37.5;
       const parts=[];
       if(time) parts.push(time);
       if(value!==null) parts.push(`${value}°C`);
-      const display=document.querySelector(`.temp-display[data-row-id="${row.uid}"]`);
       display.textContent = parts.length ? parts.join('　') : '尚未選擇';
       display.style.color = isHigh ? '#c0392b' : '#2b5a99';
       document.querySelector(`.temp-warn[data-row-id="${row.uid}"]`).style.display = isHigh ? 'inline' : 'none';
@@ -2071,10 +2074,11 @@
     function syncTempRows(childId){
       initTempRows(childId);
       TEMP_SLOTS.forEach(([slot])=>renderTempSlotRows(slot));
+      refreshTempChildGrid();
     }
-    function applyTempSaveResult(slot, entryId, time, tempValue, highFlag){
-      let existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
-      if(!existingRecord){ existingRecord={ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, temps:{} }; contactBookRecords.push(existingRecord); }
+    function applyTempSaveResult(childId, slot, entryId, time, tempValue, highFlag){
+      let existingRecord=contactBookRecords.find(r=>r.child_id===childId);
+      if(!existingRecord){ existingRecord={ child_id:childId, symptoms:{good:true,checked:[]}, temps:{} }; contactBookRecords.push(existingRecord); }
       if(!existingRecord.temps) existingRecord.temps={};
       const list = Array.isArray(existingRecord.temps[slot]) ? existingRecord.temps[slot] : [];
       const idx=list.findIndex(e=>e.id===entryId);
@@ -2099,18 +2103,19 @@
     async function saveTempRow(slot, row){
       const time=composeTempTime(row);
       const tempValue=composeTempValue(row);
-      if(tempValue===null || !selectedContactBookChildId) return;
+      const childId=selectedContactBookChildId;
+      if(tempValue===null || !childId) return;
       const classId=document.querySelector('#contactBookClassSelect').value;
       const errorBox=document.querySelector('#tempError');
       errorBox.classList.remove('show');
       try{
         if(row.entryId){
-          const result = await callContactBook({ action:'update_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, entryId:row.entryId, time, temp:tempValue });
-          applyTempSaveResult(slot, row.entryId, time, tempValue, result.highFlag);
+          const result = await callContactBook({ action:'update_temp', classId, childId, date:dateKey, slot, entryId:row.entryId, time, temp:tempValue });
+          applyTempSaveResult(childId, slot, row.entryId, time, tempValue, result.highFlag);
         } else {
-          const result = await callContactBook({ action:'add_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, time, temp:tempValue });
+          const result = await callContactBook({ action:'add_temp', classId, childId, date:dateKey, slot, time, temp:tempValue });
           row.entryId = result.entry.id;
-          applyTempSaveResult(slot, row.entryId, time, tempValue, result.highFlag);
+          applyTempSaveResult(childId, slot, row.entryId, time, tempValue, result.highFlag);
         }
       }catch(error){
         console.error('體溫記錄失敗：',error);
