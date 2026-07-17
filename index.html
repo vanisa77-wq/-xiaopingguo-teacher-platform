@@ -1035,7 +1035,7 @@
           maybeSendDailyLeaveSummary();
         };
       }catch(error){
-        message.textContent='目前無法連接 LINE 身分，請從官方帳號的老師行政平台按鈕重新開啟。';
+        message.textContent='目前無法連接 LINE 身分，請從官方帳號的老師行政平台按鈕重新開啟。（除錯訊息：'+(error && error.message ? error.message : String(error))+'）';
         message.classList.add('identity-error');
         console.error(error);
       }
