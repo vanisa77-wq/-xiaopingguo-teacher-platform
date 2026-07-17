@@ -727,6 +727,7 @@
     // 老師名單改為從 Supabase 動態讀取，老師到職/離職時主任可直接在「主任查看」管理，不用改程式碼
     let activeTeachers = [];   // 目前在職老師，給健康回報/打卡的姓名選單使用
     let allTeachers = [];      // 含離職老師，給主任的名單管理畫面使用
+    let directorTeachers = []; // 只含在職老師，供主任查看內的統計/報表使用（來自 Supabase Auth 已登入讀取，不依賴老師端 LINE 綁定流程）
     let activeClasses = [];    // 目前在使用的班級
     let activeChildren = [];   // 目前在園的幼兒
     let allClasses = [];       // 含停用班級，給主任的班級管理畫面使用
@@ -1501,7 +1502,7 @@
       }
       grid.innerHTML=html;
       // ===== 清單（含刪除，方便更正登記錯誤） =====
-      const rows=records.map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td><td><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
+      const rows=[...records].sort((a,b)=>b.start_date.localeCompare(a.start_date)).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td><td><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">本月尚無幼兒請假紀錄。</td></tr>';
       rowsBody.querySelectorAll('[data-delete-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
@@ -2468,7 +2469,7 @@
         byTeacher.set(code, entry);
       });
       let clockedIn=0, clockedOut=0;
-      const rows = activeTeachers.map(teacher=>{
+      const rows = directorTeachers.map(teacher=>{
         const entry=byTeacher.get(teacher.teacher_code);
         if(entry && entry.clockIn) clockedIn++;
         if(entry && entry.clockOut) clockedOut++;
@@ -2476,7 +2477,7 @@
       }).join('');
       document.querySelector('#clockedInCount').textContent=clockedIn;
       document.querySelector('#clockedOutCount').textContent=clockedOut;
-      document.querySelector('#notClockedCount').textContent=Math.max(activeTeachers.length-clockedIn,0);
+      document.querySelector('#notClockedCount').textContent=Math.max(directorTeachers.length-clockedIn,0);
       document.querySelector('#attendanceRows').innerHTML=rows;
     }
     async function loadAttendanceCorrections(){
@@ -2502,7 +2503,7 @@
       drawDirectorReports();
     }
     function drawDirectorReports(){
-      const names = activeTeachers.map(teacher=>`${teacher.name}老師`);
+      const names = directorTeachers.map(teacher=>`${teacher.name}老師`);
       const records = directorReports.map(r=>({
         name: r.teachers ? r.teachers.name : '',
         temperature: r.temperature,
@@ -2530,6 +2531,7 @@
       const { data, error } = await sb.from('teachers').select('id, teacher_code, name, is_active, hire_date').order('name');
       if(error){console.error('讀取老師名單失敗：',error);return;}
       allTeachers = data || [];
+      directorTeachers = allTeachers.filter(t=>t.is_active);
       drawTeacherManageList();
       drawNewClassTeacherChoices();
       drawClassManageList();
@@ -2880,7 +2882,7 @@
       sheet1.push([]);
       sheet1.push(['老師編號','老師姓名',...workingDays.map(d=>d.label),'缺填天數','異常天數','主任備註']);
       sheet1.push(['','',...workingDays.map(d=>d.weekdayName),'','','']);
-      activeTeachers.forEach(teacher=>{
+      directorTeachers.forEach(teacher=>{
         let missing=0, abnormal=0;
         const temps=workingDays.map(day=>{
           const row=latestByTeacherDate.get(`${teacher.teacher_code}_${day.key}`);
@@ -2924,11 +2926,11 @@
       offDays.forEach(day=>sheet3.push([toROC(day.key),day.weekdayName,day.reason,'不列入每日回報欄位']));
 
       // ---- Sheet4：健康回報主任摘要 ----
-      const totalMissing=activeTeachers.reduce((sum,teacher)=>{
+      const totalMissing=directorTeachers.reduce((sum,teacher)=>{
         const missing=workingDays.filter(day=>!latestByTeacherDate.has(`${teacher.teacher_code}_${day.key}`)).length;
         return sum+missing;
       },0);
-      const totalAbnormal=activeTeachers.reduce((sum,teacher)=>{
+      const totalAbnormal=directorTeachers.reduce((sum,teacher)=>{
         const abnormal=workingDays.filter(day=>{
           const row=latestByTeacherDate.get(`${teacher.teacher_code}_${day.key}`);
           return row && Number(row.temperature)>=37.5;
@@ -2943,7 +2945,7 @@
       sheet4.push(['項目','數量','說明','主任確認']);
       sheet4.push(['本月應填工作日',workingDays.length,'已排除週六、週日、國定假日','']);
       sheet4.push(['本月免填日期',offDays.length,'週六日與國定假日','']);
-      sheet4.push(['老師人數',activeTeachers.length,'依在職老師名單','']);
+      sheet4.push(['老師人數',directorTeachers.length,'依在職老師名單','']);
       sheet4.push(['缺填人次',totalMissing,'老師人數 × 應填工作日 中沒有回報的次數','']);
       sheet4.push(['體溫異常人次',totalAbnormal,'體溫達 37.5°C 以上的次數','']);
       sheet4.push(['有症狀回報人次',symptomaticCount,'詳見「有症狀回報紀錄」分頁','']);
@@ -2994,7 +2996,7 @@
       }
       const workbook=new ExcelJS.Workbook();
       const sheetConfigs=[
-        {name:'老師體溫月報表', rows:sheet1, headerRowCount:2, dataRowCount:activeTeachers.length, colWidths:[10,10,...workingDays.map(()=>5.5),9,9,16]},
+        {name:'老師體溫月報表', rows:sheet1, headerRowCount:2, dataRowCount:directorTeachers.length, colWidths:[10,10,...workingDays.map(()=>5.5),9,9,16]},
         {name:'有症狀回報紀錄', rows:sheet2, headerRowCount:1, dataRowCount:sheet2.length-4, colWidths:[10,6,10,10,7,9,16,12,20,9,16]},
         {name:'免填日期', rows:sheet3, headerRowCount:1, dataRowCount:sheet3.length-4, colWidths:[12,6,10,18]},
         {name:'主任摘要', rows:sheet4, headerRowCount:1, dataRowCount:sheet4.length-4, colWidths:[14,8,28,12]},
