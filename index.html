@@ -57,6 +57,8 @@
     .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .rollcall-chip.has-hightemp { box-shadow:inset 0 0 0 2px #c0392b; }
+    .temp-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
     .symptom-btn { width:100%; padding:9px 2px; font-size:12px; }
     .secondary.detail-chip { border-radius:0; font-size:14px; padding:1px 7px; margin-top:0; font-weight:700; white-space:nowrap; line-height:1.15; color:#2b2b2b; }
     .detail-chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; font-weight:800; }
@@ -458,9 +460,11 @@
         </div>
         <div class="card">
           <h2>體溫記錄</h2>
-          <p class="sub">請先在上方選擇孩子，再填寫體溫；體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
-          <p class="sub" id="tempSelectedChildLabel" style="margin:4px 0 10px;">尚未選擇孩子</p>
+          <p class="sub">先點孩子，再點下方時間與額溫；體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
+          <div id="tempChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
+          <p class="sub" id="tempSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
           <div id="tempRows"></div>
+          <div id="tempSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;margin-top:14px;"></div>
           <div id="tempError" class="error-box"></div>
         </div>
         <form id="incidentForm" class="card">
@@ -1927,33 +1931,84 @@
       Object.keys(ALL_SYMPTOM_CONFIGS).forEach(symptom=>syncDetailRow(symptom, childId));
     }
     const TEMP_SLOTS = [['morning','早上'],['noon','中午'],['afternoon','下午']];
+    const TEMP_HOUR_OPTIONS = { morning:['7','8','9','10'], noon:['11','12','13','14'], afternoon:['15','16','17','18'] };
+    const TEMP_MINUTE_OPTIONS = ['00','15','30','45'];
+    const TEMP_WHOLE_OPTIONS = ['36','37','38'];
+    const TEMP_DECIMAL_OPTIONS = ['.1','.2','.3','.4','.5','.6','.7','.8','.9'];
+    let tempPickState = {}; // slot -> { hour, minute, whole, decimal }
+    function resetTempPickState(){
+      tempPickState = { morning:{hour:null,minute:null,whole:null,decimal:null}, noon:{hour:null,minute:null,whole:null,decimal:null}, afternoon:{hour:null,minute:null,whole:null,decimal:null} };
+    }
+    resetTempPickState();
+    function composeTempTime(state){
+      return (state.hour && state.minute) ? `${String(state.hour).padStart(2,'0')}:${state.minute}` : null;
+    }
+    function composeTempValue(state){
+      if(!state.whole) return null;
+      return state.decimal ? `${state.whole}${state.decimal}` : state.whole;
+    }
+    function tempChipRow(slot, group, options){
+      return options.map(v=>`<button type="button" class="secondary detail-chip temp-chip" data-slot="${slot}" data-group="${group}" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`).join('');
+    }
     function renderTempRows(){
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
-          <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${label}</div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <input type="time" class="temp-time" data-slot="${slot}" style="padding:6px;border:1px solid #dfe4d9;border-radius:8px;font-size:14px;color:#2b2b2b;" />
-            <input type="number" step="0.1" class="temp-value" data-slot="${slot}" placeholder="°C" style="width:70px;padding:6px;border:1px solid #dfe4d9;border-radius:8px;font-size:14px;color:#2b2b2b;" />
+          <div style="font-weight:700;font-size:15px;margin-bottom:4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span>${label}</span>
+            <span class="temp-display" data-slot="${slot}" style="font-weight:700;color:#2b5a99;">尚未填寫</span>
             <span class="temp-warn" data-slot="${slot}" style="color:#c0392b;font-weight:700;font-size:13px;display:none;">⚠ 體溫偏高，請參照體溫記錄表</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
+            ${tempChipRow(slot,'hour',TEMP_HOUR_OPTIONS[slot])}
+            <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
+            ${tempChipRow(slot,'minute',TEMP_MINUTE_OPTIONS)}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:13px;color:#69736a;flex:none;">額溫：</span>
+            ${tempChipRow(slot,'whole',TEMP_WHOLE_OPTIONS)}
+            <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
+            ${tempChipRow(slot,'decimal',TEMP_DECIMAL_OPTIONS)}
           </div>
         </div>
       `).join('');
     }
-    function setTempHighFlag(slot, isHigh){
+    function updateTempDisplay(slot){
+      const state=tempPickState[slot];
+      const time=composeTempTime(state);
+      const value=composeTempValue(state);
+      const isHigh = value!==null && Number(value)>=37.5;
+      const parts=[];
+      if(time) parts.push(time);
+      if(value!==null) parts.push(`${value}°C`);
+      const display=document.querySelector(`.temp-display[data-slot="${slot}"]`);
+      display.textContent = parts.length ? parts.join('　') : '尚未填寫';
+      display.style.color = isHigh ? '#c0392b' : '#2b5a99';
       document.querySelector(`.temp-warn[data-slot="${slot}"]`).style.display = isHigh ? 'inline' : 'none';
-      const valueInput=document.querySelector(`.temp-value[data-slot="${slot}"]`);
-      valueInput.style.borderColor = isHigh ? '#c0392b' : '#dfe4d9';
-      valueInput.style.color = isHigh ? '#c0392b' : '#2b2b2b';
-      valueInput.style.fontWeight = isHigh ? '700' : 'normal';
     }
     function syncTempRows(childId){
       const record=contactBookRecords.find(r=>r.child_id===childId);
       const temps=(record && record.temps) || {};
+      resetTempPickState();
       TEMP_SLOTS.forEach(([slot])=>{
         const entry=temps[slot];
-        document.querySelector(`.temp-time[data-slot="${slot}"]`).value = entry?.time || '';
-        document.querySelector(`.temp-value[data-slot="${slot}"]`).value = entry?.temp ?? '';
-        setTempHighFlag(slot, entry && Number(entry.temp)>=37.5);
+        const state=tempPickState[slot];
+        if(entry){
+          if(entry.time){
+            const [h,m]=entry.time.split(':');
+            state.hour=String(Number(h));
+            state.minute=m;
+          }
+          if(entry.temp!=null){
+            const [wholeStr,decStr]=Number(entry.temp).toFixed(1).split('.');
+            state.whole=wholeStr;
+            state.decimal = decStr && decStr!=='0' ? `.${decStr}` : null;
+          }
+        }
+        document.querySelectorAll(`.temp-chip[data-slot="${slot}"]`).forEach(chip=>{
+          chip.classList.toggle('active', state[chip.dataset.group]===chip.dataset.value);
+        });
+        updateTempDisplay(slot);
       });
     }
     async function saveTemp(slot){
@@ -1961,10 +2016,11 @@
       const classId=document.querySelector('#contactBookClassSelect').value;
       const errorBox=document.querySelector('#tempError');
       errorBox.classList.remove('show');
-      const time=document.querySelector(`.temp-time[data-slot="${slot}"]`).value || null;
-      const tempValue=document.querySelector(`.temp-value[data-slot="${slot}"]`).value;
+      const state=tempPickState[slot];
+      const time=composeTempTime(state);
+      const tempValue=composeTempValue(state);
       try{
-        await callContactBook({ action:'update_temps', classId, childId:selectedContactBookChildId, date:dateKey, slot, time, temp: tempValue===''?null:tempValue });
+        await callContactBook({ action:'update_temps', classId, childId:selectedContactBookChildId, date:dateKey, slot, time, temp: tempValue });
       }catch(error){
         console.error('體溫記錄失敗：',error);
         errorBox.textContent=`記錄失敗：${error.message}`;
@@ -1973,15 +2029,47 @@
       }
       const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
       const temps = existingRecord ? { ...(existingRecord.temps||{}) } : {};
-      if(tempValue===''){ delete temps[slot]; } else { temps[slot] = { time, temp:Number(tempValue) }; }
+      if(tempValue===null){ delete temps[slot]; } else { temps[slot] = { time, temp:Number(tempValue) }; }
       temps.high_flag = ['morning','noon','afternoon'].some(s=>temps[s] && Number(temps[s].temp)>=37.5);
       if(existingRecord){ existingRecord.temps=temps; } else { contactBookRecords.push({ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, temps }); }
-      setTempHighFlag(slot, tempValue!=='' && Number(tempValue)>=37.5);
+      updateTempDisplay(slot);
+      const kidChip=document.querySelector(`#tempChildGrid .rollcall-chip[data-child-id="${selectedContactBookChildId}"]`);
+      if(kidChip) kidChip.classList.toggle('has-hightemp', temps.high_flag);
+      updateTempSummary(sortedKidsForClass(classId));
     }
-    document.querySelector('#tempRows').addEventListener('change', e=>{
-      const input=e.target.closest('.temp-time, .temp-value');
-      if(!input) return;
-      saveTemp(input.dataset.slot);
+    function updateTempSummary(kids){
+      const box=document.querySelector('#tempSummary');
+      const lines=kids.map((child,index)=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        const temps=record && record.temps;
+        if(!temps) return null;
+        const display=TEMP_SLOTS.map(([slot,label])=>{
+          const entry=temps[slot];
+          if(!entry) return null;
+          const isHigh=Number(entry.temp)>=37.5;
+          const text=`${label}${entry.time?entry.time+' ':''}${entry.temp}°C`;
+          return isHigh ? `<span style="color:#c0392b;">${text}</span>` : text;
+        }).filter(Boolean).join('／');
+        if(!display) return null;
+        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${display}</span></div>`;
+      }).filter(Boolean);
+      if(lines.length){
+        box.innerHTML = `<b>今日體溫記錄</b>${lines.join('')}`;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
+    }
+    document.querySelector('#tempRows').addEventListener('click', e=>{
+      const chip=e.target.closest('.temp-chip');
+      if(!chip) return;
+      if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+      const slot=chip.dataset.slot, group=chip.dataset.group, value=chip.dataset.value;
+      const state=tempPickState[slot];
+      const wasActive=chip.classList.contains('active');
+      document.querySelectorAll(`.temp-chip[data-slot="${slot}"][data-group="${group}"]`).forEach(c=>c.classList.remove('active'));
+      if(wasActive){ state[group]=null; } else { chip.classList.add('active'); state[group]=value; }
+      saveTemp(slot);
     });
     async function saveDetailSymptom(symptom){
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
@@ -2031,16 +2119,26 @@
         contactBookRecords=[];
       }
       const kids=sortedKidsForClass(classId);
-      const grid=document.querySelector('#contactBookChildGrid');
-      grid.innerHTML = kids.map((child,index)=>{
+      renderChildGrid('#contactBookChildGrid', kids, child=>{
         const record=contactBookRecords.find(r=>r.child_id===child.id);
-        const hasSymptom=record && record.symptoms && !record.symptoms.good;
-        const nameClass = child.name.length>=4 ? 'rollcall-chip-name name-long' : 'rollcall-chip-name';
-        return `<div class="rollcall-chip${hasSymptom?' has-symptom':''}" data-child-id="${child.id}"><span class="rollcall-chip-num">${index+1}</span><span class="${nameClass}">${child.name}</span></div>`;
-      }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
+        return record && record.symptoms && !record.symptoms.good ? 'has-symptom' : '';
+      });
+      renderChildGrid('#tempChildGrid', kids, child=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        return record && record.temps && record.temps.high_flag ? 'has-hightemp' : '';
+      });
       document.querySelector('#contactBookSelectedChildLabel').textContent='尚未選擇孩子';
       document.querySelector('#tempSelectedChildLabel').textContent='尚未選擇孩子';
       updateContactBookSummary(kids);
+      updateTempSummary(kids);
+    }
+    function renderChildGrid(selector, kids, extraClassFor){
+      const grid=document.querySelector(selector);
+      grid.innerHTML = kids.map((child,index)=>{
+        const extraClass=extraClassFor(child);
+        const nameClass = child.name.length>=4 ? 'rollcall-chip-name name-long' : 'rollcall-chip-name';
+        return `<div class="rollcall-chip${extraClass?' '+extraClass:''}" data-child-id="${child.id}"><span class="rollcall-chip-num">${index+1}</span><span class="${nameClass}">${child.name}</span></div>`;
+      }).join('') || '<p class="sub">此班級目前沒有幼兒名單。</p>';
     }
     function updateContactBookSummary(kids){
       const box=document.querySelector('#contactBookSummary');
@@ -2057,17 +2155,28 @@
         box.classList.remove('show');
       }
     }
+    function selectContactBookChild(childId){
+      selectedContactBookChildId=childId;
+      const name=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${childId}"] .rollcall-chip-name`)?.textContent || '';
+      [['#contactBookChildGrid','#contactBookSelectedChildLabel',`已選擇：${name}（可連續點下方症狀）`],['#tempChildGrid','#tempSelectedChildLabel',`已選擇：${name}`]].forEach(([gridSel,labelSel,text])=>{
+        document.querySelectorAll(`${gridSel} .rollcall-chip`).forEach(c=>c.classList.remove('selected-child'));
+        const chip=document.querySelector(`${gridSel} .rollcall-chip[data-child-id="${childId}"]`);
+        if(chip) chip.classList.add('selected-child');
+        document.querySelector(labelSel).textContent=text;
+      });
+      syncAllDetailRows(childId);
+      syncTempRows(childId);
+    }
     document.querySelector('#contactBookClassSelect').addEventListener('change', drawContactBookGrid);
     document.querySelector('#contactBookChildGrid').addEventListener('click', e=>{
       const chip=e.target.closest('.rollcall-chip');
       if(!chip) return;
-      selectedContactBookChildId=chip.dataset.childId;
-      document.querySelectorAll('#contactBookChildGrid .rollcall-chip').forEach(c=>c.classList.remove('selected-child'));
-      chip.classList.add('selected-child');
-      document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-      syncAllDetailRows(selectedContactBookChildId);
-      document.querySelector('#tempSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}`;
-      syncTempRows(selectedContactBookChildId);
+      selectContactBookChild(chip.dataset.childId);
+    });
+    document.querySelector('#tempChildGrid').addEventListener('click', e=>{
+      const chip=e.target.closest('.rollcall-chip');
+      if(!chip) return;
+      selectContactBookChild(chip.dataset.childId);
     });
     async function handleDetailChipClick(e){
       const chip=e.target.closest('.detail-chip');
@@ -2126,13 +2235,7 @@
       await drawContactBookGrid();
       const kids=sortedKidsForClass(classId);
       if(kids.find(k=>k.id===keepChildId)){
-        selectedContactBookChildId=keepChildId;
-        const chip=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${keepChildId}"]`);
-        if(chip){
-          chip.classList.add('selected-child');
-          document.querySelector('#contactBookSelectedChildLabel').textContent=`已選擇：${chip.querySelector('.rollcall-chip-name').textContent}（可連續點下方症狀）`;
-        }
-        syncAllDetailRows(keepChildId);
+        selectContactBookChild(keepChildId);
       }
     });
 
