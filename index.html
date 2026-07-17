@@ -832,6 +832,7 @@
       drawChildDropdowns();
       drawLeaveFormCalendar();
       loadHandovers();
+      loadChildLeaveBoard();
     }
     // 打卡狀態一律以資料庫今天的實際紀錄為準，不再依賴手機本機暫存資料
     // （避免換裝置、清快取後對不上，或反過來被本機舊資料卡住無法重新打卡）
@@ -1478,7 +1479,6 @@
       childLeaveCalendarMonth++; if(childLeaveCalendarMonth>12){childLeaveCalendarMonth=1;childLeaveCalendarYear++;}
       loadChildLeaveBoard();
     });
-    loadChildLeaveBoard();
     function showSimpleModal(text){
       document.querySelector('#simpleModalText').textContent=text;
       document.querySelector('#simpleModal').classList.add('show');
