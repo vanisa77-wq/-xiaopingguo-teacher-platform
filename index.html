@@ -767,14 +767,12 @@
     }
     // 幼兒/班級名單改為主任在畫面上自行新增管理，不寫死在程式碼或 SQL 版本控制裡
     async function loadChildrenAndClasses(){
-      const [classesResult, childrenResult] = await Promise.all([
-        sb.from('classes').select('id, name, teacher_ids, is_active').eq('is_active', true).order('name'),
-        sb.from('children').select('id, class_id, seq_no, name, birth_date, gender, is_active').eq('is_active', true).order('seq_no'),
-      ]);
-      if(classesResult.error){console.error('讀取班級名單失敗：',classesResult.error);}
-      else activeClasses = sortClassesByOrder(classesResult.data || []);
-      if(childrenResult.error){console.error('讀取幼兒名單失敗：',childrenResult.error);}
-      else activeChildren = childrenResult.data || [];
+      let result;
+      try{
+        result = await callClassApi({ action:'get_classes_and_children' });
+      }catch(error){ console.error('讀取班級／幼兒名單失敗：', error); return; }
+      activeClasses = sortClassesByOrder(result.classes || []);
+      activeChildren = result.children || [];
       drawChildDropdowns();
     }
     function classNameById(classId){
@@ -945,10 +943,10 @@
       async function sectionFor(key, label){
         const [teacherRes, childRes] = await Promise.all([
           sb.from('leave_requests').select('leave_type, teachers!leave_requests_teacher_id_fkey(name)').eq('status','approved').lte('start_date', key).gte('end_date', key),
-          sb.from('child_leave_requests').select('leave_type, reason, children(name)').lte('start_date', key).gte('end_date', key),
+          callClassApi({ action:'child_leave_list_month', monthStart:key, monthEnd:key }).catch(()=>({records:[]})),
         ]);
         const teacherLines=(teacherRes.data||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${r.leave_type}）` : null).filter(Boolean);
-        const childLines=(childRes.data||[]).map(r=> r.children ? `・${r.children.name}（${r.leave_type}${r.reason?'：'+r.reason:''}）` : null).filter(Boolean);
+        const childLines=(childRes.records||[]).map(r=> r.children ? `・${r.children.name}（${r.leave_type}${r.reason?'：'+r.reason:''}）` : null).filter(Boolean);
         return `${label}\n老師請假：\n${teacherLines.length?teacherLines.join('\n'):'無'}\n幼兒請假：\n${childLines.length?childLines.join('\n'):'無'}`;
       }
       const todaySection=await sectionFor(dateKey, `📅 今日 ${toROCWithWeekday(dateKey)}`);
@@ -1400,26 +1398,15 @@
       if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
       if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
       if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
-      const { data: overlapping } = await sb
-        .from('child_leave_requests')
-        .select('leave_type, start_date, end_date')
-        .eq('child_id', childId)
-        .lte('start_date', endDate)
-        .gte('end_date', startDate);
+      const { overlapping } = await callClassApi({ action:'child_leave_check_overlap', childId, startDate, endDate });
       if(overlapping && overlapping.length){
         const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '這位幼兒';
         const summary=overlapping.map(r=>`${r.leave_type}（${toROC(r.start_date)} ～ ${toROC(r.end_date)}）`).join('、');
         if(!confirm(`${childName}在這段期間已經登記過請假：${summary}\n確定要再新增一筆嗎？`)) return;
       }
-      const { error } = await sb.from('child_leave_requests').insert({
-        child_id: childId,
-        teacher_id: currentTeacher.id,
-        leave_type: leaveType,
-        start_date: startDate,
-        end_date: endDate,
-        reason: reason || null,
-      });
-      if(error){errorBox.textContent='登記失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      try{
+        await callClassApi({ action:'child_leave_create', childId, leaveType, startDate, endDate, reason: reason || null });
+      }catch(error){errorBox.textContent='登記失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent='已登記幼兒請假。';
       successBox.classList.add('show');
       const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '';
@@ -1438,21 +1425,18 @@
       const monthStart = `${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-01`;
       const monthEnd = `${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
       document.querySelector('#childLeaveCalMonthLabel').textContent = `${childLeaveCalendarYear-1911}年${childLeaveCalendarMonth}月`;
-      const { data, error } = await sb
-        .from('child_leave_requests')
-        .select('id, leave_type, start_date, end_date, reason, children(name)')
-        .lte('start_date', monthEnd)
-        .gte('end_date', monthStart)
-        .order('start_date');
       const grid=document.querySelector('#childLeaveCalendarGrid');
       const rowsBody=document.querySelector('#childLeaveRows');
-      if(error){
+      let listResult;
+      try{
+        listResult = await callClassApi({ action:'child_leave_list_month', monthStart, monthEnd });
+      }catch(error){
         console.error('讀取幼兒請假清單失敗：',error);
         grid.innerHTML='<p class="sub">目前無法讀取，請稍後再試。</p>';
         rowsBody.innerHTML='';
         return;
       }
-      const records=data||[];
+      const records=listResult.records||[];
       const childLeaveTypeClass={'事假':'personal','病假':'sick','其他':'other'};
       // ===== 月曆 =====
       const firstWeekday=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, 1).getDay();
@@ -1479,8 +1463,9 @@
       rowsBody.querySelectorAll('[data-delete-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
           if(!confirm('確定要刪除這筆幼兒請假紀錄嗎？')) return;
-          const { error: deleteError } = await sb.from('child_leave_requests').delete().eq('id', button.dataset.deleteId);
-          if(deleteError){alert('刪除失敗，請確認網路連線後再試一次。');console.error(deleteError);return;}
+          try{
+            await callClassApi({ action:'child_leave_delete', id: button.dataset.deleteId });
+          }catch(deleteError){alert('刪除失敗，請確認網路連線後再試一次。');console.error(deleteError);return;}
           loadChildLeaveBoard();
         });
       });
@@ -1547,21 +1532,14 @@
       const notice=document.querySelector('#rollCallExistingNotice');
       document.querySelector('#rollCallMismatchNotice').classList.remove('show');
       if(!kids.length){ rollCallToday=new Map(); childLeaveTodayForRollCall=new Map(); rollCallNotesToday=new Map(); notice.style.display='none'; setRollCallLocked(false); return; }
-      const [rollCallResult, leaveResult] = await Promise.all([
-        sb.from('roll_call_records')
-          .select('child_id, status, note, teacher_id, teachers(name)')
-          .eq('roll_date', dateKey)
-          .in('child_id', kids.map(k=>k.id)),
-        sb.from('child_leave_requests')
-          .select('id, child_id, leave_type, reason')
-          .lte('start_date', dateKey).gte('end_date', dateKey)
-          .in('child_id', kids.map(k=>k.id)),
-      ]);
-      if(rollCallResult.error){console.error('讀取今日點名紀錄失敗：',rollCallResult.error);return;}
-      rollCallToday = new Map((rollCallResult.data||[]).map(r=>[r.child_id, r.status]));
-      rollCallNotesToday = new Map((rollCallResult.data||[]).map(r=>[r.child_id, r.note||'']));
-      childLeaveTodayForRollCall = new Map((leaveResult.data||[]).map(r=>[r.child_id, {id:r.id, leaveType:r.leave_type, reason:r.reason||''}]));
-      const records=rollCallResult.data||[];
+      let rollCallData;
+      try{
+        rollCallData = await callClassApi({ action:'roll_call_get', classId, date:dateKey });
+      }catch(error){ console.error('讀取今日點名紀錄失敗：', error); return; }
+      rollCallToday = new Map((rollCallData.rollCall||[]).map(r=>[r.child_id, r.status]));
+      rollCallNotesToday = new Map((rollCallData.rollCall||[]).map(r=>[r.child_id, r.note||'']));
+      childLeaveTodayForRollCall = new Map((rollCallData.childLeave||[]).map(r=>[r.child_id, {id:r.id, leaveType:r.leave_type, reason:r.reason||''}]));
+      const records=rollCallData.rollCall||[];
       if(records.length){
         const teacherNames=[...new Set(records.map(r=>r.teachers?r.teachers.name:null).filter(Boolean))];
         document.querySelector('#rollCallExistingNoticeText').textContent = `提醒：此班級今日已有點名紀錄（${teacherNames.join('、')}老師），共 ${records.length} 筆，若已點過請確認是否需要修改。`;
@@ -1642,12 +1620,11 @@
     }
     async function saveRollCallStatus(childId, status, note){
       if(!currentTeacher) return false;
-      const { error } = await sb.from('roll_call_records').upsert(
-        { child_id: childId, roll_date: dateKey, status, note: note||null, teacher_id: currentTeacher.id },
-        { onConflict: 'child_id,roll_date' }
-      );
+      const classId=document.querySelector('#rollCallClass').value;
       const errorBox=document.querySelector('#rollCallError');
-      if(error){errorBox.textContent=`儲存失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return false;}
+      try{
+        await callClassApi({ action:'roll_call_save', classId, childId, date:dateKey, status, note: note||null });
+      }catch(error){errorBox.textContent=`儲存失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return false;}
       errorBox.classList.remove('show');
       rollCallToday.set(childId, status);
       rollCallNotesToday.set(childId, note||'');
@@ -1656,35 +1633,23 @@
     // 點名標記事假／病假時，把原因同步寫回幼兒請假看板（child_leave_requests），
     // 如果今天已經有登記就更新假別與事由，沒有才新增一筆
     async function syncRollCallLeaveToBoard(childId, leaveType, reason){
+      const classId=document.querySelector('#rollCallClass').value;
       const existing=childLeaveTodayForRollCall.get(childId);
-      if(existing){
-        const { error } = await sb.from('child_leave_requests')
-          .update({ leave_type: leaveType, reason: reason || existing.reason || null })
-          .eq('id', existing.id);
-        if(error){console.error('同步幼兒請假看板失敗：',error);return;}
-        childLeaveTodayForRollCall.set(childId, { id: existing.id, leaveType, reason: reason || existing.reason || '' });
-      } else {
-        const { data, error } = await sb.from('child_leave_requests').insert({
-          child_id: childId,
-          teacher_id: currentTeacher.id,
-          leave_type: leaveType,
-          start_date: dateKey,
-          end_date: dateKey,
-          reason: reason || null,
-        }).select('id').single();
-        if(error){console.error('同步幼兒請假看板失敗：',error);return;}
-        childLeaveTodayForRollCall.set(childId, { id: data.id, leaveType, reason: reason||'' });
-      }
+      let result;
+      try{
+        result = await callClassApi({ action:'roll_call_sync_leave', classId, childId, date:dateKey, leaveType, reason: reason||null });
+      }catch(error){console.error('同步幼兒請假看板失敗：',error);return;}
+      childLeaveTodayForRollCall.set(childId, { id: result.id, leaveType, reason: reason || existing?.reason || '' });
     }
     document.querySelector('#rollCallClass').addEventListener('change', drawRollCallList);
     document.querySelector('#rollCallAllPresentButton').addEventListener('click', async ()=>{
       const classId=document.querySelector('#rollCallClass').value;
       const kids=sortedKidsForClass(classId);
       if(!kids.length) return;
-      const rows=kids.map(child=>({ child_id: child.id, roll_date: dateKey, status: '全到', teacher_id: currentTeacher.id }));
-      const { error } = await sb.from('roll_call_records').upsert(rows, { onConflict: 'child_id,roll_date' });
       const errorBox=document.querySelector('#rollCallError');
-      if(error){errorBox.textContent=`儲存失敗：${error.message || JSON.stringify(error)}`;errorBox.classList.add('show');console.error(error);return;}
+      try{
+        await callClassApi({ action:'roll_call_set_all_present', classId, date:dateKey });
+      }catch(error){errorBox.textContent=`儲存失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
       errorBox.classList.remove('show');
       kids.forEach(child=>rollCallToday.set(child.id, '全到'));
       drawRollCallList();
@@ -1774,6 +1739,16 @@
     const ALL_SYMPTOM_CONFIGS = { ...SYMPTOM_DETAIL_CONFIG, '指甲': NAIL_DETAIL_CONFIG, '眼睛': EYE_DETAIL_CONFIG };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
+    async function callClassApi(body){
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/class-api`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+        body: JSON.stringify({ ...body, idToken: liff.getIDToken() }),
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
+      return data;
+    }
     async function callTeacherAuth(body){
       const res = await fetch(`${SUPABASE_URL}/functions/v1/teacher-auth`, {
         method: 'POST',
@@ -2034,16 +2009,15 @@
       if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
       if(!incidentType){errorBox.textContent='請選擇事件類型。';errorBox.classList.add('show');return;}
       if(!occurredAt){errorBox.textContent='請選擇發生時間。';errorBox.classList.add('show');return;}
-      const { error } = await sb.from('incident_reports').insert({
-        child_id: childId,
-        teacher_id: currentTeacher.id,
-        incident_type: incidentType,
-        occurred_at: new Date(occurredAt).toISOString(),
-        description: document.querySelector('#incidentDescription').value || null,
-        handling: document.querySelector('#incidentHandling').value || null,
-        parent_notified: document.querySelector('#incidentParentNotified').checked,
-      });
-      if(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      try{
+        await callClassApi({ action:'incident_create', childId, incident: {
+          incident_type: incidentType,
+          occurred_at: new Date(occurredAt).toISOString(),
+          description: document.querySelector('#incidentDescription').value || null,
+          handling: document.querySelector('#incidentHandling').value || null,
+          parent_notified: document.querySelector('#incidentParentNotified').checked,
+        }});
+      }catch(error){errorBox.textContent='送出失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent='已送出事件通報。';
       successBox.classList.add('show');
       document.querySelector('#incidentForm').reset();
