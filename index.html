@@ -1994,7 +1994,7 @@
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="temp-slot-label" data-slot="${slot}" style="font-weight:700;font-size:15px;flex:none;cursor:pointer;">${label}</span>
+            <span class="temp-slot-label" data-slot="${slot}" style="background:${TEMP_SLOT_COLORS[slot].bg};color:${TEMP_SLOT_COLORS[slot].text};font-weight:700;font-size:15px;padding:3px 10px;border-radius:10px;flex:none;cursor:pointer;">${label}</span>
             <span class="temp-slot-child" data-slot="${slot}" style="background:${TEMP_SLOT_COLORS[slot].bg};color:${TEMP_SLOT_COLORS[slot].text};font-size:13px;font-weight:700;padding:3px 10px;border-radius:10px;flex:none;">尚未選擇孩子</span>
             <button type="button" class="secondary temp-add-row-btn" data-slot="${slot}" style="width:auto;margin:0;padding:4px 12px;font-size:13px;flex:none;">+ 新增</button>
             <span class="temp-first-row-meta" data-slot="${slot}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></span>
