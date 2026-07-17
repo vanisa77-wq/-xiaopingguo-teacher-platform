@@ -1985,10 +1985,12 @@
       </div>`;
     }
     let tempSlotCollapsed = { morning:false, noon:false, afternoon:false };
-    let currentTempActiveSlot = 'morning'; // 目前正在記錄的時段，只有這個時段選新孩子時才會自動套用預設值並存檔
+    function getActiveTempSlot(){
+      const open=TEMP_SLOTS.find(([slot])=>!tempSlotCollapsed[slot]);
+      return open ? open[0] : 'afternoon';
+    }
     function renderTempRows(){
       tempSlotCollapsed = { morning:false, noon:false, afternoon:false };
-      currentTempActiveSlot = 'morning';
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -2017,7 +2019,7 @@
     function setTempSlotCollapsed(slot, collapsed){
       tempSlotCollapsed[slot]=collapsed;
       applyTempSlotCollapse(slot);
-      if(!collapsed && currentTempActiveSlot!==slot){ currentTempActiveSlot=slot; refreshTempChildGrid(); }
+      refreshTempChildGrid();
     }
     function updateTempRowDisplay(slot, row){
       const display=document.querySelector(`.temp-display[data-row-id="${row.uid}"]`);
@@ -2066,7 +2068,7 @@
         } else {
           const row=blankTempRow(slot);
           tempRows[slot]=[row];
-          if(slot===currentTempActiveSlot) freshDefaultRows.push([slot,row]);
+          if(slot===getActiveTempSlot()) freshDefaultRows.push([slot,row]);
         }
       });
       freshDefaultRows.forEach(([slot,row])=>saveTempRow(slot,row));
@@ -2090,13 +2092,14 @@
     }
     const TEMP_SLOT_CHIP_CLASS = { morning:'has-temp-recorded-morning', noon:'has-temp-recorded-noon', afternoon:'has-temp-recorded-afternoon' };
     function refreshTempChildGrid(){
+      const activeSlot=getActiveTempSlot();
       document.querySelectorAll('#tempChildGrid .rollcall-chip').forEach(chip=>{
         const childId=chip.dataset.childId;
         const record=contactBookRecords.find(r=>r.child_id===childId);
-        const list = record && record.temps && record.temps[currentTempActiveSlot];
+        const list = record && record.temps && record.temps[activeSlot];
         const hasAny = Array.isArray(list) && list.length>0;
         Object.values(TEMP_SLOT_CHIP_CLASS).forEach(c=>chip.classList.remove(c));
-        if(hasAny) chip.classList.add(TEMP_SLOT_CHIP_CLASS[currentTempActiveSlot]);
+        if(hasAny) chip.classList.add(TEMP_SLOT_CHIP_CLASS[activeSlot]);
         chip.classList.toggle('has-hightemp', hasAny && list.some(e=>Number(e.temp)>=37.5));
       });
     }
@@ -2125,7 +2128,6 @@
       }
       updateTempRowDisplay(slot, row);
       updateTempSummary(sortedKidsForClass(classId));
-      currentTempActiveSlot=slot;
       if(slot==='noon'){ setTempSlotCollapsed('morning', true); }
       else if(slot==='afternoon'){ setTempSlotCollapsed('morning', true); setTempSlotCollapsed('noon', true); }
     }
