@@ -178,7 +178,10 @@
         <p>第一次使用請完成一次綁定，以後開啟會自動顯示您的姓名。</p>
         <label for="teacherSelect">選擇本人姓名</label>
         <select id="teacherSelect"><option value="">請選擇姓名</option></select>
+        <label for="teacherBindingCode">綁定碼（向主任索取）</label>
+        <input id="teacherBindingCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位數字" style="width:100%;border:1px solid #dfe4d9;border-radius:10px;padding:10px;font-size:16px;margin-bottom:12px;letter-spacing:2px;" />
         <button id="confirmBinding" class="primary" type="button">確認綁定</button>
+        <div id="bindingError" class="error-box"></div>
       </div>
     </div>
   </div>
@@ -731,12 +734,11 @@
     const teacherSelect = document.querySelector('#teacherSelect');
 
     async function loadActiveTeachers() {
-      const { data, error } = await sb
-        .from('teachers')
-        .select('id, teacher_code, name, is_active, hire_date')
-        .eq('is_active', true)
-        .order('name');
-      if (error) { console.error('讀取老師名單失敗：', error); return; }
+      let data;
+      try{
+        const result = await callTeacherAuth({ action: 'list_for_binding' });
+        data = result.teachers;
+      }catch(error){ console.error('讀取老師名單失敗：', error); return; }
       activeTeachers = data || [];
       teacherSelect.innerHTML = '<option value="">請選擇姓名</option>' +
         activeTeachers.map(teacher => `<option value="${teacher.id}">${teacher.name}老師</option>`).join('');
@@ -1002,22 +1004,32 @@
       const message=document.querySelector('#identityMessage');
       const bindingPanel=document.querySelector('#bindingPanel');
       try{
-        await Promise.all([correctDateFromServer(), loadActiveTeachers(), loadChildrenAndClasses()]);
         await liff.init({liffId:LIFF_ID});
         if(!liff.isLoggedIn()){liff.login({redirectUri:window.location.href});return;}
+        await Promise.all([correctDateFromServer(), loadActiveTeachers(), loadChildrenAndClasses()]);
         const profile=await liff.getProfile();
-        const { data: boundRow } = await sb.from('teachers').select('id, teacher_code, name, hire_date').eq('line_user_id', profile.userId).eq('is_active', true).maybeSingle();
-        if(boundRow){applyTeacher(boundRow);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary();return;}
+        const who = await callTeacherAuth({ action:'whoami' });
+        if(who.bound){applyTeacher(who.teacher);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary();return;}
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
         bindingPanel.hidden=false;
         document.querySelector('#confirmBinding').onclick=async ()=>{
+          const bindingError=document.querySelector('#bindingError');
+          bindingError.classList.remove('show');
           const selected=activeTeachers.find(item=>item.id===teacherSelect.value);
+          const code=document.querySelector('#teacherBindingCode').value.trim();
           if(!selected){alert('請先選擇您的姓名。');return;}
+          if(!code){alert('請輸入主任給您的綁定碼。');return;}
           if(!confirm(`確定綁定為「${selected.name}老師」嗎？`))return;
-          const { error } = await sb.from('teachers').update({ line_user_id: profile.userId }).eq('id', selected.id);
-          if(error){alert('綁定失敗，請確認網路連線後再試一次。');console.error(error);return;}
-          applyTeacher(selected);
+          try{
+            await callTeacherAuth({ action:'bind', teacherId:selected.id, bindingCode:code });
+          }catch(error){
+            bindingError.textContent=error.message;
+            bindingError.classList.add('show');
+            return;
+          }
+          const who2 = await callTeacherAuth({ action:'whoami' });
+          applyTeacher(who2.teacher);
           gate.classList.add('hidden');
           applyRequestedView();
           maybeSendDailyLeaveSummary();
@@ -1760,6 +1772,16 @@
     const ALL_SYMPTOM_CONFIGS = { ...SYMPTOM_DETAIL_CONFIG, '指甲': NAIL_DETAIL_CONFIG, '眼睛': EYE_DETAIL_CONFIG };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
+    async function callTeacherAuth(body){
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/teacher-auth`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+        body: JSON.stringify({ ...body, idToken: liff.getIDToken() }),
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
+      return data;
+    }
     async function callContactBook(body){
       const res = await fetch(`${SUPABASE_URL}/functions/v1/contact-book`, {
         method: 'POST',
