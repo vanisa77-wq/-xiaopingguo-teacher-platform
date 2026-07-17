@@ -460,7 +460,7 @@
         </div>
         <div class="card">
           <h2>體溫記錄</h2>
-          <p class="sub">先點孩子，再點時間與額溫後按「+ 新增這筆」；同一時段可重複量測、多次新增。體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
+          <p class="sub">先點孩子，再點時間與額溫即自動存檔；若同一時段需要多量幾次，按時段旁的「+ 新增」即可再填一筆。體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
           <div id="tempChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
           <p class="sub" id="tempSelectedChildLabel" style="margin:12px 0 4px;">尚未選擇孩子</p>
           <div id="tempRows"></div>
@@ -1935,120 +1935,144 @@
     const TEMP_MINUTE_OPTIONS = ['00','15','30','45'];
     const TEMP_WHOLE_OPTIONS = ['36','37','38','39','40'];
     const TEMP_DECIMAL_OPTIONS = ['.1','.2','.3','.4','.5','.6','.7','.8','.9'];
-    let tempPickState = {}; // slot -> { hour, minute, whole, decimal }，用來組出「下一筆」要新增的記錄
-    function resetTempPickState(){
-      tempPickState = { morning:{hour:null,minute:null,whole:null,decimal:null}, noon:{hour:null,minute:null,whole:null,decimal:null}, afternoon:{hour:null,minute:null,whole:null,decimal:null} };
+    let tempRows = {}; // slot -> [{ uid, entryId, hour, minute, whole, decimal }]，每一筆是一列輸入
+    let tempRowUidCounter = 0;
+    function nextTempRowUid(){ return 'r'+(tempRowUidCounter++); }
+    function blankTempRow(){ return { uid:nextTempRowUid(), entryId:null, hour:null, minute:null, whole:null, decimal:null }; }
+    function composeTempTime(row){
+      return (row.hour && row.minute) ? `${String(row.hour).padStart(2,'0')}:${row.minute}` : null;
     }
-    resetTempPickState();
-    function composeTempTime(state){
-      return (state.hour && state.minute) ? `${String(state.hour).padStart(2,'0')}:${state.minute}` : null;
+    function composeTempValue(row){
+      if(!row.whole) return null;
+      return row.decimal ? `${row.whole}${row.decimal}` : row.whole;
     }
-    function composeTempValue(state){
-      if(!state.whole) return null;
-      return state.decimal ? `${state.whole}${state.decimal}` : state.whole;
+    function tempChipRow(slot, rowUid, group, options){
+      return options.map(v=>`<button type="button" class="secondary detail-chip temp-chip" data-slot="${slot}" data-row-id="${rowUid}" data-group="${group}" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`).join('');
     }
-    function tempChipRow(slot, group, options){
-      return options.map(v=>`<button type="button" class="secondary detail-chip temp-chip" data-slot="${slot}" data-group="${group}" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`).join('');
+    function tempRowHtml(slot, row){
+      return `<div class="temp-pick-row" data-slot="${slot}" data-row-id="${row.uid}" style="border-top:1px solid #eee;padding-top:8px;margin-top:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <span class="temp-display" data-row-id="${row.uid}" style="font-weight:700;color:#2b5a99;">尚未選擇</span>
+          <span class="temp-warn" data-row-id="${row.uid}" style="color:#c0392b;font-weight:700;font-size:12px;display:none;">⚠ 體溫偏高，請參照體溫記錄表</span>
+          <button type="button" class="secondary temp-delete-btn" data-slot="${slot}" data-row-id="${row.uid}" style="width:auto;margin:0 0 0 auto;padding:2px 10px;font-size:12px;display:none;">刪除</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
+          ${tempChipRow(slot,row.uid,'hour',TEMP_HOUR_OPTIONS[slot])}
+          <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
+          ${tempChipRow(slot,row.uid,'minute',TEMP_MINUTE_OPTIONS)}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:#69736a;flex:none;">額溫：</span>
+          ${tempChipRow(slot,row.uid,'whole',TEMP_WHOLE_OPTIONS)}
+          <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
+          ${tempChipRow(slot,row.uid,'decimal',TEMP_DECIMAL_OPTIONS)}
+        </div>
+      </div>`;
     }
     function renderTempRows(){
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
-          <div style="font-weight:700;font-size:15px;margin-bottom:4px;">${label}（可記錄多筆）</div>
-          <div class="temp-entry-list" data-slot="${slot}" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px;"></div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-            <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
-            ${tempChipRow(slot,'hour',TEMP_HOUR_OPTIONS[slot])}
-            <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
-            ${tempChipRow(slot,'minute',TEMP_MINUTE_OPTIONS)}
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-weight:700;font-size:15px;">${label}</span>
+            <button type="button" class="secondary temp-add-row-btn" data-slot="${slot}" style="width:auto;margin:0;padding:4px 12px;font-size:13px;">+ 新增</button>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-            <span style="font-size:13px;color:#69736a;flex:none;">額溫：</span>
-            ${tempChipRow(slot,'whole',TEMP_WHOLE_OPTIONS)}
-            <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
-            ${tempChipRow(slot,'decimal',TEMP_DECIMAL_OPTIONS)}
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="temp-display" data-slot="${slot}" style="font-weight:700;color:#2b5a99;">尚未選擇</span>
-            <button type="button" class="secondary temp-add-btn" data-slot="${slot}" style="width:auto;margin:0;padding:6px 14px;">+ 新增這筆</button>
-            <span class="temp-warn" data-slot="${slot}" style="color:#c0392b;font-weight:700;font-size:13px;display:none;">⚠ 體溫偏高，請參照體溫記錄表</span>
-          </div>
+          <div class="temp-row-list" data-slot="${slot}"></div>
         </div>
       `).join('');
     }
-    function updateTempDisplay(slot){
-      const state=tempPickState[slot];
-      const time=composeTempTime(state);
-      const value=composeTempValue(state);
+    function updateTempRowDisplay(slot, row){
+      const time=composeTempTime(row);
+      const value=composeTempValue(row);
       const isHigh = value!==null && Number(value)>=37.5;
       const parts=[];
       if(time) parts.push(time);
       if(value!==null) parts.push(`${value}°C`);
-      const display=document.querySelector(`.temp-display[data-slot="${slot}"]`);
+      const display=document.querySelector(`.temp-display[data-row-id="${row.uid}"]`);
       display.textContent = parts.length ? parts.join('　') : '尚未選擇';
       display.style.color = isHigh ? '#c0392b' : '#2b5a99';
-      document.querySelector(`.temp-warn[data-slot="${slot}"]`).style.display = isHigh ? 'inline' : 'none';
+      document.querySelector(`.temp-warn[data-row-id="${row.uid}"]`).style.display = isHigh ? 'inline' : 'none';
+      document.querySelector(`.temp-delete-btn[data-row-id="${row.uid}"]`).style.display = row.entryId ? 'inline-block' : 'none';
     }
-    function renderTempEntryList(slot, childId){
-      const record=contactBookRecords.find(r=>r.child_id===childId);
-      const list=(record && record.temps && record.temps[slot]) || [];
-      const box=document.querySelector(`.temp-entry-list[data-slot="${slot}"]`);
-      box.innerHTML = list.map(entry=>{
-        const isHigh=Number(entry.temp)>=37.5;
-        return `<div style="display:flex;align-items:center;gap:8px;background:#f6f7f3;border-radius:8px;padding:5px 10px;">
-          <span style="flex:1;min-width:0;${isHigh?'color:#c0392b;font-weight:700;':''}">${entry.time?entry.time+' ':''}${entry.temp}°C</span>
-          <button type="button" class="secondary temp-delete-btn" data-slot="${slot}" data-entry-id="${entry.id}" style="width:auto;margin:0;padding:3px 10px;font-size:12px;">刪除</button>
-        </div>`;
-      }).join('') || '<p class="sub" style="margin:0;">尚無記錄</p>';
-    }
-    function syncTempRows(childId){
-      resetTempPickState();
-      TEMP_SLOTS.forEach(([slot])=>{
-        document.querySelectorAll(`.temp-chip[data-slot="${slot}"]`).forEach(chip=>chip.classList.remove('active'));
-        updateTempDisplay(slot);
-        renderTempEntryList(slot, childId);
+    function renderTempSlotRows(slot){
+      const box=document.querySelector(`.temp-row-list[data-slot="${slot}"]`);
+      box.innerHTML = (tempRows[slot]||[]).map(row=>tempRowHtml(slot,row)).join('');
+      (tempRows[slot]||[]).forEach(row=>{
+        document.querySelectorAll(`.temp-chip[data-row-id="${row.uid}"]`).forEach(chip=>{
+          chip.classList.toggle('active', row[chip.dataset.group]===chip.dataset.value);
+        });
+        updateTempRowDisplay(slot, row);
       });
     }
-    async function addTemp(slot){
-      if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
-      const state=tempPickState[slot];
-      const time=composeTempTime(state);
-      const tempValue=composeTempValue(state);
-      if(tempValue===null){ alert('請先點選額溫。'); return; }
+    function initTempRows(childId){
+      const record=contactBookRecords.find(r=>r.child_id===childId);
+      const temps=(record && record.temps) || {};
+      tempRows={};
+      TEMP_SLOTS.forEach(([slot])=>{
+        const entries=Array.isArray(temps[slot]) ? temps[slot] : [];
+        if(entries.length){
+          tempRows[slot]=entries.map(entry=>{
+            const row=blankTempRow();
+            row.entryId=entry.id;
+            if(entry.time){ const [h,m]=entry.time.split(':'); row.hour=String(Number(h)); row.minute=m; }
+            if(entry.temp!=null){ const [w,d]=Number(entry.temp).toFixed(1).split('.'); row.whole=w; row.decimal = d && d!=='0' ? `.${d}` : null; }
+            return row;
+          });
+        } else {
+          tempRows[slot]=[blankTempRow()];
+        }
+      });
+    }
+    function syncTempRows(childId){
+      initTempRows(childId);
+      TEMP_SLOTS.forEach(([slot])=>renderTempSlotRows(slot));
+    }
+    function applyTempSaveResult(slot, entryId, time, tempValue, highFlag){
+      let existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+      if(!existingRecord){ existingRecord={ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, temps:{} }; contactBookRecords.push(existingRecord); }
+      if(!existingRecord.temps) existingRecord.temps={};
+      const list = Array.isArray(existingRecord.temps[slot]) ? existingRecord.temps[slot] : [];
+      const idx=list.findIndex(e=>e.id===entryId);
+      const entry={ id:entryId, time, temp:Number(tempValue) };
+      if(idx===-1) list.push(entry); else list[idx]=entry;
+      existingRecord.temps[slot]=list;
+      existingRecord.temps.high_flag=highFlag;
+      const kidChip=document.querySelector(`#tempChildGrid .rollcall-chip[data-child-id="${selectedContactBookChildId}"]`);
+      if(kidChip) kidChip.classList.toggle('has-hightemp', highFlag);
+    }
+    async function saveTempRow(slot, row){
+      const time=composeTempTime(row);
+      const tempValue=composeTempValue(row);
+      if(tempValue===null || !selectedContactBookChildId) return;
       const classId=document.querySelector('#contactBookClassSelect').value;
       const errorBox=document.querySelector('#tempError');
       errorBox.classList.remove('show');
-      let result;
       try{
-        result = await callContactBook({ action:'add_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, time, temp: tempValue });
+        if(row.entryId){
+          const result = await callContactBook({ action:'update_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, entryId:row.entryId, time, temp:tempValue });
+          applyTempSaveResult(slot, row.entryId, time, tempValue, result.highFlag);
+        } else {
+          const result = await callContactBook({ action:'add_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, time, temp:tempValue });
+          row.entryId = result.entry.id;
+          applyTempSaveResult(slot, row.entryId, time, tempValue, result.highFlag);
+        }
       }catch(error){
         console.error('體溫記錄失敗：',error);
         errorBox.textContent=`記錄失敗：${error.message}`;
         errorBox.classList.add('show');
         return;
       }
-      const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
-      const temps = existingRecord ? { ...(existingRecord.temps||{}) } : {};
-      const list = Array.isArray(temps[slot]) ? [...temps[slot]] : [];
-      list.push(result.entry);
-      temps[slot]=list;
-      temps.high_flag = result.highFlag;
-      if(existingRecord){ existingRecord.temps=temps; } else { contactBookRecords.push({ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, temps }); }
-      document.querySelectorAll(`.temp-chip[data-slot="${slot}"]`).forEach(chip=>chip.classList.remove('active'));
-      tempPickState[slot] = { hour:null, minute:null, whole:null, decimal:null };
-      updateTempDisplay(slot);
-      renderTempEntryList(slot, selectedContactBookChildId);
-      const kidChip=document.querySelector(`#tempChildGrid .rollcall-chip[data-child-id="${selectedContactBookChildId}"]`);
-      if(kidChip) kidChip.classList.toggle('has-hightemp', temps.high_flag);
+      updateTempRowDisplay(slot, row);
       updateTempSummary(sortedKidsForClass(classId));
     }
-    async function deleteTemp(slot, entryId){
-      if(!selectedContactBookChildId) return;
+    async function deleteTempRow(slot, row){
+      if(!row.entryId || !selectedContactBookChildId) return;
       const classId=document.querySelector('#contactBookClassSelect').value;
       const errorBox=document.querySelector('#tempError');
       errorBox.classList.remove('show');
       let result;
       try{
-        result = await callContactBook({ action:'delete_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, entryId });
+        result = await callContactBook({ action:'delete_temp', classId, childId:selectedContactBookChildId, date:dateKey, slot, entryId:row.entryId });
       }catch(error){
         console.error('刪除失敗：',error);
         errorBox.textContent=`刪除失敗：${error.message}`;
@@ -2057,10 +2081,12 @@
       }
       const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
       if(existingRecord && existingRecord.temps){
-        existingRecord.temps[slot] = (existingRecord.temps[slot]||[]).filter(e=>e.id!==entryId);
+        existingRecord.temps[slot] = (existingRecord.temps[slot]||[]).filter(e=>e.id!==row.entryId);
         existingRecord.temps.high_flag = result.highFlag;
       }
-      renderTempEntryList(slot, selectedContactBookChildId);
+      tempRows[slot] = tempRows[slot].filter(r=>r.uid!==row.uid);
+      if(!tempRows[slot].length){ tempRows[slot]=[blankTempRow()]; }
+      renderTempSlotRows(slot);
       const kidChip=document.querySelector(`#tempChildGrid .rollcall-chip[data-child-id="${selectedContactBookChildId}"]`);
       if(kidChip) kidChip.classList.toggle('has-hightemp', result.highFlag);
       updateTempSummary(sortedKidsForClass(classId));
@@ -2098,18 +2124,31 @@
       const chip=e.target.closest('.temp-chip');
       if(chip){
         if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
-        const slot=chip.dataset.slot, group=chip.dataset.group, value=chip.dataset.value;
-        const state=tempPickState[slot];
+        const slot=chip.dataset.slot, rowUid=chip.dataset.rowId, group=chip.dataset.group, value=chip.dataset.value;
+        const row=(tempRows[slot]||[]).find(r=>r.uid===rowUid);
+        if(!row) return;
         const wasActive=chip.classList.contains('active');
-        document.querySelectorAll(`.temp-chip[data-slot="${slot}"][data-group="${group}"]`).forEach(c=>c.classList.remove('active'));
-        if(wasActive){ state[group]=null; } else { chip.classList.add('active'); state[group]=value; }
-        updateTempDisplay(slot);
+        document.querySelectorAll(`.temp-chip[data-row-id="${rowUid}"][data-group="${group}"]`).forEach(c=>c.classList.remove('active'));
+        if(wasActive){ row[group]=null; } else { chip.classList.add('active'); row[group]=value; }
+        updateTempRowDisplay(slot, row);
+        saveTempRow(slot, row);
         return;
       }
-      const addBtn=e.target.closest('.temp-add-btn');
-      if(addBtn){ addTemp(addBtn.dataset.slot); return; }
+      const addRowBtn=e.target.closest('.temp-add-row-btn');
+      if(addRowBtn){
+        const slot=addRowBtn.dataset.slot;
+        tempRows[slot]=tempRows[slot]||[];
+        tempRows[slot].push(blankTempRow());
+        renderTempSlotRows(slot);
+        return;
+      }
       const deleteBtn=e.target.closest('.temp-delete-btn');
-      if(deleteBtn){ deleteTemp(deleteBtn.dataset.slot, deleteBtn.dataset.entryId); return; }
+      if(deleteBtn){
+        const slot=deleteBtn.dataset.slot, rowUid=deleteBtn.dataset.rowId;
+        const row=(tempRows[slot]||[]).find(r=>r.uid===rowUid);
+        if(row) deleteTempRow(slot, row);
+        return;
+      }
     });
     async function saveDetailSymptom(symptom){
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }

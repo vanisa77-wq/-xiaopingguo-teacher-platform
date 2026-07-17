@@ -115,6 +115,20 @@ Deno.serve(async (req) => {
       return json({ ok: true, entry, highFlag: saved.high_flag });
     }
 
+    if (action === "update_temp") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, temps").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const temps = { ...(existing?.temps || {}) };
+      const list = Array.isArray(temps[slot]) ? [...temps[slot]] : [];
+      const idx = list.findIndex((e: any) => e.id === entryId);
+      if (idx === -1) throw new Error("找不到這筆記錄");
+      list[idx] = { ...list[idx], time: time || null, temp: Number(temp) };
+      temps[slot] = list;
+      const saved = await saveTemps(temps);
+      return json({ ok: true, highFlag: saved.high_flag });
+    }
+
     if (action === "delete_temp") {
       await assertTeacherOwnsClass(classId);
       const { data: existing } = await supabase.from("daily_records")
