@@ -837,14 +837,12 @@
     // 打卡狀態一律以資料庫今天的實際紀錄為準，不再依賴手機本機暫存資料
     // （避免換裝置、清快取後對不上，或反過來被本機舊資料卡住無法重新打卡）
     async function loadTodayAttendanceFromServer(teacherId){
-      const { data, error } = await sb.from('attendance_records')
-        .select('clock_type, clock_time')
-        .eq('teacher_id', teacherId)
-        .eq('work_date', dateKey)
-        .order('clock_time');
-      if(error){ console.error('讀取今日打卡紀錄失敗：',error); return; }
+      let result;
+      try{
+        result = await callTeacherSelfApi({ action:'attendance_get_today', date:dateKey });
+      }catch(error){ console.error('讀取今日打卡紀錄失敗：',error); return; }
       attendance.clockIn=''; attendance.clockOut=''; attendance.clockInAt=null; attendance.clockOutAt=null;
-      (data||[]).forEach(r=>{
+      (result.records||[]).forEach(r=>{
         const time=toROCTimeOnly(r.clock_time);
         if(r.clock_type==='clock_in'){ attendance.clockIn=time; attendance.clockInAt=r.clock_time; }
         else { attendance.clockOut=time; attendance.clockOutAt=r.clock_time; }
@@ -1052,16 +1050,9 @@
     document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
 
     async function submitHealthReportToSupabase(reportData){
-      const { error } = await sb.from('health_reports').insert({
-        teacher_id: currentTeacher.id,
-        report_date: dateKey,
-        temperature: Number(reportData.temperature),
-        condition: reportData.status === '正常' ? 'normal' : 'symptomatic',
-        symptoms: reportData.symptoms || [],
-        medical_status: reportData.treatment === '已就診服藥中' ? 'treated' : (reportData.treatment === '尚未就診' ? 'not_seen' : null),
-        note: reportData.note || '',
-      });
-      if (error) console.error('健康回報寫入 Supabase 失敗（本機仍有留存）：', error);
+      try{
+        await callTeacherSelfApi({ action:'health_report_submit', date:dateKey, report: reportData });
+      }catch(error){ console.error('健康回報寫入 Supabase 失敗（本機仍有留存）：', error); }
     }
 
     document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();if(!currentTeacher)return;const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}const statusInput=document.querySelector('input[name="status"]:checked');if(!statusInput){alert('請選擇身體狀況。');return;}const status=statusInput.value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:`${currentTeacher.name}老師`,teacherCode:currentTeacher.teacher_code,temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem(healthKey,JSON.stringify(report));submitHealthReportToSupabase(report);document.querySelector('#todayBadge').textContent='已完成回報';const message=`已於 ${report.time} 完成今日回報。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');});
@@ -1094,13 +1085,9 @@
       drawAttendance();
     }
     async function submitAttendanceToSupabase(clockType){
-      // 只負責寫入，不用 .select().single() 立刻讀回，避免讀回權限的細節問題連帶讓寫入被誤判失敗
-      const { error } = await sb.from('attendance_records').insert({
-        teacher_id: currentTeacher.id,
-        work_date: dateKey,
-        clock_type: clockType,
-      });
-      if (error) { console.error('打卡寫入 Supabase 失敗：', error); updateLocationMessage(`打卡失敗：${error.message || JSON.stringify(error)}`,'denied'); return false; }
+      try{
+        await callTeacherSelfApi({ action:'attendance_clock', date:dateKey, clockType });
+      }catch(error){ console.error('打卡寫入 Supabase 失敗：', error); updateLocationMessage(`打卡失敗：${error.message}`,'denied'); return false; }
       return true;
     }
     function updateLocationMessage(message,state){
@@ -1157,20 +1144,9 @@
       const oldAt = clockType==='clock_in' ? attendance.clockInAt : attendance.clockOutAt;
       const reason = await customPrompt(`確定要清除原本的「${label}打卡」重新打卡嗎？請填寫原因（例如：誤按）：`, '');
       if(reason===null) return;
-      const { error: delError } = await sb.from('attendance_records')
-        .delete()
-        .eq('teacher_id', currentTeacher.id)
-        .eq('work_date', dateKey)
-        .eq('clock_type', clockType);
-      if(delError){ alert('修正失敗，請確認網路連線後再試一次。'); console.error(delError); return; }
-      const { error: logError } = await sb.from('attendance_corrections').insert({
-        teacher_id: currentTeacher.id,
-        work_date: dateKey,
-        clock_type: clockType,
-        old_clock_time: oldAt,
-        reason: reason.trim() || '（未填寫原因）',
-      });
-      if(logError) console.error('寫入打卡修正紀錄失敗：',logError);
+      try{
+        await callTeacherSelfApi({ action:'attendance_reset', date:dateKey, clockType, reason: reason.trim() || '（未填寫原因）' });
+      }catch(delError){ alert('修正失敗，請確認網路連線後再試一次。'); console.error(delError); return; }
       await loadTodayAttendanceFromServer(currentTeacher.id);
       saveAttendance(`已清除原本的${label}打卡紀錄，請重新按「${label}打卡」。`);
     }
@@ -1739,6 +1715,16 @@
     const ALL_SYMPTOM_CONFIGS = { ...SYMPTOM_DETAIL_CONFIG, '指甲': NAIL_DETAIL_CONFIG, '眼睛': EYE_DETAIL_CONFIG };
     let contactBookRecords = []; // [{child_id, symptoms:{good,checked}}]
     let selectedContactBookChildId = null;
+    async function callTeacherSelfApi(body){
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/teacher-self-api`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+        body: JSON.stringify({ ...body, idToken: liff.getIDToken() }),
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
+      return data;
+    }
     async function callClassApi(body){
       const res = await fetch(`${SUPABASE_URL}/functions/v1/class-api`, {
         method: 'POST',
