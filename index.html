@@ -1933,7 +1933,7 @@
     const TEMP_SLOTS = [['morning','早上'],['noon','中午'],['afternoon','下午']];
     const TEMP_HOUR_OPTIONS = { morning:['7','8','9','10'], noon:['11','12','13','14'], afternoon:['15','16','17','18'] };
     const TEMP_MINUTE_OPTIONS = ['00','15','30','45'];
-    const TEMP_WHOLE_OPTIONS = ['36','37','38'];
+    const TEMP_WHOLE_OPTIONS = ['36','37','38','39','40'];
     const TEMP_DECIMAL_OPTIONS = ['.1','.2','.3','.4','.5','.6','.7','.8','.9'];
     let tempPickState = {}; // slot -> { hour, minute, whole, decimal }
     function resetTempPickState(){
@@ -2039,22 +2039,25 @@
     }
     function updateTempSummary(kids){
       const box=document.querySelector('#tempSummary');
-      const lines=kids.map((child,index)=>{
+      const blocks=kids.map((child,index)=>{
         const record=contactBookRecords.find(r=>r.child_id===child.id);
         const temps=record && record.temps;
-        if(!temps) return null;
-        const display=TEMP_SLOTS.map(([slot,label])=>{
+        if(!temps || !TEMP_SLOTS.some(([slot])=>temps[slot])) return null;
+        const [firstSlot, ...restSlots] = TEMP_SLOTS;
+        const slotText=([slot,label])=>{
           const entry=temps[slot];
-          if(!entry) return null;
-          const isHigh=Number(entry.temp)>=37.5;
-          const text=`${label}${entry.time?entry.time+' ':''}${entry.temp}°C`;
-          return isHigh ? `<span style="color:#c0392b;">${text}</span>` : text;
-        }).filter(Boolean).join('／');
-        if(!display) return null;
-        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${display}</span></div>`;
+          return entry ? `${label}${entry.time?entry.time+' ':''}${entry.temp}°C` : label;
+        };
+        const slotStyle=([slot])=>{
+          const entry=temps[slot];
+          return entry && Number(entry.temp)>=37.5 ? 'color:#c0392b;' : '';
+        };
+        const firstLine=`<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;${slotStyle(firstSlot)}">${slotText(firstSlot)}</span></div>`;
+        const restLines=restSlots.map(s=>`<div style="padding-left:24px;${slotStyle(s)}">${slotText(s)}</div>`).join('');
+        return firstLine+restLines;
       }).filter(Boolean);
-      if(lines.length){
-        box.innerHTML = `<b>今日體溫記錄</b>${lines.join('')}`;
+      if(blocks.length){
+        box.innerHTML = `<b>今日體溫記錄</b>${blocks.join('')}`;
         box.classList.add('show');
       } else {
         box.classList.remove('show');
