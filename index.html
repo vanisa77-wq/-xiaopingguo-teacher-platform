@@ -1976,6 +1976,7 @@
         ${tempRowChipsHtml(slot, row)}
       </div>`;
     }
+    let tempSlotCollapsed = { morning:false, noon:false, afternoon:false };
     function renderTempRows(){
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
@@ -1984,12 +1985,27 @@
             <span class="temp-slot-child" data-slot="${slot}" style="color:#69736a;font-size:13px;flex:none;">尚未選擇孩子</span>
             <button type="button" class="secondary temp-add-row-btn" data-slot="${slot}" style="width:auto;margin:0;padding:4px 12px;font-size:13px;flex:none;">+ 新增</button>
             <span class="temp-first-row-meta" data-slot="${slot}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></span>
+            <button type="button" class="secondary temp-collapse-btn" data-slot="${slot}" style="width:auto;margin:0 0 0 auto;padding:4px 12px;font-size:13px;flex:none;">收合</button>
           </div>
-          <div class="temp-first-row-chips" data-slot="${slot}"></div>
-          <div class="temp-row-list" data-slot="${slot}"></div>
-          <div class="temp-slot-summary success" data-slot="${slot}" style="background:#eef4e4;color:#69736a;font-size:15px;font-weight:700;line-height:1.7;margin-top:10px;"></div>
+          <div class="temp-slot-body" data-slot="${slot}">
+            <div class="temp-first-row-chips" data-slot="${slot}"></div>
+            <div class="temp-row-list" data-slot="${slot}"></div>
+            <div class="temp-slot-summary success" data-slot="${slot}" style="background:#eef4e4;color:#69736a;font-size:15px;font-weight:700;line-height:1.7;margin-top:10px;"></div>
+          </div>
         </div>
       `).join('');
+      TEMP_SLOTS.forEach(([slot])=>applyTempSlotCollapse(slot));
+    }
+    function applyTempSlotCollapse(slot){
+      const collapsed=tempSlotCollapsed[slot];
+      const body=document.querySelector(`.temp-slot-body[data-slot="${slot}"]`);
+      if(body) body.style.display = collapsed ? 'none' : '';
+      const btn=document.querySelector(`.temp-collapse-btn[data-slot="${slot}"]`);
+      if(btn) btn.textContent = collapsed ? '展開' : '收合';
+    }
+    function setTempSlotCollapsed(slot, collapsed){
+      tempSlotCollapsed[slot]=collapsed;
+      applyTempSlotCollapse(slot);
     }
     function updateTempRowDisplay(slot, row){
       const time=composeTempTime(row);
@@ -2085,6 +2101,8 @@
       }
       updateTempRowDisplay(slot, row);
       updateTempSummary(sortedKidsForClass(classId));
+      if(slot==='noon'){ setTempSlotCollapsed('morning', true); }
+      else if(slot==='afternoon'){ setTempSlotCollapsed('morning', true); setTempSlotCollapsed('noon', true); }
     }
     async function deleteTempRow(slot, row){
       if(!row.entryId || !selectedContactBookChildId) return;
@@ -2160,6 +2178,12 @@
         const slot=deleteBtn.dataset.slot, rowUid=deleteBtn.dataset.rowId;
         const row=(tempRows[slot]||[]).find(r=>r.uid===rowUid);
         if(row) deleteTempRow(slot, row);
+        return;
+      }
+      const collapseBtn=e.target.closest('.temp-collapse-btn');
+      if(collapseBtn){
+        const slot=collapseBtn.dataset.slot;
+        setTempSlotCollapsed(slot, !tempSlotCollapsed[slot]);
         return;
       }
     });
