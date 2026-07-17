@@ -5,7 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const LIFF_CHANNEL_ID = "2010502859-Lw8Btj2R";
+const LIFF_CHANNEL_ID = "2010502859"; // LINE Login 頻道 ID，是 LIFF_ID（2010502859-Lw8Btj2R）「-」前面那段數字，驗證 id_token 的 aud 要用純頻道 ID，不能用完整 LIFF_ID
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -22,9 +22,8 @@ async function verifyLineIdToken(idToken: string): Promise<string> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ id_token: idToken, client_id: LIFF_CHANNEL_ID }),
   });
-  if (!res.ok) throw new Error("LINE 登入驗證失敗，請重新整理頁面");
-  const data = await res.json();
-  if (!data.sub) throw new Error("LINE 登入驗證失敗，請重新整理頁面");
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok || !data.sub) throw new Error(`LINE 登入驗證失敗（${data.error || res.status}：${data.error_description || "請重新整理頁面"}）`);
   return data.sub as string;
 }
 
@@ -46,7 +45,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "list_for_binding") {
-      const { data, error } = await supabase.from("teachers").select("id, name").eq("is_active", true).order("name");
+      const { data, error } = await supabase.from("teachers").select("id, name, teacher_code").eq("is_active", true).order("name");
       if (error) throw error;
       return json({ ok: true, teachers: data || [] });
     }

@@ -374,10 +374,14 @@
             <option value="病假">病假</option>
             <option value="其他">其他</option>
           </select>
-          <label for="childLeaveStart">開始日期 <span class="required">＊</span></label>
-          <input id="childLeaveStart" type="date" required />
-          <label for="childLeaveEnd">結束日期 <span class="required">＊</span></label>
-          <input id="childLeaveEnd" type="date" required />
+          <label>請假日期 <span class="required">＊</span></label>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;">
+            <button type="button" id="childLeaveFormCalPrev" class="secondary" style="width:auto;padding:8px 14px;margin:0;">‹上個月</button>
+            <span id="childLeaveFormCalMonthLabel" style="font-weight:700;"></span>
+            <button type="button" id="childLeaveFormCalNext" class="secondary" style="width:auto;padding:8px 14px;margin:0;">下個月›</button>
+          </div>
+          <div id="childLeaveFormCalendarGrid" class="leave-calendar"></div>
+          <p class="sub" id="childLeaveFormSelectedRange" style="margin-top:8px;">尚未選擇日期</p>
           <label for="childLeaveReason">事由（選填）</label>
           <textarea id="childLeaveReason"></textarea>
           <button class="primary" type="submit">登記請假</button>
@@ -831,6 +835,7 @@
       loadMyApprovedUnshared();
       drawChildDropdowns();
       drawLeaveFormCalendar();
+      drawChildLeaveFormCalendar();
       loadHandovers();
       loadChildLeaveBoard();
       loadLeaveBoard();
@@ -1370,8 +1375,8 @@
       errorBox.classList.remove('show'); successBox.classList.remove('show');
       const childId=document.querySelector('#childLeaveChild').value;
       const leaveType=document.querySelector('#childLeaveType').value;
-      const startDate=document.querySelector('#childLeaveStart').value;
-      const endDate=document.querySelector('#childLeaveEnd').value;
+      const startDate=childLeaveRangeStart;
+      const endDate=childLeaveRangeEnd || childLeaveRangeStart;
       const reason=document.querySelector('#childLeaveReason').value;
       if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
       if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
@@ -1394,7 +1399,67 @@
         successBox.textContent='已登記幼兒請假，但發送到群組失敗，請通知主任確認。';
       }
       document.querySelector('#childLeaveForm').reset();
+      childLeaveRangeStart=null; childLeaveRangeEnd=null;
+      drawChildLeaveFormCalendar();
       loadChildLeaveBoard();
+    });
+    let childLeaveFormCalYear = today.getFullYear();
+    let childLeaveFormCalMonth = today.getMonth()+1; // 1-12
+    let childLeaveRangeStart = null; // 'YYYY-MM-DD'
+    let childLeaveRangeEnd = null;
+    function drawChildLeaveFormCalendar(){
+      const daysInMonth = new Date(childLeaveFormCalYear, childLeaveFormCalMonth, 0).getDate();
+      document.querySelector('#childLeaveFormCalMonthLabel').textContent = `${childLeaveFormCalYear-1911}年${childLeaveFormCalMonth}月`;
+      const firstWeekday=new Date(childLeaveFormCalYear, childLeaveFormCalMonth-1, 1).getDay();
+      const todayKey=dateKey;
+      const monthHolidays=HOLIDAYS_BY_MONTH[`${childLeaveFormCalYear}-${String(childLeaveFormCalMonth).padStart(2,'0')}`]||[];
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
+      for(let i=0;i<firstWeekday;i++) html+='<div class="leave-pick-day empty"></div>';
+      for(let d=1; d<=daysInMonth; d++){
+        const dk=`${childLeaveFormCalYear}-${String(childLeaveFormCalMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const isHoliday=monthHolidays.includes(dk);
+        const closureLabel=CLOSURE_LABELS[dk];
+        const isSelected = dk===childLeaveRangeStart || dk===childLeaveRangeEnd;
+        const isInRange = childLeaveRangeStart && childLeaveRangeEnd && dk>childLeaveRangeStart && dk<childLeaveRangeEnd;
+        const cls=['leave-pick-day'];
+        if(dk===todayKey) cls.push('today');
+        if(isHoliday) cls.push('holiday');
+        if(closureLabel) cls.push('closure');
+        if(isSelected) cls.push('selected');
+        if(isInRange) cls.push('in-range');
+        html+=`<div class="${cls.join(' ')}" data-date="${dk}">${d}${closureLabel?`<span class="closure-label">${closureLabel}</span>`:''}</div>`;
+      }
+      document.querySelector('#childLeaveFormCalendarGrid').innerHTML=html;
+      const rangeLabel=document.querySelector('#childLeaveFormSelectedRange');
+      if(childLeaveRangeStart && childLeaveRangeEnd){
+        rangeLabel.textContent = childLeaveRangeStart===childLeaveRangeEnd ? `已選擇：${toROC(childLeaveRangeStart)}` : `已選擇：${toROC(childLeaveRangeStart)} ～ ${toROC(childLeaveRangeEnd)}`;
+      } else if(childLeaveRangeStart){
+        rangeLabel.textContent = `已選擇開始日期：${toROC(childLeaveRangeStart)}，請再點一次結束日期（單日請再點同一天）`;
+      } else {
+        rangeLabel.textContent = '尚未選擇日期';
+      }
+    }
+    document.querySelector('#childLeaveFormCalPrev').addEventListener('click', ()=>{
+      childLeaveFormCalMonth--; if(childLeaveFormCalMonth<1){childLeaveFormCalMonth=12;childLeaveFormCalYear--;}
+      drawChildLeaveFormCalendar();
+    });
+    document.querySelector('#childLeaveFormCalNext').addEventListener('click', ()=>{
+      childLeaveFormCalMonth++; if(childLeaveFormCalMonth>12){childLeaveFormCalMonth=1;childLeaveFormCalYear++;}
+      drawChildLeaveFormCalendar();
+    });
+    document.querySelector('#childLeaveFormCalendarGrid').addEventListener('click', e=>{
+      const cell=e.target.closest('.leave-pick-day:not(.empty)');
+      if(!cell) return;
+      const dk=cell.dataset.date;
+      if(!childLeaveRangeStart || (childLeaveRangeStart && childLeaveRangeEnd)){
+        childLeaveRangeStart=dk; childLeaveRangeEnd=null;
+      } else if(dk>=childLeaveRangeStart){
+        childLeaveRangeEnd=dk;
+      } else {
+        childLeaveRangeEnd=childLeaveRangeStart; childLeaveRangeStart=dk;
+      }
+      drawChildLeaveFormCalendar();
     });
     let childLeaveCalendarYear = today.getFullYear();
     let childLeaveCalendarMonth = today.getMonth()+1; // 1-12
