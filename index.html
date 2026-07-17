@@ -2052,8 +2052,9 @@
           const entry=temps[slot];
           return entry && Number(entry.temp)>=37.5 ? 'color:#c0392b;' : '';
         };
-        const firstLine=`<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;${slotStyle(firstSlot)}">${slotText(firstSlot)}</span></div>`;
-        const restLines=restSlots.map(s=>`<div style="padding-left:24px;${slotStyle(s)}">${slotText(s)}</div>`).join('');
+        const labelHtml=`・${index+1}. ${child.name}：`;
+        const firstLine=`<div style="display:flex;"><span style="flex:none;">${labelHtml}</span><span style="flex:1;min-width:0;${slotStyle(firstSlot)}">${slotText(firstSlot)}</span></div>`;
+        const restLines=restSlots.map(s=>`<div style="display:flex;"><span style="flex:none;visibility:hidden;">${labelHtml}</span><span style="flex:1;min-width:0;${slotStyle(s)}">${slotText(s)}</span></div>`).join('');
         return firstLine+restLines;
       }).filter(Boolean);
       if(blocks.length){
