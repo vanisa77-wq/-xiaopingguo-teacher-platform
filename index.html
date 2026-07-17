@@ -461,7 +461,7 @@
         </div>
         <div class="card">
           <h2>體溫記錄</h2>
-          <p class="sub">先點孩子，再點時間與額溫即自動存檔；若同一時段需要多量幾次，按時段旁的「+ 新增」即可再填一筆。體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
+          <p class="sub">點選孩子即自動記錄，額溫預設 36.5°C，異常再點其他數字修正；點一次時間後按「相同」，之後選孩子就不用再點時間。若同一時段需要多量幾次，按時段旁的「+ 新增」即可再填一筆。體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
           <div id="tempChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <div id="tempRows"></div>
           <div id="tempError" class="error-box"></div>
@@ -1934,10 +1934,15 @@
     const TEMP_MINUTE_OPTIONS = ['00','15','30','45'];
     const TEMP_WHOLE_OPTIONS = ['36','37','38','39','40'];
     const TEMP_DECIMAL_OPTIONS = ['.1','.2','.3','.4','.5','.6','.7','.8','.9'];
+    const TEMP_SLOT_COLORS = { morning:{bg:'#ffe6cc',text:'#7a4110'}, noon:{bg:'#fbd7e6',text:'#99295b'}, afternoon:{bg:'#d7e8fb',text:'#2b5a99'} };
     let tempRows = {}; // slot -> [{ uid, entryId, hour, minute, whole, decimal }]，每一筆是一列輸入
     let tempRowUidCounter = 0;
+    let tempSlotStickyTime = { morning:null, noon:null, afternoon:null }; // slot -> {hour,minute}，按「相同」後全班預設用這個時間
     function nextTempRowUid(){ return 'r'+(tempRowUidCounter++); }
-    function blankTempRow(){ return { uid:nextTempRowUid(), entryId:null, hour:null, minute:null, whole:null, decimal:null }; }
+    function blankTempRow(slot){
+      const sticky = slot ? tempSlotStickyTime[slot] : null;
+      return { uid:nextTempRowUid(), entryId:null, hour: sticky?sticky.hour:null, minute: sticky?sticky.minute:null, whole:'36', decimal:'.5' };
+    }
     function composeTempTime(row){
       return (row.hour && row.minute) ? `${String(row.hour).padStart(2,'0')}:${row.minute}` : null;
     }
@@ -1957,6 +1962,7 @@
       return `
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;">
           <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
+          <button type="button" class="secondary temp-same-btn" data-slot="${slot}" data-row-id="${row.uid}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;flex:none;">相同</button>
           ${tempChipRow(slot,row.uid,'hour',TEMP_HOUR_OPTIONS[slot])}
           <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
           ${tempChipRow(slot,row.uid,'minute',TEMP_MINUTE_OPTIONS)}
@@ -1977,12 +1983,13 @@
       </div>`;
     }
     let tempSlotCollapsed = { morning:false, noon:false, afternoon:false };
+    let currentTempActiveSlot = 'morning'; // 目前正在記錄的時段，只有這個時段選新孩子時才會自動套用預設值並存檔
     function renderTempRows(){
       document.querySelector('#tempRows').innerHTML = TEMP_SLOTS.map(([slot,label])=>`
         <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-weight:700;font-size:15px;flex:none;">${label}</span>
-            <span class="temp-slot-child" data-slot="${slot}" style="color:#69736a;font-size:13px;flex:none;">尚未選擇孩子</span>
+            <span class="temp-slot-child" data-slot="${slot}" style="background:${TEMP_SLOT_COLORS[slot].bg};color:${TEMP_SLOT_COLORS[slot].text};font-size:13px;font-weight:700;padding:3px 10px;border-radius:10px;flex:none;">尚未選擇孩子</span>
             <button type="button" class="secondary temp-add-row-btn" data-slot="${slot}" style="width:auto;margin:0;padding:4px 12px;font-size:13px;flex:none;">+ 新增</button>
             <span class="temp-first-row-meta" data-slot="${slot}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></span>
             <button type="button" class="secondary temp-collapse-btn" data-slot="${slot}" style="width:auto;margin:0 0 0 auto;padding:4px 12px;font-size:13px;flex:none;">收合</button>
@@ -2006,6 +2013,7 @@
     function setTempSlotCollapsed(slot, collapsed){
       tempSlotCollapsed[slot]=collapsed;
       applyTempSlotCollapse(slot);
+      if(!collapsed) currentTempActiveSlot=slot;
     }
     function updateTempRowDisplay(slot, row){
       const time=composeTempTime(row);
@@ -2039,20 +2047,24 @@
       const record=contactBookRecords.find(r=>r.child_id===childId);
       const temps=(record && record.temps) || {};
       tempRows={};
+      const freshDefaultRows=[]; // 這次新選這個孩子、本來沒記錄、套用預設值的列，稍後要自動存檔
       TEMP_SLOTS.forEach(([slot])=>{
         const entries=Array.isArray(temps[slot]) ? temps[slot] : [];
         if(entries.length){
           tempRows[slot]=entries.map(entry=>{
-            const row=blankTempRow();
+            const row=blankTempRow(slot);
             row.entryId=entry.id;
             if(entry.time){ const [h,m]=entry.time.split(':'); row.hour=String(Number(h)); row.minute=m; }
             if(entry.temp!=null){ const [w,d]=Number(entry.temp).toFixed(1).split('.'); row.whole=w; row.decimal = d && d!=='0' ? `.${d}` : null; }
             return row;
           });
         } else {
-          tempRows[slot]=[blankTempRow()];
+          const row=blankTempRow(slot);
+          tempRows[slot]=[row];
+          if(slot===currentTempActiveSlot) freshDefaultRows.push([slot,row]);
         }
       });
+      freshDefaultRows.forEach(([slot,row])=>saveTempRow(slot,row));
     }
     function syncTempRows(childId){
       initTempRows(childId);
@@ -2101,6 +2113,7 @@
       }
       updateTempRowDisplay(slot, row);
       updateTempSummary(sortedKidsForClass(classId));
+      currentTempActiveSlot=slot;
       if(slot==='noon'){ setTempSlotCollapsed('morning', true); }
       else if(slot==='afternoon'){ setTempSlotCollapsed('morning', true); setTempSlotCollapsed('noon', true); }
     }
@@ -2124,7 +2137,7 @@
         existingRecord.temps.high_flag = result.highFlag;
       }
       tempRows[slot] = tempRows[slot].filter(r=>r.uid!==row.uid);
-      if(!tempRows[slot].length){ tempRows[slot]=[blankTempRow()]; }
+      if(!tempRows[slot].length){ tempRows[slot]=[blankTempRow(slot)]; }
       renderTempSlotRows(slot);
       updateTempChildChipMarks(selectedContactBookChildId, existingRecord && existingRecord.temps);
       updateTempSummary(sortedKidsForClass(classId));
@@ -2169,8 +2182,17 @@
       if(addRowBtn){
         const slot=addRowBtn.dataset.slot;
         tempRows[slot]=tempRows[slot]||[];
-        tempRows[slot].push(blankTempRow());
+        tempRows[slot].push(blankTempRow(slot));
         renderTempSlotRows(slot);
+        return;
+      }
+      const sameBtn=e.target.closest('.temp-same-btn');
+      if(sameBtn){
+        const slot=sameBtn.dataset.slot, rowUid=sameBtn.dataset.rowId;
+        const row=(tempRows[slot]||[]).find(r=>r.uid===rowUid);
+        if(!row || !row.hour || !row.minute){ alert('請先點選這一列的時間，再按「相同」。'); return; }
+        tempSlotStickyTime[slot] = { hour:row.hour, minute:row.minute };
+        sameBtn.textContent='已套用';
         return;
       }
       const deleteBtn=e.target.closest('.temp-delete-btn');
