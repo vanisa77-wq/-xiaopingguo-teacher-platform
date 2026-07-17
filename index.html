@@ -1009,7 +1009,15 @@
         await Promise.all([correctDateFromServer(), loadActiveTeachers(), loadChildrenAndClasses()]);
         const profile=await liff.getProfile();
         const who = await callTeacherAuth({ action:'whoami' });
-        if(who.bound){applyTeacher(who.teacher);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary();return;}
+        console.log('DEBUG whoami result:', JSON.stringify(who));
+        if(who.bound){
+          if(!who.teacher || !who.teacher.name){
+            message.textContent='除錯：whoami 回傳異常 → '+JSON.stringify(who);
+            message.classList.add('identity-error');
+            return;
+          }
+          applyTeacher(who.teacher);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary();return;
+        }
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
         bindingPanel.hidden=false;
