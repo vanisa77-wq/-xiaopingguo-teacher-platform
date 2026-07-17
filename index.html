@@ -941,10 +941,21 @@
     }
     // ===== 免費版「今明兩日請假摘要」：不用付費伺服器排程，改成老師從群組打開網頁時（07:00~11:00 或 17:00~21:00），
     // 順便用免費的 liff.sendMessages() 帶出去，每天每節只送一次（用 daily_summary_sent 表記錄避免重複發送）=====
-    function tomorrowKey(){
-      const t=new Date(today.getTime()+24*60*60*1000);
+    // 下一個上班日（略過週六日、國定假日、休園日）；「明日」提醒若遇到週末/假日，要抓下一個真正上班日的資料
+    function nextWorkDayKey(){
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      let t=new Date(today.getTime()+24*60*60*1000);
+      for(let i=0;i<14;i++){
+        const dow=t.getDay();
+        const key=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+        const monthHolidays=HOLIDAYS_BY_MONTH[`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}`]||[];
+        if(dow!==0 && dow!==6 && !monthHolidays.includes(key) && !CLOSURE_LABELS[key]) return key;
+        t=new Date(t.getTime()+24*60*60*1000);
+      }
       return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
     }
+    // 幼兒請假清單前面加班級簡稱，並依班級順序排列（跟 CLASS_ORDER 一致：貝比兔→兔、寶貝熊→熊、小瓢蟲→瓢、小蜜蜂→蜂、草原組→草）
+    const CLASS_ABBR={'貝比兔':'兔','寶貝熊':'熊','小瓢蟲':'瓢','小蜜蜂':'蜂','草原組':'草'};
     async function buildDailyLeaveSummaryText(){
       async function sectionFor(key, label){
         const [teacherRes, childRes] = await Promise.all([
@@ -952,17 +963,24 @@
           callClassApi({ action:'child_leave_list_month', monthStart:key, monthEnd:key }).catch(()=>({records:[]})),
         ]);
         const teacherLines=(teacherRes.records||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${r.leave_type}）` : null).filter(Boolean);
-        const childLines=(childRes.records||[]).map(r=> r.children ? `・${r.children.name}（${r.leave_type}${r.reason?'：'+r.reason:''}）` : null).filter(Boolean);
+        const childRecords=(childRes.records||[]).filter(r=>r.children).map(r=>{
+          const cls=activeClasses.find(c=>c.id===r.children.class_id);
+          const order=cls?CLASS_ORDER.indexOf(cls.name):-1;
+          const abbr=cls?(CLASS_ABBR[cls.name]||''):'';
+          return { order: order===-1?999:order, text:`・${abbr}${r.children.name}（${r.leave_type}${r.reason?'：'+r.reason:''}）` };
+        });
+        const childLines=childRecords.sort((a,b)=>a.order-b.order).map(r=>r.text);
         return `${label}\n老師請假：\n${teacherLines.length?teacherLines.join('\n'):'無'}\n幼兒請假：\n${childLines.length?childLines.join('\n'):'無'}`;
       }
       const todaySection=await sectionFor(dateKey, `📅 今日 ${toROCWithWeekday(dateKey)}`);
-      const tomorrowSection=await sectionFor(tomorrowKey(), `📅 明日 ${toROCWithWeekday(tomorrowKey())}`);
+      const nextKey=nextWorkDayKey();
+      const tomorrowSection=await sectionFor(nextKey, `📅 下個上班日 ${toROCWithWeekday(nextKey)}`);
       const handoverSection=await buildHandoverReminderText();
       return `■ 請假看板提醒\n\n${todaySection}\n\n${tomorrowSection}${handoverSection}`;
     }
-    // 明天有核准的請假、且已指定代理人時，提醒代理人記得完成紙本職務交辦表簽名（發到群組，代理人與主任都看得到）
+    // 下個上班日有核准的請假、且已指定代理人時，提醒代理人記得完成紙本職務交辦表簽名（發到群組，代理人與主任都看得到）
     async function buildHandoverReminderText(){
-      const tmrKey=tomorrowKey();
+      const tmrKey=nextWorkDayKey();
       let result;
       try{
         result = await callTeacherSelfApi({ action:'handover_reminder_for_date', date:tmrKey });
