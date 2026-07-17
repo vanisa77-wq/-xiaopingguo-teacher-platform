@@ -6,6 +6,8 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+const LIFF_CHANNEL_ID = "2010502859";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -15,12 +17,28 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
 
+async function verifyLineIdToken(idToken: string): Promise<string> {
+  const res = await fetch("https://api.line.me/oauth2/v2.1/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ id_token: idToken, client_id: LIFF_CHANNEL_ID }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.sub) throw new Error(`LINE 登入驗證失敗（${data.error || res.status}：${data.error_description || "請重新整理頁面"}）`);
+  return data.sub as string;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, teacherId, classId, childId, date, checked } = await req.json();
+    const { action, idToken, classId, childId, date, checked } = await req.json();
+    if (!idToken) throw new Error("缺少登入驗證資訊");
+    const lineUserId = await verifyLineIdToken(idToken);
+    const { data: caller } = await supabase.from("teachers").select("id, is_active").eq("line_user_id", lineUserId).maybeSingle();
+    if (!caller || !caller.is_active) throw new Error("老師身分無效");
+    const teacherId = caller.id;
 
     // 老師身分檢查：teacherId 必須是有效在職老師，且該老師確實負責這個班級（主任例外，可跨班級記錄）
     async function assertTeacherOwnsClass(classIdToCheck: string) {

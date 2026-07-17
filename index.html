@@ -1750,7 +1750,7 @@
       const res = await fetch(`${SUPABASE_URL}/functions/v1/contact-book`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, idToken: liff.getIDToken() }),
       });
       const data = await res.json().catch(()=>({}));
       if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
