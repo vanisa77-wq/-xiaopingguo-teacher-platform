@@ -102,8 +102,9 @@
           <button type="button" class="chip" data-value="尚未用藥">尚未用藥</button>
         </div>
         <div id="medStatusTimeWrap" class="hidden">
-          <label for="medStatusTime">已用藥時間</label>
-          <input type="time" id="medStatusTime" />
+          <label>已用藥時間</label>
+          <div class="chip-row" id="medStatusHourChips"></div>
+          <div class="chip-row" id="medStatusMinuteChips" style="margin-top:6px;"></div>
         </div>
 
         <label>用藥頻率</label>
@@ -293,6 +294,16 @@
       toggleChip(chip, '#medStatusChips .chip');
       document.querySelector('#medStatusTimeWrap').classList.toggle('hidden', chip.dataset.value!=='已用藥' || !chip.classList.contains('active'));
     });
+    const MED_STATUS_HOUR_OPTIONS = ['7','8','9'];
+    const MED_STATUS_MINUTE_OPTIONS = ['00','10','20','30','40','50'];
+    document.querySelector('#medStatusHourChips').innerHTML = MED_STATUS_HOUR_OPTIONS.map(h=>`<button type="button" class="chip" data-group="hour" data-value="${h}">${h}時</button>`).join('');
+    document.querySelector('#medStatusMinuteChips').innerHTML = MED_STATUS_MINUTE_OPTIONS.map(m=>`<button type="button" class="chip" data-group="minute" data-value="${m}">${m}分</button>`).join('');
+    document.querySelector('#medStatusTimeWrap').addEventListener('click', e=>{
+      const chip=e.target.closest('.chip');
+      if(!chip) return;
+      const group=chip.dataset.group;
+      toggleChip(chip, `#medStatusTimeWrap .chip[data-group="${group}"]`);
+    });
     document.querySelector('#medFreqChips').addEventListener('click', e=>{
       const chip=e.target.closest('.chip');
       if(!chip) return;
@@ -315,7 +326,6 @@
     function resetMedicationForm(){
       document.querySelectorAll('#medicationCard .chip').forEach(c=>c.classList.remove('active'));
       document.querySelector('#medStatusTimeWrap').classList.add('hidden');
-      document.querySelector('#medStatusTime').value='';
       ['medWater1Name','medWater1Cc','medWater2Name','medWater2Cc','medWater3Name','medWater3Cc','medPowderBags','medOintmentName','medOintmentArea','signatureNameInput'].forEach(id=>{
         document.querySelector('#'+id).value='';
       });
@@ -329,7 +339,13 @@
         if(chip) chip.classList.add('active');
         document.querySelector('#medStatusTimeWrap').classList.toggle('hidden', med.status!=='已用藥');
       }
-      if(med.status_time) document.querySelector('#medStatusTime').value=med.status_time;
+      if(med.status_time){
+        const [h,m]=med.status_time.split(':');
+        const hourChip=document.querySelector(`#medStatusHourChips .chip[data-value="${h}"]`);
+        if(hourChip) hourChip.classList.add('active');
+        const minuteChip=document.querySelector(`#medStatusMinuteChips .chip[data-value="${m}"]`);
+        if(minuteChip) minuteChip.classList.add('active');
+      }
       if(med.frequency){
         const chip=document.querySelector(`#medFreqChips .chip[data-value="${med.frequency}"]`);
         if(chip) chip.classList.add('active');
@@ -371,13 +387,16 @@
       const freqChip=document.querySelector('#medFreqChips .chip.active');
       const timingChip=document.querySelector('#medTimingChips .chip.active');
       const eyeValues=[...document.querySelectorAll('#medEyeChips .chip.active')].map(c=>c.dataset.value);
+      const statusHourChip=document.querySelector('#medStatusHourChips .chip.active');
+      const statusMinuteChip=document.querySelector('#medStatusMinuteChips .chip.active');
+      const statusTime = (statusHourChip && statusMinuteChip) ? `${statusHourChip.dataset.value}:${statusMinuteChip.dataset.value}` : null;
       const waters=[1,2,3].map(i=>({
         name: document.querySelector(`#medWater${i}Name`).value.trim(),
         cc: document.querySelector(`#medWater${i}Cc`).value.trim(),
       })).filter(w=>w.name || w.cc);
       const medication = {
         status: statusChip ? statusChip.dataset.value : null,
-        status_time: document.querySelector('#medStatusTime').value || null,
+        status_time: statusTime,
         frequency: freqChip ? freqChip.dataset.value : null,
         timing: timingChip ? timingChip.dataset.value : null,
         waters,
