@@ -39,8 +39,9 @@
     .subfield-group .field-row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
     .subfield-group .field-row:first-child { margin-top:0; }
     .subfield-group .field-row span.field-label { flex:none; width:64px; font-size:14px; color:#2b2b2b; }
-    .subfield-group .cc-chip-row { flex-wrap:nowrap; gap:6px; margin-top:6px; }
-    .subfield-group .cc-chip-row .chip { padding:6px 10px; font-size:13px; }
+    .water-row.field-row { flex-wrap:nowrap; overflow-x:auto; }
+    .water-row .cc-chip-row { flex:none; flex-wrap:nowrap; gap:4px; margin:0; }
+    .water-row .cc-chip-row .chip { padding:6px 8px; font-size:12px; }
     .water-slot { padding-bottom:10px; margin-bottom:10px; border-bottom:1px dashed #e5e8df; }
     .water-slot:last-child { border-bottom:none; margin-bottom:0; padding-bottom:0; }
     .water-slot .field-row { margin-top:0; }
@@ -132,16 +133,13 @@
         <div class="grid-picker" id="medCommonWaterGrid"></div>
         <div class="subfield-group">
           <div class="water-slot">
-            <div class="field-row"><span class="field-label">藥水1</span><input type="text" id="medWater1Name" readonly placeholder="點選上方藥名" style="flex:1;background:#f1f3ed;" /><input type="text" id="medWater1Cc" readonly placeholder="cc" style="max-width:56px;background:#f1f3ed;" /></div>
-            <div class="chip-row cc-chip-row" data-row="1"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div>
+            <div class="field-row water-row"><span class="field-label">藥水1</span><input type="text" id="medWater1Name" readonly placeholder="點選上方藥名" style="flex:0 1 92px;min-width:70px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-row="1"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div><input type="text" id="medWater1Cc" readonly placeholder="cc" style="flex:none;width:48px;background:#f1f3ed;" /></div>
           </div>
           <div class="water-slot">
-            <div class="field-row"><span class="field-label">藥水2</span><input type="text" id="medWater2Name" readonly placeholder="點選上方藥名" style="flex:1;background:#f1f3ed;" /><input type="text" id="medWater2Cc" readonly placeholder="cc" style="max-width:56px;background:#f1f3ed;" /></div>
-            <div class="chip-row cc-chip-row" data-row="2"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div>
+            <div class="field-row water-row"><span class="field-label">藥水2</span><input type="text" id="medWater2Name" readonly placeholder="點選上方藥名" style="flex:0 1 92px;min-width:70px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-row="2"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div><input type="text" id="medWater2Cc" readonly placeholder="cc" style="flex:none;width:48px;background:#f1f3ed;" /></div>
           </div>
           <div class="water-slot">
-            <div class="field-row"><span class="field-label">藥水3</span><input type="text" id="medWater3Name" readonly placeholder="點選上方藥名" style="flex:1;background:#f1f3ed;" /><input type="text" id="medWater3Cc" readonly placeholder="cc" style="max-width:56px;background:#f1f3ed;" /></div>
-            <div class="chip-row cc-chip-row" data-row="3"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div>
+            <div class="field-row water-row"><span class="field-label">藥水3</span><input type="text" id="medWater3Name" readonly placeholder="點選上方藥名" style="flex:0 1 92px;min-width:70px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-row="3"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div><input type="text" id="medWater3Cc" readonly placeholder="cc" style="flex:none;width:48px;background:#f1f3ed;" /></div>
           </div>
         </div>
 
