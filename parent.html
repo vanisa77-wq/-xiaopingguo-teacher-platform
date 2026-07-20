@@ -32,13 +32,15 @@
     .chip-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
     .chip { border:1px solid #dfe4d9; border-radius:20px; padding:8px 14px; font-size:14px; font-weight:700; color:#2b2b2b; background:#fff; cursor:pointer; }
     .chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; box-shadow:inset 0 0 0 2px #2b5a99; }
-    .grid-picker { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:4px; }
+    .grid-picker { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:4px; }
     .grid-picker button { border:1px solid #dfe4d9; border-radius:10px; padding:9px 4px; font-size:13px; font-weight:700; color:#2b2b2b; background:#fff; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .grid-picker button.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; box-shadow:inset 0 0 0 2px #2b5a99; }
     .subfield-group { border:1px solid #eceee8; border-radius:12px; padding:12px; margin-top:10px; background:#fafbf7; }
-    .subfield-group .field-row { display:flex; gap:8px; align-items:center; margin-top:8px; }
+    .subfield-group .field-row { display:flex; gap:8px; align-items:center; margin-top:8px; flex-wrap:wrap; }
     .subfield-group .field-row:first-child { margin-top:0; }
     .subfield-group .field-row span.field-label { flex:none; width:64px; font-size:14px; color:#2b2b2b; }
+    .subfield-group .cc-chip-row { flex-wrap:nowrap; gap:6px; }
+    .subfield-group .cc-chip-row .chip { padding:6px 10px; font-size:13px; }
     .hidden { display:none !important; }
     .child-picker { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
     .child-picker button { border:1px solid #dfe4d9; background:#f6f7f3; color:#333d33; border-radius:12px; padding:10px 14px; }
@@ -126,9 +128,12 @@
         <p class="sub" style="margin:0 0 4px;">第一次開封，請在瓶身上註明開封日期，使用期限為一個月內</p>
         <div class="grid-picker" id="medCommonWaterGrid"></div>
         <div class="subfield-group">
-          <div class="field-row"><span class="field-label">藥水1</span><input type="text" id="medWater1Name" placeholder="點選上方藥名，或手動輸入" /><input type="text" id="medWater1Cc" placeholder="c.c." style="max-width:90px;" /></div>
-          <div class="field-row"><span class="field-label">藥水2</span><input type="text" id="medWater2Name" placeholder="點選上方藥名，或手動輸入" /><input type="text" id="medWater2Cc" placeholder="c.c." style="max-width:90px;" /></div>
-          <div class="field-row"><span class="field-label">藥水3</span><input type="text" id="medWater3Name" placeholder="點選上方藥名，或手動輸入" /><input type="text" id="medWater3Cc" placeholder="c.c." style="max-width:90px;" /></div>
+          <div class="field-row"><span class="field-label">藥水1</span><input type="text" id="medWater1Name" placeholder="點選上方藥名，或手動輸入" /></div>
+          <div class="field-row"><span class="field-label">c.c.</span><input type="text" id="medWater1Cc" readonly placeholder="請點選右方按鈕" style="max-width:70px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-row="1"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div></div>
+          <div class="field-row" style="margin-top:16px;"><span class="field-label">藥水2</span><input type="text" id="medWater2Name" placeholder="點選上方藥名，或手動輸入" /></div>
+          <div class="field-row"><span class="field-label">c.c.</span><input type="text" id="medWater2Cc" readonly placeholder="請點選右方按鈕" style="max-width:70px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-row="2"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div></div>
+          <div class="field-row" style="margin-top:16px;"><span class="field-label">藥水3</span><input type="text" id="medWater3Name" placeholder="點選上方藥名，或手動輸入" /></div>
+          <div class="field-row"><span class="field-label">c.c.</span><input type="text" id="medWater3Cc" readonly placeholder="請點選右方按鈕" style="max-width:70px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-row="3"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div></div>
         </div>
 
         <label for="medPowderBags">內服藥：藥粉（選填，幾包）</label>
@@ -348,6 +353,23 @@
       btn.classList.add('active');
       btn.dataset.slot=slot;
     });
+    function setWaterCc(row, value){
+      document.querySelector(`#medWater${row}Cc`).value=value;
+      document.querySelectorAll(`.cc-chip-row[data-row="${row}"] .chip[data-cc]`).forEach(c=>c.classList.toggle('active', c.dataset.cc===String(value)));
+    }
+    document.querySelectorAll('.cc-chip-row').forEach(rowEl=>{
+      rowEl.addEventListener('click', e=>{
+        const row=rowEl.dataset.row;
+        const numBtn=e.target.closest('button[data-cc]');
+        if(numBtn){ setWaterCc(row, numBtn.dataset.cc); return; }
+        const plusBtn=e.target.closest('button[data-cc-plus]');
+        if(plusBtn){
+          const current=parseFloat(document.querySelector(`#medWater${row}Cc`).value)||0;
+          const next=Math.round((current+0.5)*10)/10;
+          setWaterCc(row, String(next));
+        }
+      });
+    });
 
     function resetMedicationForm(){
       document.querySelectorAll('#medicationCard .chip').forEach(c=>c.classList.remove('active'));
@@ -385,7 +407,7 @@
         if(i>=3) return;
         const slot=i+1;
         document.querySelector(`#medWater${slot}Name`).value=w.name||'';
-        document.querySelector(`#medWater${slot}Cc`).value=w.cc||'';
+        setWaterCc(slot, w.cc||'');
         const gridBtn=document.querySelector(`#medCommonWaterGrid button[data-name="${w.name}"]`);
         if(gridBtn){ gridBtn.classList.add('active'); gridBtn.dataset.slot=slot; }
       });
