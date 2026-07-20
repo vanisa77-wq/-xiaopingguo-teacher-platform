@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小蘋果聯絡簿（家長端・測試版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root { --red:#ed2430; --green:#85b900; --ink:#2d342d; --muted:#69736a; --soft:#f7f8f3; --line:#e5e8df; --morandi:#E6B5BC; }
+    * { box-sizing:border-box; } body { margin:0; background:var(--soft); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
+    .shell { max-width:640px; margin:0 auto; min-height:100vh; background:#fff; }
+    header { padding:14px 20px; background:#fff; border-bottom:5px solid var(--green); }
+    .brand { display:flex; align-items:center; gap:14px; }
+    .brand-logo { width:112px; height:44px; object-fit:contain; }
+    .brand-copy strong { display:block; font-size:18px; } .brand-copy span { display:block; margin-top:4px; color:var(--muted); font-size:13px; font-weight:600; }
+    .test-banner { background:#fbe9b0; color:#6b4e0a; font-size:13px; font-weight:700; text-align:center; padding:8px 12px; line-height:1.6; }
+    main { padding:20px 16px 40px; }
+    .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
+    h1 { font-size:22px; margin:0 0 8px; } h2 { font-size:18px; margin:0 0 6px; }
+    .sub { color:var(--muted); font-size:14px; margin:0 0 16px; line-height:1.6; }
+    label { display:block; margin:16px 0 7px; font-weight:700; font-size:15px; } .required { color:var(--red); }
+    input, textarea, select { width:100%; border:1px solid #dfe4d9; border-radius:12px; padding:13px; font:inherit; color:var(--ink); background:#fff; }
+    input:focus, textarea:focus, select:focus { outline:3px solid #edf5d6; border-color:var(--green); }
+    button { border:0; border-radius:12px; padding:13px; font:inherit; font-weight:700; cursor:pointer; }
+    button.primary { width:100%; background:var(--green); color:#fff; margin-top:16px; }
+    button.secondary { width:auto; background:#fff; color:#2b2b2b; border:1px solid #5a5f57; padding:9px 16px; font-size:14px; border-radius:20px; }
+    .error-box { display:none; margin-top:12px; padding:12px; border-radius:12px; background:#fbeeee; color:#a34038; font-size:14px; line-height:1.6; }
+    .error-box.show { display:block; }
+    .success-box { display:none; margin-top:12px; padding:12px; border-radius:12px; background:#eef4e4; color:#526e00; font-size:14px; line-height:1.6; }
+    .success-box.show { display:block; }
+    .notice { padding:13px; border-radius:13px; background:#f5fae8; color:#526e00; font-size:13px; line-height:1.6; margin-bottom:14px; }
+    .chip-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .chip { border:1px solid #dfe4d9; border-radius:20px; padding:8px 14px; font-size:14px; font-weight:700; color:#2b2b2b; background:#fff; cursor:pointer; }
+    .chip.active { background:#dbe9fb; color:#2b5a99; border-color:#bcd7f5; box-shadow:inset 0 0 0 2px #2b5a99; }
+    .subfield-group { border:1px solid #eceee8; border-radius:12px; padding:12px; margin-top:10px; background:#fafbf7; }
+    .subfield-group .field-row { display:flex; gap:8px; align-items:center; margin-top:8px; }
+    .subfield-group .field-row:first-child { margin-top:0; }
+    .subfield-group .field-row span.field-label { flex:none; width:64px; font-size:14px; color:#2b2b2b; }
+    .hidden { display:none !important; }
+    .child-picker { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+    .child-picker button { border:1px solid #dfe4d9; background:#f6f7f3; color:#333d33; border-radius:12px; padding:10px 14px; }
+    .child-picker button.active { background:#e8f2c9; color:#587900; border-color:#c7e2ac; box-shadow:inset 0 0 0 2px #85b900; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" />
+        <div class="brand-copy"><strong>家長聯絡簿</strong><span>用藥委託・晨間表單</span></div>
+      </div>
+    </header>
+    <div class="test-banner">⚠ 測試開發版：家長專用 LINE 官方帳號尚未申請，目前用「測試身分」模擬登入，僅供內部測試，尚未正式上線</div>
+    <main>
+      <div class="card" id="testIdentityCard">
+        <h2>測試身分</h2>
+        <p class="sub">正式上線後這一步會由 LINE 登入自動完成，現在先手動輸入一個代稱來模擬「這是誰在操作」，同一個代稱下次打開會記得已經綁定過的孩子。</p>
+        <label for="testUserName">您的稱呼（測試用，例如：測試媽媽）</label>
+        <input type="text" id="testUserName" placeholder="輸入任意文字即可" />
+        <button type="button" class="primary" id="testIdentityConfirm">確定</button>
+        <div class="error-box" id="testIdentityError"></div>
+      </div>
+
+      <div class="card hidden" id="bindCard">
+        <h2>綁定孩子</h2>
+        <p class="sub">請輸入老師或主任提供的孩子綁定碼，完成後就可以填寫聯絡簿。</p>
+        <label for="bindingCodeInput">綁定碼 <span class="required">＊</span></label>
+        <input type="text" id="bindingCodeInput" placeholder="6 位數字" inputmode="numeric" />
+        <label for="relationSelect">您的稱謂</label>
+        <select id="relationSelect">
+          <option value="爸爸">爸爸</option>
+          <option value="媽媽">媽媽</option>
+          <option value="阿公">阿公</option>
+          <option value="阿嬤">阿嬤</option>
+          <option value="其他">其他</option>
+        </select>
+        <label for="displayNameInput">您的姓名（選填）</label>
+        <input type="text" id="displayNameInput" placeholder="選填" />
+        <button type="button" class="primary" id="bindConfirm">完成綁定</button>
+        <div class="error-box" id="bindError"></div>
+      </div>
+
+      <div class="card hidden" id="childPickerCard">
+        <h2>選擇孩子</h2>
+        <div class="child-picker" id="childPicker"></div>
+        <button type="button" class="secondary" id="showBindCardAgain">＋ 綁定其他孩子</button>
+      </div>
+
+      <div class="card hidden" id="medicationCard">
+        <h2>用藥委託</h2>
+        <p class="sub" id="medicationDateLabel"></p>
+        <div class="notice">用藥次數一天4次，在校餵藥時間為12:00及16:00／一天3次，為9:00前及15:00後</div>
+        <div class="notice">請家長務必填寫完整（簽中文全名）並附上當次處方藥及藥單，若不完整則不協助給予使用藥物</div>
+
+        <label>到校前用藥狀況</label>
+        <div class="chip-row" id="medStatusChips">
+          <button type="button" class="chip" data-value="已用藥">已用藥</button>
+          <button type="button" class="chip" data-value="尚未用藥">尚未用藥</button>
+        </div>
+        <div id="medStatusTimeWrap" class="hidden">
+          <label for="medStatusTime">已用藥時間</label>
+          <input type="time" id="medStatusTime" />
+        </div>
+
+        <label>用藥頻率</label>
+        <div class="chip-row" id="medFreqChips">
+          <button type="button" class="chip" data-value="一天3次">一天3次（9:00前／15:00後）</button>
+          <button type="button" class="chip" data-value="一天4次">一天4次（12:00／16:00）</button>
+        </div>
+
+        <label>服藥時機</label>
+        <div class="chip-row" id="medTimingChips">
+          <button type="button" class="chip" data-value="飯前">飯前</button>
+          <button type="button" class="chip" data-value="飯後">飯後</button>
+        </div>
+
+        <label>內服藥：藥水（最多 3 種，選填）</label>
+        <div class="subfield-group">
+          <div class="field-row"><span class="field-label">藥水1</span><input type="text" id="medWater1Name" placeholder="藥名" /><input type="text" id="medWater1Cc" placeholder="c.c." style="max-width:90px;" /></div>
+          <div class="field-row"><span class="field-label">藥水2</span><input type="text" id="medWater2Name" placeholder="藥名" /><input type="text" id="medWater2Cc" placeholder="c.c." style="max-width:90px;" /></div>
+          <div class="field-row"><span class="field-label">藥水3</span><input type="text" id="medWater3Name" placeholder="藥名" /><input type="text" id="medWater3Cc" placeholder="c.c." style="max-width:90px;" /></div>
+        </div>
+
+        <label for="medPowderBags">內服藥：藥粉（選填，幾包）</label>
+        <input type="number" min="0" id="medPowderBags" placeholder="包數" />
+
+        <label>外用藥：藥膏（選填）</label>
+        <div class="subfield-group">
+          <div class="field-row"><span class="field-label">藥名</span><input type="text" id="medOintmentName" placeholder="藥膏名稱" /></div>
+          <div class="field-row"><span class="field-label">部位</span><input type="text" id="medOintmentArea" placeholder="塗抹部位" /></div>
+        </div>
+
+        <label>眼藥水／眼藥膏（選填）</label>
+        <div class="chip-row" id="medEyeChips">
+          <button type="button" class="chip" data-value="眼藥水">眼藥水</button>
+          <button type="button" class="chip" data-value="眼藥膏">眼藥膏</button>
+          <button type="button" class="chip" data-value="左眼">左眼</button>
+          <button type="button" class="chip" data-value="右眼">右眼</button>
+        </div>
+
+        <div class="chip-row" style="margin-top:16px;">
+          <button type="button" class="chip" id="medFridgeChip" data-value="需冷藏">藥粉／藥水需冷藏</button>
+        </div>
+
+        <label for="signatureNameInput">家長簽名（請填寫中文全名） <span class="required">＊</span></label>
+        <input type="text" id="signatureNameInput" placeholder="請輸入中文全名" />
+
+        <button type="button" class="primary" id="medicationSubmit">送出用藥委託</button>
+        <div class="error-box" id="medicationError"></div>
+        <div class="success-box" id="medicationSuccess"></div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://pispcttvyadsdcfhrjon.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBpc3BjdHR2eWFkc2RjZmhyam9uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM0NjI4MjIsImV4cCI6MjA5OTAzODgyMn0.R7uRCRLgVK9fikPS2ZA1-KCLqxEj3f5DdcPm1N4PiZM';
+
+    async function callGuardianApi(body){
+      const testUserId = localStorage.getItem('parentTestUserId');
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/guardian-api`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${SUPABASE_ANON_KEY}` },
+        body: JSON.stringify({ ...body, testUserId }),
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok || data.error){ throw new Error(data.error || `HTTP ${res.status}`); }
+      return data;
+    }
+
+    function todayKey(){
+      const d=new Date();
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    function toROCWithWeekday(dateStr){
+      const [y,m,d]=dateStr.split('-').map(Number);
+      const weekdays=['日','一','二','三','四','五','六'];
+      const w=weekdays[new Date(dateStr).getDay()];
+      return `${y-1911}/${String(m).padStart(2,'0')}/${String(d).padStart(2,'0')}（${w}）`;
+    }
+    const dateKey = todayKey();
+
+    let myGuardians = [];
+    let selectedChildId = null;
+
+    function showCard(id){ document.querySelector('#'+id).classList.remove('hidden'); }
+    function hideCard(id){ document.querySelector('#'+id).classList.add('hidden'); }
+
+    async function init(){
+      const savedId = localStorage.getItem('parentTestUserId');
+      if(!savedId){ return; }
+      hideCard('testIdentityCard');
+      await refreshWhoAmI();
+    }
+
+    document.querySelector('#testIdentityConfirm').addEventListener('click', async ()=>{
+      const errorBox=document.querySelector('#testIdentityError');
+      errorBox.classList.remove('show');
+      const name=document.querySelector('#testUserName').value.trim();
+      if(!name){ errorBox.textContent='請先輸入測試用稱呼。'; errorBox.classList.add('show'); return; }
+      const testUserId = `test_${name}`;
+      localStorage.setItem('parentTestUserId', testUserId);
+      hideCard('testIdentityCard');
+      await refreshWhoAmI();
+    });
+
+    async function refreshWhoAmI(){
+      try{
+        const result = await callGuardianApi({ action:'whoami' });
+        myGuardians = result.guardians || [];
+      }catch(error){
+        console.error('讀取家長身分失敗：', error);
+        myGuardians = [];
+      }
+      if(!myGuardians.length){
+        showCard('bindCard');
+        hideCard('childPickerCard');
+        hideCard('medicationCard');
+        return;
+      }
+      hideCard('bindCard');
+      renderChildPicker();
+      showCard('childPickerCard');
+      if(!selectedChildId){ selectChild(myGuardians[0].child.id); }
+    }
+
+    function renderChildPicker(){
+      const box=document.querySelector('#childPicker');
+      box.innerHTML = myGuardians.map(g=>`<button type="button" data-child-id="${g.child.id}" class="${g.child.id===selectedChildId?'active':''}">${g.child.name}</button>`).join('');
+    }
+    document.querySelector('#childPicker').addEventListener('click', e=>{
+      const btn=e.target.closest('button[data-child-id]');
+      if(!btn) return;
+      selectChild(btn.dataset.childId);
+    });
+    document.querySelector('#showBindCardAgain').addEventListener('click', ()=>{
+      showCard('bindCard');
+    });
+
+    async function selectChild(childId){
+      selectedChildId=childId;
+      renderChildPicker();
+      showCard('medicationCard');
+      document.querySelector('#medicationDateLabel').textContent = `今日日期：${toROCWithWeekday(dateKey)}`;
+      resetMedicationForm();
+      try{
+        const result = await callGuardianApi({ action:'get_medication', childId, date:dateKey });
+        if(result.medication){ applyMedicationToForm(result.medication, result.medConsentAt); }
+      }catch(error){
+        console.error('讀取用藥委託資料失敗：', error);
+      }
+    }
+
+    document.querySelector('#bindConfirm').addEventListener('click', async ()=>{
+      const errorBox=document.querySelector('#bindError');
+      errorBox.classList.remove('show');
+      const bindingCode=document.querySelector('#bindingCodeInput').value.trim();
+      const relation=document.querySelector('#relationSelect').value;
+      const displayName=document.querySelector('#displayNameInput').value.trim();
+      if(!bindingCode){ errorBox.textContent='請輸入綁定碼。'; errorBox.classList.add('show'); return; }
+      try{
+        const result = await callGuardianApi({ action:'bind', bindingCode, relation, displayName });
+        document.querySelector('#bindingCodeInput').value='';
+        await refreshWhoAmI();
+        if(result.child) selectChild(result.child.id);
+      }catch(error){
+        errorBox.textContent=error.message;
+        errorBox.classList.add('show');
+      }
+    });
+
+    function toggleChip(chip, exclusiveGroupSelector){
+      const wasActive=chip.classList.contains('active');
+      if(exclusiveGroupSelector){
+        document.querySelectorAll(exclusiveGroupSelector).forEach(c=>c.classList.remove('active'));
+      }
+      if(!wasActive) chip.classList.add('active'); else chip.classList.remove('active');
+    }
+    document.querySelector('#medStatusChips').addEventListener('click', e=>{
+      const chip=e.target.closest('.chip');
+      if(!chip) return;
+      toggleChip(chip, '#medStatusChips .chip');
+      document.querySelector('#medStatusTimeWrap').classList.toggle('hidden', chip.dataset.value!=='已用藥' || !chip.classList.contains('active'));
+    });
+    document.querySelector('#medFreqChips').addEventListener('click', e=>{
+      const chip=e.target.closest('.chip');
+      if(!chip) return;
+      toggleChip(chip, '#medFreqChips .chip');
+    });
+    document.querySelector('#medTimingChips').addEventListener('click', e=>{
+      const chip=e.target.closest('.chip');
+      if(!chip) return;
+      toggleChip(chip, '#medTimingChips .chip');
+    });
+    document.querySelector('#medEyeChips').addEventListener('click', e=>{
+      const chip=e.target.closest('.chip');
+      if(!chip) return;
+      toggleChip(chip, null);
+    });
+    document.querySelector('#medFridgeChip').addEventListener('click', ()=>{
+      toggleChip(document.querySelector('#medFridgeChip'), null);
+    });
+
+    function resetMedicationForm(){
+      document.querySelectorAll('#medicationCard .chip').forEach(c=>c.classList.remove('active'));
+      document.querySelector('#medStatusTimeWrap').classList.add('hidden');
+      document.querySelector('#medStatusTime').value='';
+      ['medWater1Name','medWater1Cc','medWater2Name','medWater2Cc','medWater3Name','medWater3Cc','medPowderBags','medOintmentName','medOintmentArea','signatureNameInput'].forEach(id=>{
+        document.querySelector('#'+id).value='';
+      });
+      document.querySelector('#medicationSuccess').classList.remove('show');
+      document.querySelector('#medicationError').classList.remove('show');
+    }
+
+    function applyMedicationToForm(med, medConsentAt){
+      if(med.status){
+        const chip=document.querySelector(`#medStatusChips .chip[data-value="${med.status}"]`);
+        if(chip) chip.classList.add('active');
+        document.querySelector('#medStatusTimeWrap').classList.toggle('hidden', med.status!=='已用藥');
+      }
+      if(med.status_time) document.querySelector('#medStatusTime').value=med.status_time;
+      if(med.frequency){
+        const chip=document.querySelector(`#medFreqChips .chip[data-value="${med.frequency}"]`);
+        if(chip) chip.classList.add('active');
+      }
+      if(med.timing){
+        const chip=document.querySelector(`#medTimingChips .chip[data-value="${med.timing}"]`);
+        if(chip) chip.classList.add('active');
+      }
+      (med.waters||[]).forEach((w,i)=>{
+        if(i>=3) return;
+        document.querySelector(`#medWater${i+1}Name`).value=w.name||'';
+        document.querySelector(`#medWater${i+1}Cc`).value=w.cc||'';
+      });
+      if(med.powder_bags!=null) document.querySelector('#medPowderBags').value=med.powder_bags;
+      if(med.ointment){
+        document.querySelector('#medOintmentName').value=med.ointment.name||'';
+        document.querySelector('#medOintmentArea').value=med.ointment.area||'';
+      }
+      (med.eye||[]).forEach(v=>{
+        const chip=document.querySelector(`#medEyeChips .chip[data-value="${v}"]`);
+        if(chip) chip.classList.add('active');
+      });
+      if(med.needs_fridge) document.querySelector('#medFridgeChip').classList.add('active');
+      if(med.signature_name) document.querySelector('#signatureNameInput').value=med.signature_name;
+      if(medConsentAt){
+        document.querySelector('#medicationSuccess').textContent=`已於 ${new Date(medConsentAt).toLocaleString('zh-TW')} 送出，如需修改請重新填寫並送出即可。`;
+        document.querySelector('#medicationSuccess').classList.add('show');
+      }
+    }
+
+    document.querySelector('#medicationSubmit').addEventListener('click', async ()=>{
+      const errorBox=document.querySelector('#medicationError');
+      const successBox=document.querySelector('#medicationSuccess');
+      errorBox.classList.remove('show');
+      successBox.classList.remove('show');
+      const signatureName=document.querySelector('#signatureNameInput').value.trim();
+      if(!signatureName){ errorBox.textContent='請簽名（填寫中文全名）後再送出。'; errorBox.classList.add('show'); return; }
+      const statusChip=document.querySelector('#medStatusChips .chip.active');
+      const freqChip=document.querySelector('#medFreqChips .chip.active');
+      const timingChip=document.querySelector('#medTimingChips .chip.active');
+      const eyeValues=[...document.querySelectorAll('#medEyeChips .chip.active')].map(c=>c.dataset.value);
+      const waters=[1,2,3].map(i=>({
+        name: document.querySelector(`#medWater${i}Name`).value.trim(),
+        cc: document.querySelector(`#medWater${i}Cc`).value.trim(),
+      })).filter(w=>w.name || w.cc);
+      const medication = {
+        status: statusChip ? statusChip.dataset.value : null,
+        status_time: document.querySelector('#medStatusTime').value || null,
+        frequency: freqChip ? freqChip.dataset.value : null,
+        timing: timingChip ? timingChip.dataset.value : null,
+        waters,
+        powder_bags: document.querySelector('#medPowderBags').value || null,
+        ointment: {
+          name: document.querySelector('#medOintmentName').value.trim(),
+          area: document.querySelector('#medOintmentArea').value.trim(),
+        },
+        eye: eyeValues,
+        needs_fridge: document.querySelector('#medFridgeChip').classList.contains('active'),
+      };
+      try{
+        const result = await callGuardianApi({ action:'submit_medication', childId:selectedChildId, date:dateKey, medication, signatureName });
+        successBox.textContent = `已於 ${new Date(result.medConsentAt).toLocaleString('zh-TW')} 送出，如需修改請重新填寫並送出即可。`;
+        successBox.classList.add('show');
+      }catch(error){
+        errorBox.textContent=error.message;
+        errorBox.classList.add('show');
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>
