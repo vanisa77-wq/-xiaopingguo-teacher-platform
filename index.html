@@ -2735,6 +2735,9 @@
       }
     }
     function selectContactBookChild(childId){
+      // 點孩子會同時重繪症狀／體溫／奶量三張卡片的內容，畫面高度可能因此改變，
+      // 導致瀏覽器捲動位置跳動；記住捲動位置，重繪完再還原，維持視覺穩定。
+      const scrollY=window.scrollY;
       selectedContactBookChildId=childId;
       const name=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${childId}"] .rollcall-chip-name`)?.textContent || '';
       ['#contactBookChildGrid','#tempChildGrid','#milkChildGrid'].forEach(gridSel=>{
@@ -2754,6 +2757,7 @@
       syncAllDetailRows(childId);
       syncTempRows(childId);
       syncMilkRows(childId);
+      window.scrollTo(0, scrollY);
     }
     document.querySelector('#contactBookClassSelect').addEventListener('change', drawContactBookGrid);
     document.querySelector('#contactBookChildGrid').addEventListener('click', e=>{
