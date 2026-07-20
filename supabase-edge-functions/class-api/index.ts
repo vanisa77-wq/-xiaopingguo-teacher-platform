@@ -128,10 +128,18 @@ Deno.serve(async (req) => {
 
     if (action === "child_leave_list_month") {
       const { data, error } = await supabase.from("child_leave_requests")
-        .select("id, leave_type, start_date, end_date, reason, children(name, class_id)")
+        .select("id, child_id, leave_type, start_date, end_date, reason, children(name, class_id)")
         .lte("start_date", body.monthEnd).gte("end_date", body.monthStart).order("start_date");
       if (error) throw error;
       return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "child_leave_update") {
+      const { error } = await supabase.from("child_leave_requests").update({
+        leave_type: leaveType, start_date: startDate, end_date: endDate, reason: reason || null,
+      }).eq("id", body.id);
+      if (error) throw error;
+      return json({ ok: true });
     }
 
     if (action === "child_leave_delete") {

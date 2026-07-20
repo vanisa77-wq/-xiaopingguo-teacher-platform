@@ -389,7 +389,8 @@
           <p class="sub" id="childLeaveFormSelectedRange" style="margin-top:8px;">尚未選擇日期</p>
           <label for="childLeaveReason">事由（選填）</label>
           <textarea id="childLeaveReason"></textarea>
-          <button class="primary" type="submit">登記請假</button>
+          <button class="primary" type="submit" id="childLeaveSubmitButton">登記請假</button>
+          <button class="secondary" type="button" id="childLeaveCancelEditButton" style="display:none;">取消修改</button>
           <div id="childLeaveSuccess" class="success"></div>
           <div id="childLeaveError" class="error-box"></div>
         </form>
@@ -1405,6 +1406,7 @@
       document.querySelector('#leaveTimeRangeGroup').hidden=true;
       updateLeaveHandoverReminder();
     });
+    let editingChildLeaveId = null;
     document.querySelector('#childLeaveForm').addEventListener('submit', async e=>{
       e.preventDefault();
       if(!currentTeacher) return;
@@ -1419,6 +1421,21 @@
       if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
       if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
       if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      if(editingChildLeaveId){
+        try{
+          await callClassApi({ action:'child_leave_update', id: editingChildLeaveId, leaveType, startDate, endDate, reason: reason || null });
+        }catch(error){errorBox.textContent='更新失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+        successBox.textContent='已更新幼兒請假紀錄。';
+        successBox.classList.add('show');
+        editingChildLeaveId=null;
+        document.querySelector('#childLeaveSubmitButton').textContent='登記請假';
+        document.querySelector('#childLeaveCancelEditButton').style.display='none';
+        document.querySelector('#childLeaveForm').reset();
+        childLeaveRangeStart=null; childLeaveRangeEnd=null;
+        drawChildLeaveFormCalendar();
+        loadChildLeaveBoard();
+        return;
+      }
       const { overlapping } = await callClassApi({ action:'child_leave_check_overlap', childId, startDate, endDate });
       if(overlapping && overlapping.length){
         const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '這位幼兒';
@@ -1440,6 +1457,16 @@
       childLeaveRangeStart=null; childLeaveRangeEnd=null;
       drawChildLeaveFormCalendar();
       loadChildLeaveBoard();
+    });
+    document.querySelector('#childLeaveCancelEditButton').addEventListener('click', ()=>{
+      editingChildLeaveId=null;
+      document.querySelector('#childLeaveSubmitButton').textContent='登記請假';
+      document.querySelector('#childLeaveCancelEditButton').style.display='none';
+      document.querySelector('#childLeaveForm').reset();
+      childLeaveRangeStart=null; childLeaveRangeEnd=null;
+      drawChildLeaveFormCalendar();
+      document.querySelector('#childLeaveForm').hidden=true;
+      document.querySelector('#toggleChildLeaveFormButton').textContent='＋ 新增幼兒請假登記';
     });
     let childLeaveFormCalYear = today.getFullYear();
     let childLeaveFormCalMonth = today.getMonth()+1; // 1-12
@@ -1501,6 +1528,7 @@
     });
     let childLeaveCalendarYear = today.getFullYear();
     let childLeaveCalendarMonth = today.getMonth()+1; // 1-12
+    let childLeaveRecordsCache = [];
     async function loadChildLeaveBoard(){
       const daysInMonth = new Date(childLeaveCalendarYear, childLeaveCalendarMonth, 0).getDate();
       const monthStart = `${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-01`;
@@ -1518,6 +1546,7 @@
         return;
       }
       const records=listResult.records||[];
+      childLeaveRecordsCache=records;
       const childLeaveTypeClass={'事假':'personal','病假':'sick','其他':'other'};
       // ===== 月曆 =====
       const firstWeekday=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, 1).getDay();
@@ -1538,8 +1567,8 @@
         html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum${isHoliday?' holiday':''}">${d}</div>${closureHtml}${pills}</div>`;
       }
       grid.innerHTML=html;
-      // ===== 清單（含刪除，方便更正登記錯誤） =====
-      const rows=[...records].sort((a,b)=>b.start_date.localeCompare(a.start_date)).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td><td><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
+      // ===== 清單（含修改／刪除，方便更正登記錯誤） =====
+      const rows=[...records].sort((a,b)=>b.start_date.localeCompare(a.start_date)).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td><td style="white-space:nowrap;"><button class="secondary" type="button" data-edit-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;margin-right:4px;">修改</button><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">本月尚無幼兒請假紀錄。</td></tr>';
       rowsBody.querySelectorAll('[data-delete-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
@@ -1548,6 +1577,28 @@
             await callClassApi({ action:'child_leave_delete', id: button.dataset.deleteId });
           }catch(deleteError){alert('刪除失敗，請確認網路連線後再試一次。');console.error(deleteError);return;}
           loadChildLeaveBoard();
+        });
+      });
+      rowsBody.querySelectorAll('[data-edit-id]').forEach(button=>{
+        button.addEventListener('click', ()=>{
+          const record=childLeaveRecordsCache.find(r=>r.id===button.dataset.editId);
+          if(!record) return;
+          editingChildLeaveId=record.id;
+          document.querySelector('#childLeaveChild').value=record.child_id;
+          document.querySelector('#childLeaveType').value=record.leave_type;
+          document.querySelector('#childLeaveReason').value=record.reason || '';
+          childLeaveRangeStart=record.start_date;
+          childLeaveRangeEnd=record.end_date;
+          const [y,m]=record.start_date.split('-');
+          childLeaveFormCalYear=Number(y);
+          childLeaveFormCalMonth=Number(m);
+          drawChildLeaveFormCalendar();
+          document.querySelector('#childLeaveSubmitButton').textContent='更新請假';
+          document.querySelector('#childLeaveCancelEditButton').style.display='block';
+          const form=document.querySelector('#childLeaveForm');
+          form.hidden=false;
+          document.querySelector('#toggleChildLeaveFormButton').textContent='－ 收合登記表單';
+          form.scrollIntoView({behavior:'smooth', block:'start'});
         });
       });
     }
