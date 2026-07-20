@@ -122,6 +122,15 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (action === "leave_check_overlap") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("leave_type, start_date, end_date, status")
+        .eq("teacher_id", teacherId).in("status", ["pending", "approved"])
+        .lte("start_date", body.endDate).gte("end_date", body.startDate);
+      if (error) throw error;
+      return json({ ok: true, overlapping: data || [] });
+    }
+
     if (action === "leave_create") {
       const { error } = await supabase.from("leave_requests").insert({
         teacher_id: teacherId,

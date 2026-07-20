@@ -1369,6 +1369,13 @@
       const signature=signatureCanvas.toDataURL('image/png');
       const handoverTeacherId=document.querySelector('#leaveHandoverTeacher').value;
       try{
+        const { overlapping } = await callTeacherSelfApi({ action:'leave_check_overlap', startDate, endDate });
+        if(overlapping && overlapping.length){
+          const summary = overlapping.map(r=>`${r.leave_type}（${toROC(r.start_date)}～${toROC(r.end_date)}，${r.status==='approved'?'已核准':'審核中'}）`).join('、');
+          if(!confirm(`您在這段期間已經有請假申請：${summary}\n確定要再送出一筆嗎？`)) return;
+        }
+      }catch(error){errorBox.textContent=`檢查失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
+      try{
         await callTeacherSelfApi({ action:'leave_create', leave: {
           leave_type: leaveType,
           start_date: startDate,
@@ -2706,7 +2713,7 @@
     async function loadLeavePending(){
       const { data, error } = await sb
         .from('leave_requests')
-        .select('id, leave_type, start_date, end_date, days, reason, signature, created_at, handover_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
+        .select('id, teacher_id, leave_type, start_date, end_date, days, reason, signature, created_at, handover_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
         .eq('status','pending')
         .order('created_at');
       if(error){console.error('讀取請假申請失敗：',error);leavePending=[];}
@@ -2754,6 +2761,20 @@
             const reason=await customPrompt('請填寫退回原因（選填，可留空）：','');
             if(reason===null) return;
             update.director_note=reason.trim();
+          }
+          if(button.dataset.action==='approved'){
+            const request=leavePending.find(r=>r.id===button.dataset.id);
+            if(request){
+              const { data: existingApproved, error: overlapError } = await sb.from('leave_requests')
+                .select('leave_type, start_date, end_date')
+                .eq('teacher_id', request.teacher_id).eq('status','approved')
+                .lte('start_date', request.end_date).gte('end_date', request.start_date);
+              if(!overlapError && existingApproved && existingApproved.length){
+                const summary=existingApproved.map(r=>`${r.leave_type}（${toROC(r.start_date)}～${toROC(r.end_date)}）`).join('、');
+                const teacherName=request.teachers ? request.teachers.name : '這位老師';
+                if(!confirm(`${teacherName}在這段期間已經有一筆核准紀錄：${summary}\n確定要再核准這筆嗎？（可能是重複申請）`)) return;
+              }
+            }
           }
           const { error } = await sb.from('leave_requests').update(update).eq('id', button.dataset.id);
           if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
