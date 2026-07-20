@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
 
     if (action === "leave_my_unshared") {
       const { data, error } = await supabase.from("leave_requests")
-        .select("id, leave_type, start_date, end_date, days, early_leave_minutes, early_leave_deduct_note")
+        .select("id, leave_type, start_date, end_date, days, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time")
         .eq("teacher_id", teacherId).eq("status", "approved").is("shared_to_group_at", null)
         .order("decided_at", { ascending: false });
       if (error) throw error;

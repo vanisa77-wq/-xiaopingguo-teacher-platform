@@ -162,6 +162,7 @@ Deno.serve(async (req) => {
       if (list.length >= 3) throw new Error("在校奶量最多只能記錄 3 筆");
       const entry = {
         id: crypto.randomUUID(),
+        slot: slot || null,
         time: time || null,
         cc: cc != null && cc !== "" ? Number(cc) : null,
         drank_cc: drankCc != null && drankCc !== "" ? Number(drankCc) : null,
@@ -181,6 +182,7 @@ Deno.serve(async (req) => {
       if (idx === -1) throw new Error("找不到這筆記錄");
       list[idx] = {
         ...list[idx],
+        slot: slot || list[idx].slot || null,
         time: time || null,
         cc: cc != null && cc !== "" ? Number(cc) : null,
         drank_cc: drankCc != null && drankCc !== "" ? Number(drankCc) : null,
