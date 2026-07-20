@@ -1194,7 +1194,10 @@
     document.querySelector('#contactBookFabMenu').addEventListener('click', e=>{
       const button=e.target.closest('button[data-jump]');
       if(!button) return;
-      document.querySelector('#'+button.dataset.jump)?.scrollIntoView({behavior:'smooth', block:'start'});
+      // 用 'auto'（瞬間跳轉）而非 'smooth'：若老師跳轉後立刻點孩子名字，
+      // 選孩子會觸發捲動位置還原（selectContactBookChild 內的 scrollY 還原），
+      // 若跳轉動畫還沒跑完就跟還原邏輯互搶捲動位置，畫面會跳動。
+      document.querySelector('#'+button.dataset.jump)?.scrollIntoView({behavior:'auto', block:'start'});
       document.querySelector('#contactBookFabMenu').style.display='none';
     });
     // 主任查看浮動快速跳轉按鈕：同一套做法，固定在畫面左下角
