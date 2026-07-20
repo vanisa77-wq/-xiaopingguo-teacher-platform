@@ -229,7 +229,7 @@
         </div>
       </section>
       <section id="attendance" class="view active">
-        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><span id="todayBadge" class="badge">尚未回報</span></div>
+        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;"><span id="clockInBadge" class="badge">尚未打卡</span><span id="todayBadge" class="badge">尚未回報</span></div></div>
         <div class="notice">打卡＋健康回報。每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
         <div class="card clock-status">
           <div id="clockNow" class="clock-now">--:--:--</div>
@@ -1115,6 +1115,16 @@
       if(attendance.clockOut){state.textContent='今日上下班打卡已完成';state.classList.add('finished');}
       else if(attendance.clockIn){state.textContent='已上班，尚未下班打卡';state.classList.add('working');}
       else state.textContent='今日尚未上班打卡';
+      const clockInBadge=document.querySelector('#clockInBadge');
+      if(attendance.clockIn){
+        clockInBadge.textContent=`已上班打卡 ${attendance.clockIn}`;
+        clockInBadge.style.background='#edf8d9';
+        clockInBadge.style.color='#4d7200';
+      } else {
+        clockInBadge.textContent='尚未上班打卡';
+        clockInBadge.style.background='';
+        clockInBadge.style.color='';
+      }
     }
     function saveAttendance(message){
       document.querySelectorAll('.attendance-success-box').forEach(success=>{
