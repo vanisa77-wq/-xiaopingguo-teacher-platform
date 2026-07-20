@@ -1972,7 +1972,7 @@
         if(symptom==='打噴嚏' && next && next[0]==='痰音'){
           const rowA = buildDetailRowHtml(symptom, config, num);
           const rowB = buildDetailRowHtml(next[0], next[1], num+1);
-          parts.push(`<div style="display:flex;gap:8px;align-items:stretch;"><div style="flex:0.45;min-width:0;">${rowA}</div><div style="flex:1.55;min-width:0;">${rowB}</div></div>`);
+          parts.push(`<div style="display:flex;gap:8px;align-items:stretch;"><div style="flex:0 0 auto;">${rowA}</div><div style="flex:1;min-width:0;">${rowB}</div></div>`);
           i++;
           continue;
         }
