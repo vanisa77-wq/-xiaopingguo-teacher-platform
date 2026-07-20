@@ -58,9 +58,9 @@
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.has-milk-recorded { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
-    .milk-hour-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
-    .milk-hour-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
-    .milk-plus5-btn { background:#ede3f7; color:#6b3fa0; border-color:#dcc7f0; }
+    .detail-chip.milk-hour-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .detail-chip.milk-hour-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
+    .detail-chip.milk-plus5-btn, .detail-chip.milk-duration-plus5-btn { background:#ede3f7; color:#6b3fa0; border-color:#dcc7f0; }
     .rollcall-chip.has-temp-recorded-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.has-temp-recorded-noon { background:#fbd7e6; color:#99295b; border-color:#f0b8d4; }
     .rollcall-chip.has-temp-recorded-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
@@ -2342,7 +2342,7 @@
     const MILK_HOUR_OPTIONS = ['7','8','9','10','11','12','13','14','15','16','17'];
     const MILK_MINUTE_OPTIONS = ['00','10','20','30','40','50'];
     const MILK_CC_OPTIONS = ['30','60','90','120','150','180','210','240','270','300'];
-    const MILK_DURATION_OPTIONS = ['5','10','15','20','25','30','40','50','60'];
+    const MILK_DURATION_OPTIONS = ['10','20','30','40','50'];
     let milkRows = [];
     let milkRowUidCounter = 0;
     function nextMilkRowUid(){ return 'm'+(milkRowUidCounter++); }
@@ -2383,6 +2383,7 @@
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:13px;color:#69736a;flex:none;">花費時間(分鐘，選填)：</span>
           ${milkChipRow(row.uid,'duration',MILK_DURATION_OPTIONS)}
+          <button type="button" class="secondary detail-chip milk-duration-plus5-btn" data-row-id="${row.uid}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;flex:none;">+5</button>
         </div>
       </div>`;
     }
@@ -2555,6 +2556,17 @@
         addFiveMinutes(row);
         document.querySelectorAll(`.milk-chip[data-row-id="${row.uid}"][data-group="hour"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.hour));
         document.querySelectorAll(`.milk-chip[data-row-id="${row.uid}"][data-group="minute"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.minute));
+        updateMilkRowDisplay(row);
+        saveMilkRow(row);
+        return;
+      }
+      const durationPlus5Btn=e.target.closest('.milk-duration-plus5-btn');
+      if(durationPlus5Btn){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const row=milkRows.find(r=>r.uid===durationPlus5Btn.dataset.rowId);
+        if(!row) return;
+        row.duration = String((Number(row.duration)||0) + 5);
+        document.querySelectorAll(`.milk-chip[data-row-id="${row.uid}"][data-group="duration"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.duration));
         updateMilkRowDisplay(row);
         saveMilkRow(row);
         return;
