@@ -535,6 +535,29 @@
           <div id="directorLoginError" class="error-box"></div>
         </div>
         <div id="directorPanel" hidden>
+          <div id="directorFab" style="position:fixed;left:16px;bottom:24px;z-index:30;">
+            <div id="directorFabMenu" style="display:none;flex-direction:column;gap:6px;margin-bottom:8px;align-items:flex-start;max-height:60vh;overflow-y:auto;padding:4px;">
+              <button class="secondary" type="button" data-jump="dpHealthReport" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">健康回報</button>
+              <button class="secondary" type="button" data-jump="dpReportRoster" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">回報名單</button>
+              <button class="secondary" type="button" data-jump="dpAttendance" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">出勤打卡</button>
+              <button class="secondary" type="button" data-jump="dpAttendanceHistory" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">打卡查詢</button>
+              <button class="secondary" type="button" data-jump="dpAttendanceCorrections" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">打卡修正</button>
+              <button class="secondary" type="button" data-jump="dpLeaveApproval" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">請假審核</button>
+              <button class="secondary" type="button" data-jump="dpLeaveHistory" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">請假查詢</button>
+              <button class="secondary" type="button" data-jump="dpBackfillLeave" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">代登記假單</button>
+              <button class="secondary" type="button" data-jump="dpTeacherManage" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">老師名單</button>
+              <button class="secondary" type="button" data-jump="dpClassManage" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">班級管理</button>
+              <button class="secondary" type="button" data-jump="dpChildManage" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">幼兒名單</button>
+              <button class="secondary" type="button" data-jump="dpChildLeaveList" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">幼兒請假清單</button>
+              <button class="secondary" type="button" data-jump="dpRollCallOverview" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">點名總覽</button>
+              <button class="secondary" type="button" data-jump="dpRollCallHistory" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">點名查詢</button>
+              <button class="secondary" type="button" data-jump="dpIncidentManage" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">事件通報</button>
+              <button class="secondary" type="button" data-jump="dpHealthExport" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">月報表匯出</button>
+              <button class="secondary" type="button" data-jump="dpLeaveExport" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">請假匯出</button>
+              <button class="secondary" type="button" data-jump="dpOtherExport" style="width:auto;margin:0;padding:9px 16px;font-size:14px;font-weight:700;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;color:#2b2b2b;border:1px solid #5a5f57;">其他匯出</button>
+            </div>
+            <button id="directorFabToggle" type="button" style="width:54px;height:54px;border-radius:50%;border:none;background:var(--green);color:#fff;font-size:22px;font-weight:800;box-shadow:0 4px 14px rgba(35,55,25,.25);cursor:pointer;">☰</button>
+          </div>
           <button id="directorRefreshButton" class="secondary" type="button">↻ 重新整理即時資料</button>
           <p class="sub" id="directorRefreshedAt" style="grid-column:1/-1;text-align:center;margin:6px 0 0;"></p>
           <p id="leavePendingAlert" style="grid-column:1/-1;display:none;color:#c0392b;font-weight:bold;text-align:center;margin:4px 0 0;"></p>
@@ -1160,6 +1183,17 @@
       if(!button) return;
       document.querySelector('#'+button.dataset.jump)?.scrollIntoView({behavior:'smooth', block:'start'});
       document.querySelector('#contactBookFabMenu').style.display='none';
+    });
+    // 主任查看浮動快速跳轉按鈕：同一套做法，固定在畫面左下角
+    document.querySelector('#directorFabToggle').addEventListener('click', ()=>{
+      const menu=document.querySelector('#directorFabMenu');
+      menu.style.display = menu.style.display==='flex' ? 'none' : 'flex';
+    });
+    document.querySelector('#directorFabMenu').addEventListener('click', e=>{
+      const button=e.target.closest('button[data-jump]');
+      if(!button) return;
+      document.querySelector('#'+button.dataset.jump)?.scrollIntoView({behavior:'smooth', block:'start'});
+      document.querySelector('#directorFabMenu').style.display='none';
     });
     document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
 
