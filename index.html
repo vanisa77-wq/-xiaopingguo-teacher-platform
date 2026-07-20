@@ -2679,8 +2679,8 @@
     }
     let directorAutoRefreshTimer=null;
     async function loadDirectorPanelData(){
-      // directorTeachers 要先讀好，drawDirectorReports／drawDirectorAttendance 才會有正確的老師名單可以比對
-      await loadAllTeachers();
+      // directorTeachers、directorTeacherLeaveToday 要先讀好，drawDirectorReports／drawDirectorAttendance 才會有正確的資料可以比對
+      await Promise.all([loadAllTeachers(), loadDirectorTeacherLeaveToday()]);
       await Promise.all([
         loadDirectorReports(), loadDirectorAttendance(), loadLeavePending(),
         loadAllClasses(), loadAllChildren(), loadDirectorChildLeave(), loadRollCallOverview(), loadIncidentManageList(),
@@ -2817,20 +2817,21 @@
     });
     let directorAttendance = [];
     let directorTeacherLeaveToday = new Map(); // teacher_id -> leave_type，今天有核准請假的老師
+    async function loadDirectorTeacherLeaveToday(){
+      const { data, error } = await sb.from('leave_requests')
+        .select('teacher_id, leave_type')
+        .eq('status','approved')
+        .lte('start_date', dateKey).gte('end_date', dateKey);
+      if(error){console.error('讀取今日請假老師失敗：',error);directorTeacherLeaveToday=new Map();return;}
+      directorTeacherLeaveToday = new Map((data||[]).map(r=>[r.teacher_id, r.leave_type]));
+    }
     async function loadDirectorAttendance(){
-      const [attendanceResult, leaveResult] = await Promise.all([
-        sb.from('attendance_records')
-          .select('clock_type, clock_time, teachers(name, teacher_code)')
-          .eq('work_date', dateKey)
-          .order('clock_time'),
-        sb.from('leave_requests')
-          .select('teacher_id, leave_type')
-          .eq('status','approved')
-          .lte('start_date', dateKey).gte('end_date', dateKey),
-      ]);
-      if(attendanceResult.error){console.error('讀取打卡紀錄失敗：',attendanceResult.error);directorAttendance=[];}
-      else directorAttendance = attendanceResult.data || [];
-      directorTeacherLeaveToday = new Map((leaveResult.data||[]).map(r=>[r.teacher_id, r.leave_type]));
+      const { data, error } = await sb.from('attendance_records')
+        .select('clock_type, clock_time, teachers(name, teacher_code)')
+        .eq('work_date', dateKey)
+        .order('clock_time');
+      if(error){console.error('讀取打卡紀錄失敗：',error);directorAttendance=[];}
+      else directorAttendance = data || [];
       drawDirectorAttendance();
     }
     function drawDirectorAttendance(){
@@ -2895,9 +2896,14 @@
       document.querySelector('#missingCount').textContent=Math.max(names.length-records.length,0);
       document.querySelector('#attentionCount').textContent=attention;
       const q=document.querySelector('#search').value || '';
-      const rows = names.filter(n=>n.includes(q)).map(name=>{
+      const rows = directorTeachers.filter(teacher=>`${teacher.name}老師`.includes(q)).map(teacher=>{
+        const name=`${teacher.name}老師`;
         const r=records.find(x=>`${x.name}老師`===name);
-        if(!r) return `<tr><td>${name}</td><td><span class="pill missing">尚未回報</span></td><td>—</td></tr>`;
+        if(!r){
+          const leaveType=directorTeacherLeaveToday.get(teacher.id);
+          const cell=leaveType ? `<span class="pill" style="background:#dbe9fb;color:#2b5a99;">${leaveType}</span>` : '<span class="pill missing">尚未回報</span>';
+          return `<tr><td>${name}</td><td>${cell}</td><td>—</td></tr>`;
+        }
         const warn=r.status!=='正常'||Number(r.temperature)>=37.5;
         const detail=r.treatment?`${r.status}・${r.treatment}`:r.status;
         return `<tr><td>${name}</td><td>${r.temperature}°C<br><span class="pill ${warn?'warn':''}">${detail}</span></td><td>${r.time}</td></tr>`;
