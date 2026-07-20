@@ -589,6 +589,10 @@
             <input id="backfillLeaveStart" type="date" />
             <label for="backfillLeaveEnd">結束日期</label>
             <input id="backfillLeaveEnd" type="date" />
+            <div id="backfillEarlyLeaveMinutesBox" style="display:none;">
+              <label for="backfillEarlyLeaveMinutes">提早幾分鐘下班</label>
+              <input id="backfillEarlyLeaveMinutes" type="number" min="1" placeholder="例如：30" />
+            </div>
             <label for="backfillLeaveReason">備註（選填）</label>
             <input id="backfillLeaveReason" type="text" placeholder="例如：紙本假單補登" />
             <button id="backfillLeaveButton" class="primary" type="button">新增已核准假單</button>
@@ -3507,6 +3511,9 @@
         });
       });
     }
+    document.querySelector('#backfillLeaveType').addEventListener('change', e=>{
+      document.querySelector('#backfillEarlyLeaveMinutesBox').style.display = e.target.value==='提早下班' ? 'block' : 'none';
+    });
     document.querySelector('#backfillLeaveButton').addEventListener('click', async ()=>{
       const errorBox=document.querySelector('#backfillLeaveError');
       const successBox=document.querySelector('#backfillLeaveSuccess');
@@ -3516,16 +3523,20 @@
       const startDate=document.querySelector('#backfillLeaveStart').value;
       const endDate=document.querySelector('#backfillLeaveEnd').value || startDate;
       const reason=document.querySelector('#backfillLeaveReason').value;
+      const isEarlyLeave=leaveType==='提早下班';
+      const earlyLeaveMinutesValue=document.querySelector('#backfillEarlyLeaveMinutes').value;
       if(!teacherId){errorBox.textContent='請選擇老師。';errorBox.classList.add('show');return;}
       if(!startDate){errorBox.textContent='請選擇開始日期。';errorBox.classList.add('show');return;}
       if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      if(isEarlyLeave && (!earlyLeaveMinutesValue || Number(earlyLeaveMinutesValue)<=0)){errorBox.textContent='請填寫提早幾分鐘下班。';errorBox.classList.add('show');return;}
       const days=daysBetweenInclusive(startDate,endDate);
       const { error } = await sb.from('leave_requests').insert({
         teacher_id: teacherId,
         leave_type: leaveType,
         start_date: startDate,
         end_date: endDate,
-        days,
+        days: isEarlyLeave ? 0 : days,
+        early_leave_minutes: isEarlyLeave ? Number(earlyLeaveMinutesValue) : null,
         reason: reason || '主任代登記',
         status: 'approved',
         decided_at: new Date().toISOString(),
@@ -3537,6 +3548,9 @@
       document.querySelector('#backfillLeaveStart').value='';
       document.querySelector('#backfillLeaveEnd').value='';
       document.querySelector('#backfillLeaveReason').value='';
+      document.querySelector('#backfillEarlyLeaveMinutes').value='';
+      document.querySelector('#backfillEarlyLeaveMinutesBox').style.display='none';
+      document.querySelector('#backfillLeaveType').value='特休';
       loadLeaveBoard();
     });
     let directorAttendance = [];
