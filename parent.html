@@ -332,7 +332,7 @@
     document.querySelector('#medFridgeChip').addEventListener('click', ()=>{
       toggleChip(document.querySelector('#medFridgeChip'), null);
     });
-    const COMMON_WATER_MED_NAMES = ['希普利敏液','勝克敏液','息咳寧(液)','米瑞液','愛克痰','咳酚糖漿','喘解液','適喘寧液','安佳熱','依普芬','胃利空懸液劑'];
+    const COMMON_WATER_MED_NAMES = ['希普利敏液','勝克敏液','息咳寧(液)','米瑞液','咳酚糖漿','喘解液','適喘寧液','安佳熱','依普芬','胃利空懸液劑'];
     document.querySelector('#medCommonWaterGrid').innerHTML = COMMON_WATER_MED_NAMES.map(name=>`<button type="button" data-name="${name}">${name}</button>`).join('');
     document.querySelector('#medCommonWaterGrid').addEventListener('click', e=>{
       const btn=e.target.closest('button[data-name]');
