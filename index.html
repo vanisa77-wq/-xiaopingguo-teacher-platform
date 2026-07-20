@@ -57,6 +57,7 @@
     .rollcall-chip.提早接回 { background:#fbe9b0; color:#6b4e0a; border-color:#e0bd54; }
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .rollcall-chip.has-milk-recorded { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.has-temp-recorded-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.has-temp-recorded-noon { background:#fbd7e6; color:#99295b; border-color:#f0b8d4; }
     .rollcall-chip.has-temp-recorded-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
@@ -468,6 +469,14 @@
           <div id="tempChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <div id="tempRows"></div>
           <div id="tempError" class="error-box"></div>
+        </div>
+        <div class="card">
+          <h2>奶量記錄</h2>
+          <p class="sub">先點孩子，再點時間與奶量（c.c.）即自動記錄；在校奶量最多可記錄 3 筆，按「＋ 新增」再填下一筆。</p>
+          <div id="milkChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
+          <div id="milkRows"></div>
+          <div id="milkSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;"></div>
+          <div id="milkError" class="error-box"></div>
         </div>
         <form id="incidentForm" class="card">
           <h2>受傷／事件通報</h2>
@@ -2303,6 +2312,189 @@
         return;
       }
     });
+    // ===== 奶量記錄（最多3筆，無時段限制） =====
+    const MILK_HOUR_OPTIONS = ['7','8','9','10','11','12','13','14','15','16','17','18'];
+    const MILK_MINUTE_OPTIONS = ['00','15','30','45'];
+    const MILK_CC_OPTIONS = ['30','60','90','120','150','180','210','240','270','300'];
+    let milkRows = [];
+    let milkRowUidCounter = 0;
+    function nextMilkRowUid(){ return 'm'+(milkRowUidCounter++); }
+    function blankMilkRow(){ return { uid:nextMilkRowUid(), entryId:null, hour:null, minute:null, cc:null }; }
+    function composeMilkTime(row){
+      return (row.hour && row.minute) ? `${String(row.hour).padStart(2,'0')}:${row.minute}` : null;
+    }
+    function milkChipRow(rowUid, group, options){
+      return options.map(v=>`<button type="button" class="secondary detail-chip milk-chip" data-row-id="${rowUid}" data-group="${group}" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`).join('');
+    }
+    function milkRowHtml(row){
+      return `<div class="milk-pick-row" data-row-id="${row.uid}" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <span class="milk-display" data-row-id="${row.uid}" style="font-weight:700;color:#2b5a99;">尚未選擇</span>
+          <button type="button" class="secondary milk-delete-btn" data-row-id="${row.uid}" style="width:auto;margin:0 0 0 auto;padding:2px 10px;font-size:12px;display:none;">刪除</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
+          ${milkChipRow(row.uid,'hour',MILK_HOUR_OPTIONS)}
+          <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
+          ${milkChipRow(row.uid,'minute',MILK_MINUTE_OPTIONS)}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:#69736a;flex:none;">奶量(c.c.)：</span>
+          ${milkChipRow(row.uid,'cc',MILK_CC_OPTIONS)}
+        </div>
+      </div>`;
+    }
+    function renderMilkRows(){
+      const box=document.querySelector('#milkRows');
+      box.innerHTML = milkRows.map(row=>milkRowHtml(row)).join('')
+        + (milkRows.length<3 ? `<button type="button" class="secondary milk-add-row-btn" style="width:auto;margin:0;padding:6px 16px;">＋ 新增</button>` : '<p class="sub" style="margin:0;">已達最多 3 筆。</p>');
+      milkRows.forEach(row=>{
+        document.querySelectorAll(`.milk-chip[data-row-id="${row.uid}"]`).forEach(chip=>{
+          chip.classList.toggle('active', row[chip.dataset.group]===chip.dataset.value);
+        });
+        updateMilkRowDisplay(row);
+      });
+    }
+    function updateMilkRowDisplay(row){
+      const display=document.querySelector(`.milk-display[data-row-id="${row.uid}"]`);
+      if(!display) return;
+      const time=composeMilkTime(row);
+      const parts=[];
+      if(time) parts.push(time);
+      if(row.cc) parts.push(`${row.cc} c.c.`);
+      display.textContent = parts.length ? parts.join('　') : '尚未選擇';
+      document.querySelector(`.milk-delete-btn[data-row-id="${row.uid}"]`).style.display = row.entryId ? 'inline-block' : 'none';
+    }
+    function initMilkRows(childId){
+      const record=contactBookRecords.find(r=>r.child_id===childId);
+      const list=(record && record.school_milks) || [];
+      milkRows = list.map(entry=>{
+        const row=blankMilkRow();
+        row.entryId=entry.id;
+        if(entry.time){ const [h,m]=entry.time.split(':'); row.hour=String(Number(h)); row.minute=m; }
+        row.cc = entry.cc!=null ? String(entry.cc) : null;
+        return row;
+      });
+      if(!milkRows.length) milkRows=[blankMilkRow()];
+    }
+    function syncMilkRows(childId){
+      initMilkRows(childId);
+      renderMilkRows();
+    }
+    function refreshMilkChildGrid(){
+      document.querySelectorAll('#milkChildGrid .rollcall-chip').forEach(chip=>{
+        const childId=chip.dataset.childId;
+        const record=contactBookRecords.find(r=>r.child_id===childId);
+        const hasAny=record && Array.isArray(record.school_milks) && record.school_milks.length>0;
+        chip.classList.toggle('has-milk-recorded', Boolean(hasAny));
+      });
+    }
+    function applyMilkSaveResult(entryId, time, cc){
+      let existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+      if(!existingRecord){ existingRecord={ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, school_milks:[] }; contactBookRecords.push(existingRecord); }
+      if(!Array.isArray(existingRecord.school_milks)) existingRecord.school_milks=[];
+      const idx=existingRecord.school_milks.findIndex(e=>e.id===entryId);
+      const entry={ id:entryId, time, cc:Number(cc) };
+      if(idx===-1) existingRecord.school_milks.push(entry); else existingRecord.school_milks[idx]=entry;
+    }
+    async function saveMilkRow(row){
+      const time=composeMilkTime(row);
+      const cc=row.cc;
+      if(cc===null || !selectedContactBookChildId) return;
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      const errorBox=document.querySelector('#milkError');
+      errorBox.classList.remove('show');
+      try{
+        if(row.entryId){
+          await callContactBook({ action:'update_milk', classId, childId:selectedContactBookChildId, date:dateKey, entryId:row.entryId, time, cc });
+          applyMilkSaveResult(row.entryId, time, cc);
+        } else {
+          const result = await callContactBook({ action:'add_milk', classId, childId:selectedContactBookChildId, date:dateKey, time, cc });
+          row.entryId = result.entry.id;
+          applyMilkSaveResult(row.entryId, time, cc);
+        }
+      }catch(error){
+        console.error('奶量記錄失敗：',error);
+        errorBox.textContent=`記錄失敗：${error.message}`;
+        errorBox.classList.add('show');
+        return;
+      }
+      updateMilkRowDisplay(row);
+      updateMilkSummary(sortedKidsForClass(classId));
+      refreshMilkChildGrid();
+    }
+    async function deleteMilkRow(row){
+      if(!row.entryId || !selectedContactBookChildId) return;
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      const errorBox=document.querySelector('#milkError');
+      errorBox.classList.remove('show');
+      try{
+        await callContactBook({ action:'delete_milk', classId, childId:selectedContactBookChildId, date:dateKey, entryId:row.entryId });
+      }catch(error){
+        console.error('刪除失敗：',error);
+        errorBox.textContent=`刪除失敗：${error.message}`;
+        errorBox.classList.add('show');
+        return;
+      }
+      const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+      if(existingRecord && Array.isArray(existingRecord.school_milks)){
+        existingRecord.school_milks = existingRecord.school_milks.filter(e=>e.id!==row.entryId);
+      }
+      milkRows = milkRows.filter(r=>r.uid!==row.uid);
+      if(!milkRows.length) milkRows=[blankMilkRow()];
+      renderMilkRows();
+      updateMilkSummary(sortedKidsForClass(classId));
+      refreshMilkChildGrid();
+    }
+    function updateMilkSummary(kids){
+      const box=document.querySelector('#milkSummary');
+      const lines=kids.map((child,index)=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        const list=record && record.school_milks;
+        if(!list || !list.length) return null;
+        const readings=list.map(e=>`${e.time?e.time+' ':''}${e.cc}c.c.`).join('、');
+        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${readings}</span></div>`;
+      }).filter(Boolean);
+      if(lines.length){
+        box.innerHTML = `<b>今日奶量記錄</b>${lines.join('')}`;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
+    }
+    document.querySelector('#milkChildGrid').addEventListener('click', e=>{
+      const chip=e.target.closest('.rollcall-chip');
+      if(!chip) return;
+      selectContactBookChild(chip.dataset.childId);
+    });
+    document.querySelector('#milkRows').addEventListener('click', e=>{
+      const chip=e.target.closest('.milk-chip');
+      if(chip){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const rowUid=chip.dataset.rowId, group=chip.dataset.group, value=chip.dataset.value;
+        const row=milkRows.find(r=>r.uid===rowUid);
+        if(!row) return;
+        const wasActive=chip.classList.contains('active');
+        document.querySelectorAll(`.milk-chip[data-row-id="${rowUid}"][data-group="${group}"]`).forEach(c=>c.classList.remove('active'));
+        if(wasActive){ row[group]=null; } else { chip.classList.add('active'); row[group]=value; }
+        updateMilkRowDisplay(row);
+        saveMilkRow(row);
+        return;
+      }
+      const addBtn=e.target.closest('.milk-add-row-btn');
+      if(addBtn){
+        if(milkRows.length>=3){ alert('在校奶量最多只能記錄 3 筆。'); return; }
+        milkRows.push(blankMilkRow());
+        renderMilkRows();
+        return;
+      }
+      const deleteBtn=e.target.closest('.milk-delete-btn');
+      if(deleteBtn){
+        const row=milkRows.find(r=>r.uid===deleteBtn.dataset.rowId);
+        if(row) deleteMilkRow(row);
+        return;
+      }
+    });
     async function saveDetailSymptom(symptom){
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
       const classId=document.querySelector('#contactBookClassSelect').value;
@@ -2357,6 +2549,10 @@
       });
       renderChildGrid('#tempChildGrid', kids, ()=>'');
       refreshTempChildGrid();
+      renderChildGrid('#milkChildGrid', kids, ()=>'');
+      refreshMilkChildGrid();
+      milkRows=[blankMilkRow()];
+      renderMilkRows();
       document.querySelector('#contactBookSelectedChildLabel').textContent='尚未選擇孩子';
       TEMP_SLOTS.forEach(([slot])=>{
         const el=document.querySelector(`.temp-slot-child[data-slot="${slot}"]`);
@@ -2364,6 +2560,7 @@
       });
       updateContactBookSummary(kids);
       updateTempSummary(kids);
+      updateMilkSummary(kids);
     }
     function renderChildGrid(selector, kids, extraClassFor){
       const grid=document.querySelector(selector);
@@ -2391,7 +2588,7 @@
     function selectContactBookChild(childId){
       selectedContactBookChildId=childId;
       const name=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${childId}"] .rollcall-chip-name`)?.textContent || '';
-      ['#contactBookChildGrid','#tempChildGrid'].forEach(gridSel=>{
+      ['#contactBookChildGrid','#tempChildGrid','#milkChildGrid'].forEach(gridSel=>{
         document.querySelectorAll(`${gridSel} .rollcall-chip`).forEach(c=>c.classList.remove('selected-child'));
         const chip=document.querySelector(`${gridSel} .rollcall-chip[data-child-id="${childId}"]`);
         if(chip) chip.classList.add('selected-child');
@@ -2403,6 +2600,7 @@
       });
       syncAllDetailRows(childId);
       syncTempRows(childId);
+      syncMilkRows(childId);
     }
     document.querySelector('#contactBookClassSelect').addEventListener('change', drawContactBookGrid);
     document.querySelector('#contactBookChildGrid').addEventListener('click', e=>{

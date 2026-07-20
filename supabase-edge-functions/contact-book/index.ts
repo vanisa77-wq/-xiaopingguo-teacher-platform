@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId } = await req.json();
+    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId, cc } = await req.json();
     if (!idToken) throw new Error("缺少登入驗證資訊");
     const lineUserId = await verifyLineIdToken(idToken);
     const { data: caller } = await supabase.from("teachers").select("id, is_active").eq("line_user_id", lineUserId).maybeSingle();
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       const childIds = (kids || []).map((k: any) => k.id);
       if (!childIds.length) return json({ ok: true, records: [] });
       const { data, error } = await supabase.from("daily_records")
-        .select("child_id, symptoms, temps")
+        .select("child_id, symptoms, temps, school_milks")
         .eq("record_date", date)
         .in("child_id", childIds);
       if (error) throw error;
@@ -138,6 +138,53 @@ Deno.serve(async (req) => {
       temps[slot] = list.filter((e: any) => e.id !== entryId);
       const saved = await saveTemps(temps);
       return json({ ok: true, highFlag: saved.high_flag });
+    }
+
+    async function saveMilks(childIdToSave: string, school_milks: any[]) {
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id").eq("child_id", childIdToSave).eq("record_date", date).maybeSingle();
+      if (existing) {
+        const { error } = await supabase.from("daily_records")
+          .update({ school_milks, teacher_id: teacherId }).eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("daily_records")
+          .insert({ child_id: childIdToSave, record_date: date, school_milks, teacher_id: teacherId });
+        if (error) throw error;
+      }
+    }
+
+    if (action === "add_milk") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, school_milks").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const list = Array.isArray(existing?.school_milks) ? [...existing!.school_milks] : [];
+      if (list.length >= 3) throw new Error("在校奶量最多只能記錄 3 筆");
+      const entry = { id: crypto.randomUUID(), time: time || null, cc: Number(cc) };
+      list.push(entry);
+      await saveMilks(childId, list);
+      return json({ ok: true, entry });
+    }
+
+    if (action === "update_milk") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, school_milks").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const list = Array.isArray(existing?.school_milks) ? [...existing!.school_milks] : [];
+      const idx = list.findIndex((e: any) => e.id === entryId);
+      if (idx === -1) throw new Error("找不到這筆記錄");
+      list[idx] = { ...list[idx], time: time || null, cc: Number(cc) };
+      await saveMilks(childId, list);
+      return json({ ok: true });
+    }
+
+    if (action === "delete_milk") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id, school_milks").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const list = Array.isArray(existing?.school_milks) ? existing!.school_milks : [];
+      await saveMilks(childId, list.filter((e: any) => e.id !== entryId));
+      return json({ ok: true });
     }
 
     return json({ error: "unknown action" }, 400);
