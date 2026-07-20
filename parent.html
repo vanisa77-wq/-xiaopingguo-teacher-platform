@@ -78,12 +78,16 @@
         <input type="text" id="displayNameInput" placeholder="選填" />
         <button type="button" class="primary" id="bindConfirm">完成綁定</button>
         <div class="error-box" id="bindError"></div>
+        <button type="button" class="secondary" id="resetTestIdentityFromBind" style="margin-top:12px;">測試身分打錯了？點此重新設定</button>
       </div>
 
       <div class="card hidden" id="childPickerCard">
         <h2>選擇孩子</h2>
         <div class="child-picker" id="childPicker"></div>
-        <button type="button" class="secondary" id="showBindCardAgain">＋ 綁定其他孩子</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="secondary" id="showBindCardAgain">＋ 綁定其他孩子</button>
+          <button type="button" class="secondary" id="resetTestIdentity">重新設定測試身分</button>
+        </div>
       </div>
 
       <div class="card hidden" id="medicationCard">
@@ -236,6 +240,13 @@
     document.querySelector('#showBindCardAgain').addEventListener('click', ()=>{
       showCard('bindCard');
     });
+    function resetTestIdentity(){
+      if(!confirm('確定要重新設定測試身分嗎？目前這個測試身分綁定的孩子清單會需要重新綁定。')) return;
+      localStorage.removeItem('parentTestUserId');
+      window.location.reload();
+    }
+    document.querySelector('#resetTestIdentity').addEventListener('click', resetTestIdentity);
+    document.querySelector('#resetTestIdentityFromBind').addEventListener('click', resetTestIdentity);
 
     async function selectChild(childId){
       selectedChildId=childId;
