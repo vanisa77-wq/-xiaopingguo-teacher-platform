@@ -2383,6 +2383,7 @@
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
           <span style="font-size:13px;color:#69736a;flex:none;">實際喝了多少(c.c.，選填)：</span>
           ${milkChipRow(slot,'drankCc',MILK_CC_OPTIONS)}
+          <button type="button" class="secondary detail-chip milk-drank-all-btn" data-slot="${slot}" style="width:auto;margin:0;padding:1px 7px;flex:none;">喝完</button>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:13px;color:#69736a;flex:none;">花費時間(分鐘，選填)：</span>
@@ -2588,6 +2589,19 @@
       }
       const clearBtn=e.target.closest('.milk-clear-btn');
       if(clearBtn){ clearMilkSlot(clearBtn.dataset.slot); return; }
+      const drankAllBtn=e.target.closest('.milk-drank-all-btn');
+      if(drankAllBtn){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const slot=drankAllBtn.dataset.slot;
+        const row=milkSlotRows[slot];
+        if(!row) return;
+        if(!row.cc){ alert('請先點選泡奶量。'); return; }
+        row.drankCc = row.cc;
+        document.querySelectorAll(`.milk-chip[data-slot="${slot}"][data-group="drankCc"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.drankCc));
+        updateMilkSlotDisplay(slot);
+        saveMilkSlotRow(slot);
+        return;
+      }
       const plus5Btn=e.target.closest('.milk-plus5-btn');
       if(plus5Btn){
         if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
