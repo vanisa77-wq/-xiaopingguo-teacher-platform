@@ -1898,7 +1898,7 @@
       '痰音': { groups: [['輕微','明顯','有喘','哮吼']] },
       '尿布疹': { groups: [['臀部','肛門口','鼠蹊部','生殖器周圍'],['微紅','泛紅','紅腫','紅疹','白點','破皮','出血','疼痛']], customInGroup:1 },
       '皮膚': { groups: [['蚊叮','瘀青','乾燥脫皮','抓擦傷','濕疹','異膚'],['紅','腫','熱'],['左','右'],['臉','頸','胸','腹','背','臀','鼠蹊','手指','手心','手背','手肘','手臂','腿','腳背','腳底','嘴唇']] },
-      '嘔吐': { groups: [['奶','食物','水果','吐水'],['量少','量多']], needsCount:true },
+      '嘔吐': { groups: [['奶','食物','水果','吐水'],['量少','量一般','量多']], needsCount:true },
       '腹瀉': { groups: [['軟','糊','稀','水','血','黏液','黃','黃綠','綠','褐']], needsCount:true },
     };
     // 眼睛排在最後（13），畫面上要放在「脹氣／食慾降」簡易按鈕之後，所以獨立成另一個容器渲染
@@ -1972,7 +1972,7 @@
         if(symptom==='打噴嚏' && next && next[0]==='痰音'){
           const rowA = buildDetailRowHtml(symptom, config, num);
           const rowB = buildDetailRowHtml(next[0], next[1], num+1);
-          parts.push(`<div style="display:flex;gap:8px;align-items:stretch;"><div style="flex:0.75;min-width:0;">${rowA}</div><div style="flex:1.25;min-width:0;">${rowB}</div></div>`);
+          parts.push(`<div style="display:flex;gap:8px;align-items:stretch;"><div style="flex:0.45;min-width:0;">${rowA}</div><div style="flex:1.55;min-width:0;">${rowB}</div></div>`);
           i++;
           continue;
         }
