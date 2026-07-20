@@ -575,13 +575,18 @@
           </div>
           <div class="card wide" id="dpLeaveHistory">
             <h2>請假歷史查詢</h2>
-            <p class="sub">選擇日期區間，查詢老師過去所有請假紀錄（含已核准、已駁回），方便反查。</p>
-            <div class="filter">
-              <input id="leaveHistoryQueryStart" type="date" />
-              <input id="leaveHistoryQueryEnd" type="date" />
+            <p class="sub">點選查詢的請假日期區間，查詢老師過去所有請假紀錄（含已核准、已駁回），方便反查。</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px;">
+              <button type="button" id="leaveHistoryQueryCalPrev" class="secondary" style="width:auto;padding:8px 14px;margin:0;">‹上個月</button>
+              <span id="leaveHistoryQueryCalMonthLabel" style="font-weight:700;"></span>
+              <button type="button" id="leaveHistoryQueryCalNext" class="secondary" style="width:auto;padding:8px 14px;margin:0;">下個月›</button>
             </div>
+            <div id="leaveHistoryQueryCalendarGrid" class="leave-calendar"></div>
+            <p class="sub" id="leaveHistoryQuerySelectedRange" style="margin-top:8px;">尚未選擇日期</p>
             <button id="leaveHistoryQueryButton" class="secondary" type="button">查詢</button>
-            <table><thead><tr><th>老師</th><th>假別</th><th>期間／時段</th><th>狀態</th><th>備註</th></tr></thead><tbody id="leaveHistoryQueryRows"></tbody></table>
+            <div style="overflow-x:auto;">
+            <table style="min-width:640px;"><thead><tr><th>老師</th><th>申請日</th><th>假別</th><th>請假日期</th><th>核准日</th><th>狀態</th><th>備註</th></tr></thead><tbody id="leaveHistoryQueryRows"></tbody></table>
+            </div>
           </div>
           <div class="card" id="dpBackfillLeave">
             <h2>代登記假單</h2>
@@ -3929,18 +3934,75 @@
       rowsBody.innerHTML=rows || '<tr><td colspan="4">此區間查無打卡紀錄。</td></tr>';
     });
 
+    let leaveHistoryQueryCalYear = today.getFullYear();
+    let leaveHistoryQueryCalMonth = today.getMonth()+1; // 1-12
+    let leaveHistoryQueryRangeStart = null; // 'YYYY-MM-DD'
+    let leaveHistoryQueryRangeEnd = null;
+    function drawLeaveHistoryQueryCalendar(){
+      const daysInMonth = new Date(leaveHistoryQueryCalYear, leaveHistoryQueryCalMonth, 0).getDate();
+      document.querySelector('#leaveHistoryQueryCalMonthLabel').textContent = `${leaveHistoryQueryCalYear-1911}年${leaveHistoryQueryCalMonth}月`;
+      const firstWeekday=new Date(leaveHistoryQueryCalYear, leaveHistoryQueryCalMonth-1, 1).getDay();
+      const todayKey=dateKey;
+      const monthHolidays=HOLIDAYS_BY_MONTH[`${leaveHistoryQueryCalYear}-${String(leaveHistoryQueryCalMonth).padStart(2,'0')}`]||[];
+      let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
+      for(let i=0;i<firstWeekday;i++) html+='<div class="leave-pick-day empty"></div>';
+      for(let d=1; d<=daysInMonth; d++){
+        const dk=`${leaveHistoryQueryCalYear}-${String(leaveHistoryQueryCalMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const isHoliday=monthHolidays.includes(dk);
+        const isSelected = dk===leaveHistoryQueryRangeStart || dk===leaveHistoryQueryRangeEnd;
+        const isInRange = leaveHistoryQueryRangeStart && leaveHistoryQueryRangeEnd && dk>leaveHistoryQueryRangeStart && dk<leaveHistoryQueryRangeEnd;
+        const cls=['leave-pick-day'];
+        if(dk===todayKey) cls.push('today');
+        if(isHoliday) cls.push('holiday');
+        if(isSelected) cls.push('selected');
+        if(isInRange) cls.push('in-range');
+        html+=`<div class="${cls.join(' ')}" data-date="${dk}">${d}</div>`;
+      }
+      document.querySelector('#leaveHistoryQueryCalendarGrid').innerHTML=html;
+      const rangeLabel=document.querySelector('#leaveHistoryQuerySelectedRange');
+      if(leaveHistoryQueryRangeStart && leaveHistoryQueryRangeEnd){
+        rangeLabel.textContent = leaveHistoryQueryRangeStart===leaveHistoryQueryRangeEnd ? `已選擇：${toROC(leaveHistoryQueryRangeStart)}` : `已選擇：${toROC(leaveHistoryQueryRangeStart)} ～ ${toROC(leaveHistoryQueryRangeEnd)}`;
+      } else if(leaveHistoryQueryRangeStart){
+        rangeLabel.textContent = `已選擇開始日期：${toROC(leaveHistoryQueryRangeStart)}，請再點一次結束日期（單日請再點同一天）`;
+      } else {
+        rangeLabel.textContent = '尚未選擇日期';
+      }
+    }
+    document.querySelector('#leaveHistoryQueryCalPrev').addEventListener('click', ()=>{
+      leaveHistoryQueryCalMonth--; if(leaveHistoryQueryCalMonth<1){leaveHistoryQueryCalMonth=12;leaveHistoryQueryCalYear--;}
+      drawLeaveHistoryQueryCalendar();
+    });
+    document.querySelector('#leaveHistoryQueryCalNext').addEventListener('click', ()=>{
+      leaveHistoryQueryCalMonth++; if(leaveHistoryQueryCalMonth>12){leaveHistoryQueryCalMonth=1;leaveHistoryQueryCalYear++;}
+      drawLeaveHistoryQueryCalendar();
+    });
+    document.querySelector('#leaveHistoryQueryCalendarGrid').addEventListener('click', e=>{
+      const cell=e.target.closest('.leave-pick-day:not(.empty)');
+      if(!cell) return;
+      const dk=cell.dataset.date;
+      if(!leaveHistoryQueryRangeStart || (leaveHistoryQueryRangeStart && leaveHistoryQueryRangeEnd)){
+        leaveHistoryQueryRangeStart=dk; leaveHistoryQueryRangeEnd=null;
+      } else if(dk>=leaveHistoryQueryRangeStart){
+        leaveHistoryQueryRangeEnd=dk;
+      } else {
+        leaveHistoryQueryRangeEnd=leaveHistoryQueryRangeStart; leaveHistoryQueryRangeStart=dk;
+      }
+      drawLeaveHistoryQueryCalendar();
+    });
+    drawLeaveHistoryQueryCalendar();
     document.querySelector('#leaveHistoryQueryButton').addEventListener('click', async ()=>{
-      const start=document.querySelector('#leaveHistoryQueryStart').value;
-      const end=document.querySelector('#leaveHistoryQueryEnd').value;
+      const start=leaveHistoryQueryRangeStart;
+      const end=leaveHistoryQueryRangeEnd || leaveHistoryQueryRangeStart;
       const rowsBody=document.querySelector('#leaveHistoryQueryRows');
-      if(!start || !end){alert('請選擇開始與結束日期。');return;}
+      if(!start){alert('請先在行事曆點選查詢的日期區間。');return;}
       const { data, error } = await sb
         .from('leave_requests')
-        .select('leave_type, start_date, end_date, days, status, reason, director_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, decided_at, teachers!leave_requests_teacher_id_fkey(name)')
+        .select('leave_type, start_date, end_date, days, status, reason, director_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, created_at, decided_at, teachers!leave_requests_teacher_id_fkey(name)')
         .lte('start_date', end).gte('end_date', start)
         .order('start_date', { ascending:false });
       if(error){alert('查詢失敗，請確認網路連線後再試一次。');console.error(error);return;}
       const statusLabel={ approved:'<span class="pill">已核准</span>', rejected:'<span class="pill warn">已駁回</span>', pending:'<span class="pill missing">待審核</span>' };
+      const toROCDate=t=> t ? toROCWithWeekday(t.slice(0,10)) : '—';
       const rows=(data||[]).map(r=>{
         const isEarlyLeave=r.leave_type==='提早下班';
         const hasTimeRange=r.leave_start_time && r.leave_end_time;
@@ -3950,9 +4012,9 @@
             ? `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
             : r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共${r.days}天）`;
         const note = r.status==='rejected' && r.director_note ? `駁回原因：${r.director_note}` : (r.reason || '—');
-        return `<tr><td style="white-space:nowrap;">${r.teachers?r.teachers.name:''}老師</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${period}</td><td>${statusLabel[r.status]||r.status}</td><td>${note}</td></tr>`;
+        return `<tr><td style="white-space:nowrap;">${r.teachers?r.teachers.name:''}老師</td><td style="white-space:nowrap;">${toROCDate(r.created_at)}</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${period}</td><td style="white-space:nowrap;">${r.status==='pending'?'—':toROCDate(r.decided_at)}</td><td>${statusLabel[r.status]||r.status}</td><td>${note}</td></tr>`;
       }).join('');
-      rowsBody.innerHTML=rows || '<tr><td colspan="5">此區間查無請假紀錄。</td></tr>';
+      rowsBody.innerHTML=rows || '<tr><td colspan="7">此區間查無請假紀錄。</td></tr>';
     });
 
     document.querySelector('#rollCallHistoryButton').addEventListener('click', async ()=>{
