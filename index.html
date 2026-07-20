@@ -532,6 +532,7 @@
             <button class="secondary" type="button" data-jump="dpAttendanceHistory" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">打卡查詢</button>
             <button class="secondary" type="button" data-jump="dpAttendanceCorrections" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">打卡修正</button>
             <button class="secondary" type="button" data-jump="dpLeaveApproval" style="width:auto;padding:8px 12px;margin:0;font-size:12px;position:relative;">請假審核<span id="leavePendingBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#c0392b;color:#fff;border-radius:10px;font-size:10px;padding:1px 5px;">0</span></button>
+            <button class="secondary" type="button" data-jump="dpLeaveHistory" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">請假查詢</button>
             <button class="secondary" type="button" data-jump="dpBackfillLeave" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">代登記假單</button>
             <button class="secondary" type="button" data-jump="dpTeacherManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">老師名單</button>
             <button class="secondary" type="button" data-jump="dpClassManage" style="width:auto;padding:8px 12px;margin:0;font-size:12px;">班級管理</button>
@@ -571,6 +572,16 @@
             <h2>請假審核</h2>
             <p class="sub">老師送出的請假申請，核准後會顯示在請假看板。</p>
             <div id="leaveApprovalList"></div>
+          </div>
+          <div class="card wide" id="dpLeaveHistory">
+            <h2>請假歷史查詢</h2>
+            <p class="sub">選擇日期區間，查詢老師過去所有請假紀錄（含已核准、已駁回），方便反查。</p>
+            <div class="filter">
+              <input id="leaveHistoryQueryStart" type="date" />
+              <input id="leaveHistoryQueryEnd" type="date" />
+            </div>
+            <button id="leaveHistoryQueryButton" class="secondary" type="button">查詢</button>
+            <table><thead><tr><th>老師</th><th>假別</th><th>期間／時段</th><th>狀態</th><th>備註</th></tr></thead><tbody id="leaveHistoryQueryRows"></tbody></table>
           </div>
           <div class="card" id="dpBackfillLeave">
             <h2>代登記假單</h2>
@@ -3916,6 +3927,32 @@
         `<tr><td style="white-space:nowrap;">${toROCWithWeekday(entry.date)}</td><td style="white-space:nowrap;">${entry.name}老師</td><td>${entry.clockIn||'—'}</td><td>${entry.clockOut||'—'}</td></tr>`
       ).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">此區間查無打卡紀錄。</td></tr>';
+    });
+
+    document.querySelector('#leaveHistoryQueryButton').addEventListener('click', async ()=>{
+      const start=document.querySelector('#leaveHistoryQueryStart').value;
+      const end=document.querySelector('#leaveHistoryQueryEnd').value;
+      const rowsBody=document.querySelector('#leaveHistoryQueryRows');
+      if(!start || !end){alert('請選擇開始與結束日期。');return;}
+      const { data, error } = await sb
+        .from('leave_requests')
+        .select('leave_type, start_date, end_date, days, status, reason, director_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, decided_at, teachers!leave_requests_teacher_id_fkey(name)')
+        .lte('start_date', end).gte('end_date', start)
+        .order('start_date', { ascending:false });
+      if(error){alert('查詢失敗，請確認網路連線後再試一次。');console.error(error);return;}
+      const statusLabel={ approved:'<span class="pill">已核准</span>', rejected:'<span class="pill warn">已駁回</span>', pending:'<span class="pill missing">待審核</span>' };
+      const rows=(data||[]).map(r=>{
+        const isEarlyLeave=r.leave_type==='提早下班';
+        const hasTimeRange=r.leave_start_time && r.leave_end_time;
+        const period = isEarlyLeave
+          ? `${toROCWithWeekday(r.start_date)}・提早${r.early_leave_minutes}分鐘${r.early_leave_deduct_note?'・扣抵：'+r.early_leave_deduct_note:''}`
+          : hasTimeRange
+            ? `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
+            : r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共${r.days}天）`;
+        const note = r.status==='rejected' && r.director_note ? `駁回原因：${r.director_note}` : (r.reason || '—');
+        return `<tr><td style="white-space:nowrap;">${r.teachers?r.teachers.name:''}老師</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${period}</td><td>${statusLabel[r.status]||r.status}</td><td>${note}</td></tr>`;
+      }).join('');
+      rowsBody.innerHTML=rows || '<tr><td colspan="5">此區間查無請假紀錄。</td></tr>';
     });
 
     document.querySelector('#rollCallHistoryButton').addEventListener('click', async ()=>{
