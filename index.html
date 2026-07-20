@@ -452,7 +452,17 @@
           <select id="contactBookClassSelect"></select>
           <p class="sub" id="contactBookDate" style="margin-bottom:0;"></p>
         </div>
-        <div class="card">
+        <div id="contactBookFab" style="position:fixed;right:16px;bottom:24px;z-index:30;">
+          <div id="contactBookFabMenu" style="display:none;flex-direction:column;gap:6px;margin-bottom:8px;align-items:flex-end;">
+            <button class="secondary" type="button" data-jump="contactBookSymptomCard" style="width:auto;margin:0;padding:9px 16px;font-size:13px;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;">身體狀況</button>
+            <button class="secondary" type="button" data-jump="contactBookTempCard" style="width:auto;margin:0;padding:9px 16px;font-size:13px;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;">體溫</button>
+            <button class="secondary" type="button" data-jump="contactBookMilkCard" style="width:auto;margin:0;padding:9px 16px;font-size:13px;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;">奶量</button>
+            <button class="secondary" type="button" data-jump="contactBookPoopCard" style="width:auto;margin:0;padding:9px 16px;font-size:13px;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;">排便</button>
+            <button class="secondary" type="button" data-jump="incidentForm" style="width:auto;margin:0;padding:9px 16px;font-size:13px;border-radius:20px;box-shadow:0 3px 10px rgba(35,55,25,.15);background:#fff;">事件通報</button>
+          </div>
+          <button id="contactBookFabToggle" type="button" style="width:54px;height:54px;border-radius:50%;border:none;background:var(--green);color:#fff;font-size:22px;font-weight:800;box-shadow:0 4px 14px rgba(35,55,25,.25);cursor:pointer;">☰</button>
+        </div>
+        <div class="card" id="contactBookSymptomCard">
           <h2>幼兒身體狀況（聯絡簿）</h2>
           <p class="sub">先點孩子，再點下方症狀；預設「良好」不用特別點，只有異常才記錄。同一個孩子可連續點多個症狀。若點錯要修正，先點選該孩子，再點一次上方綠色的「1. 良好」按鈕即可清空重設。</p>
           <div id="contactBookChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;"></div>
@@ -468,21 +478,21 @@
           <div id="contactBookSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;margin-top:14px;"></div>
           <div id="contactBookError" class="error-box"></div>
         </div>
-        <div class="card">
+        <div class="card" id="contactBookTempCard">
           <h2>體溫記錄</h2>
           <p class="sub">點選孩子即自動記錄，額溫預設 36.5°C，異常再點其他數字修正；第一個孩子點過時間後，之後選其他孩子會自動套用同一個時間，不用再點。若同一時段需要多量幾次，按時段旁的「+ 新增」即可再填一筆。體溫達 37.5°C 以上會自動標紅，請參照體溫記錄表處理。</p>
           <div id="tempChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <div id="tempRows"></div>
           <div id="tempError" class="error-box"></div>
         </div>
-        <div class="card">
+        <div class="card" id="contactBookMilkCard">
           <h2>奶量記錄</h2>
           <p class="sub">先點孩子，再點時間與泡奶量即自動記錄；「實際喝了多少」與「花費時間」為選填，小baby需要細記可以都點，其他孩子可以只記時間與泡奶量。分「第一次」「第二次」「第三次」固定三格，通常喝二次的孩子第三次可以不用記錄。</p>
           <div id="milkChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <div id="milkRows"></div>
           <div id="milkError" class="error-box"></div>
         </div>
-        <div class="card">
+        <div class="card" id="contactBookPoopCard">
           <h2>排便記錄</h2>
           <p class="sub">先點孩子，再點時間、量、型態、顏色即自動記錄，皆為選填，可依實際狀況只點需要的項目。分「第一次」「第二次」「第三次」固定三格。</p>
           <div id="poopChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
@@ -1140,6 +1150,17 @@
       document.querySelector('#'+viewName).classList.add('active');
     }
     document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
+    // 班級日誌浮動快速跳轉按鈕：固定在畫面右下角，不管捲到哪裡都能點，避免要滑回最上面才能跳轉
+    document.querySelector('#contactBookFabToggle').addEventListener('click', ()=>{
+      const menu=document.querySelector('#contactBookFabMenu');
+      menu.style.display = menu.style.display==='flex' ? 'none' : 'flex';
+    });
+    document.querySelector('#contactBookFabMenu').addEventListener('click', e=>{
+      const button=e.target.closest('button[data-jump]');
+      if(!button) return;
+      document.querySelector('#'+button.dataset.jump)?.scrollIntoView({behavior:'smooth', block:'start'});
+      document.querySelector('#contactBookFabMenu').style.display='none';
+    });
     document.querySelectorAll('input[name="status"]').forEach(input=>input.addEventListener('change',()=>{const hasSymptoms=document.querySelector('input[name="status"]:checked')?.value==='有症狀';document.querySelector('#symptomBox').classList.toggle('show',hasSymptoms);if(!hasSymptoms){document.querySelectorAll('.symptoms input, input[name="treatment"]').forEach(x=>x.checked=false);document.querySelector('#note').value='';}}));
 
     async function submitHealthReportToSupabase(reportData){
