@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId, cc, drankCc, durationMinutes, amount, texture, color } = await req.json();
+    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId, cc, drankCc, durationMinutes, amount, texture, color, pants, tops, otherText } = await req.json();
     if (!idToken) throw new Error("缺少登入驗證資訊");
     const lineUserId = await verifyLineIdToken(idToken);
     const { data: caller } = await supabase.from("teachers").select("id, is_active").eq("line_user_id", lineUserId).maybeSingle();
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       const childIds = (kids || []).map((k: any) => k.id);
       if (!childIds.length) return json({ ok: true, records: [] });
       const { data, error } = await supabase.from("daily_records")
-        .select("child_id, symptoms, temps, school_milks, school_poops")
+        .select("child_id, symptoms, temps, school_milks, school_poops, bring_items")
         .eq("record_date", date)
         .in("child_id", childIds);
       if (error) throw error;
@@ -259,6 +259,28 @@ Deno.serve(async (req) => {
         .select("id, school_poops").eq("child_id", childId).eq("record_date", date).maybeSingle();
       const list = Array.isArray(existing?.school_poops) ? existing!.school_poops : [];
       await savePoops(childId, list.filter((e: any) => e.id !== entryId));
+      return json({ ok: true });
+    }
+
+    if (action === "update_bring_items") {
+      await assertTeacherOwnsClass(classId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      const bring_items = {
+        items: checked || [],
+        pants: pants != null && pants !== "" ? Number(pants) : null,
+        tops: tops != null && tops !== "" ? Number(tops) : null,
+        other: otherText || null,
+      };
+      if (existing) {
+        const { error } = await supabase.from("daily_records")
+          .update({ bring_items, teacher_id: teacherId }).eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("daily_records")
+          .insert({ child_id: childId, record_date: date, bring_items, teacher_id: teacherId });
+        if (error) throw error;
+      }
       return json({ ok: true });
     }
 
