@@ -479,6 +479,13 @@
           <div id="milkRows"></div>
           <div id="milkError" class="error-box"></div>
         </div>
+        <div class="card">
+          <h2>排便記錄</h2>
+          <p class="sub">先點孩子，再點時間、量、型態、顏色即自動記錄，皆為選填，可依實際狀況只點需要的項目。分「第一次」「第二次」「第三次」固定三格。</p>
+          <div id="poopChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
+          <div id="poopRows"></div>
+          <div id="poopError" class="error-box"></div>
+        </div>
         <form id="incidentForm" class="card">
           <h2>受傷／事件通報</h2>
           <label for="incidentChild">幼兒姓名 <span class="required">＊</span></label>
@@ -2641,6 +2648,285 @@
         return;
       }
     });
+    // ===== 排便記錄（固定第一次／第二次／第三次三格） =====
+    const POOP_SLOTS = [['first','第一次'],['second','第二次'],['third','第三次']];
+    const POOP_SLOT_COLORS = { first:TEMP_SLOT_COLORS.morning, second:TEMP_SLOT_COLORS.noon, third:TEMP_SLOT_COLORS.afternoon };
+    const POOP_SLOT_CHIP_CLASS = { first:'has-temp-recorded-morning', second:'has-temp-recorded-noon', third:'has-temp-recorded-afternoon' };
+    const POOP_HOUR_OPTIONS = MILK_HOUR_OPTIONS;
+    const POOP_MINUTE_OPTIONS = MILK_MINUTE_OPTIONS;
+    const POOP_AMOUNT_OPTIONS = ['多','正常','少'];
+    const POOP_TEXTURE_OPTIONS = ['硬','軟','糊','稀'];
+    const POOP_COLOR_OPTIONS = ['黃','綠','咖啡','黑','紅','白'];
+    let poopSlotRows = {};
+    let poopSlotCollapsed = { first:false, second:false, third:false };
+    function blankPoopSlotRow(){ return { entryId:null, hour:null, minute:null, amount:null, texture:null, color:null }; }
+    function composePoopTime(row){
+      return (row.hour && row.minute) ? `${String(row.hour).padStart(2,'0')}:${row.minute}` : null;
+    }
+    function getActivePoopSlot(){
+      const open=POOP_SLOTS.find(([slot])=>!poopSlotCollapsed[slot]);
+      return open ? open[0] : 'third';
+    }
+    function poopChipRow(slot, group, options){
+      return options.map(v=>`<button type="button" class="secondary detail-chip poop-chip" data-slot="${slot}" data-group="${group}" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`).join('');
+    }
+    function poopHourChipRow(slot){
+      return POOP_HOUR_OPTIONS.map(v=>{
+        const groupClass = Number(v)<=12 ? 'milk-hour-morning' : 'milk-hour-afternoon';
+        return `<button type="button" class="secondary detail-chip poop-chip ${groupClass}" data-slot="${slot}" data-group="hour" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`;
+      }).join('');
+    }
+    function poopSlotMetaHtml(slot){
+      return `<span class="poop-display" data-slot="${slot}" style="font-weight:700;color:#2b5a99;">尚未選擇</span>
+        <button type="button" class="secondary poop-clear-btn" data-slot="${slot}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;display:none;">清除</button>`;
+    }
+    function poopSlotChipsHtml(slot){
+      return `
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0;">
+          <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
+          ${poopHourChipRow(slot)}
+          <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
+          ${poopChipRow(slot,'minute',POOP_MINUTE_OPTIONS)}
+          <button type="button" class="secondary detail-chip poop-plus5-btn" data-slot="${slot}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;flex:none;">+5</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:13px;color:#69736a;flex:none;">量：</span>
+          ${poopChipRow(slot,'amount',POOP_AMOUNT_OPTIONS)}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:13px;color:#69736a;flex:none;">型態：</span>
+          ${poopChipRow(slot,'texture',POOP_TEXTURE_OPTIONS)}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:#69736a;flex:none;">顏色：</span>
+          ${poopChipRow(slot,'color',POOP_COLOR_OPTIONS)}
+        </div>`;
+    }
+    function renderPoopRows(){
+      poopSlotCollapsed = { first:false, second:false, third:false };
+      document.querySelector('#poopRows').innerHTML = POOP_SLOTS.map(([slot,label])=>`
+        <div class="detail-row" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="poop-slot-label" data-slot="${slot}" style="background:${POOP_SLOT_COLORS[slot].bg};color:${POOP_SLOT_COLORS[slot].text};font-weight:700;font-size:15px;padding:3px 10px;border-radius:10px;flex:none;cursor:pointer;">${label}</span>
+            <span class="poop-slot-child" data-slot="${slot}" style="background:${POOP_SLOT_COLORS[slot].bg};color:${POOP_SLOT_COLORS[slot].text};font-size:13px;font-weight:700;padding:3px 10px;border-radius:10px;flex:none;">尚未選擇孩子</span>
+            <span class="poop-slot-meta" data-slot="${slot}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"></span>
+            <button type="button" class="secondary poop-collapse-btn" data-slot="${slot}" style="width:auto;margin:0 0 0 auto;padding:4px 12px;font-size:13px;flex:none;">收合</button>
+          </div>
+          <div class="poop-slot-body" data-slot="${slot}">
+            <div class="poop-slot-chips" data-slot="${slot}"></div>
+            <div class="poop-slot-summary success" data-slot="${slot}" style="background:#eef4e4;color:#69736a;font-size:15px;font-weight:700;line-height:1.7;margin-top:10px;"></div>
+          </div>
+        </div>
+      `).join('');
+      poopSlotRows = {};
+      POOP_SLOTS.forEach(([slot])=>{
+        poopSlotRows[slot]=blankPoopSlotRow();
+        applyPoopSlotCollapse(slot);
+        renderPoopSlotRow(slot);
+      });
+    }
+    function applyPoopSlotCollapse(slot){
+      const collapsed=poopSlotCollapsed[slot];
+      const body=document.querySelector(`.poop-slot-body[data-slot="${slot}"]`);
+      if(body) body.style.display = collapsed ? 'none' : '';
+      const btn=document.querySelector(`.poop-collapse-btn[data-slot="${slot}"]`);
+      if(btn) btn.textContent = collapsed ? '展開' : '收合';
+    }
+    function setPoopSlotCollapsed(slot, collapsed){
+      poopSlotCollapsed[slot]=collapsed;
+      applyPoopSlotCollapse(slot);
+      refreshPoopChildGrid();
+    }
+    function renderPoopSlotRow(slot){
+      const metaEl=document.querySelector(`.poop-slot-meta[data-slot="${slot}"]`);
+      if(metaEl) metaEl.innerHTML = poopSlotMetaHtml(slot);
+      const chipsEl=document.querySelector(`.poop-slot-chips[data-slot="${slot}"]`);
+      if(chipsEl) chipsEl.innerHTML = poopSlotChipsHtml(slot);
+      const row=poopSlotRows[slot];
+      document.querySelectorAll(`.poop-chip[data-slot="${slot}"]`).forEach(chip=>{
+        chip.classList.toggle('active', row[chip.dataset.group]===chip.dataset.value);
+      });
+      updatePoopSlotDisplay(slot);
+    }
+    function updatePoopSlotDisplay(slot){
+      const row=poopSlotRows[slot];
+      const display=document.querySelector(`.poop-display[data-slot="${slot}"]`);
+      if(!display) return;
+      const time=composePoopTime(row);
+      const parts=[];
+      if(time) parts.push(time);
+      if(row.amount) parts.push(`量${row.amount}`);
+      if(row.texture) parts.push(row.texture);
+      if(row.color) parts.push(`${row.color}色`);
+      display.textContent = parts.length ? parts.join('　') : '尚未選擇';
+      const clearBtn=document.querySelector(`.poop-clear-btn[data-slot="${slot}"]`);
+      if(clearBtn) clearBtn.style.display = row.entryId ? 'inline-block' : 'none';
+    }
+    function initPoopSlotRows(childId){
+      const record=contactBookRecords.find(r=>r.child_id===childId);
+      const list=(record && record.school_poops) || [];
+      poopSlotRows = {};
+      POOP_SLOTS.forEach(([slot])=>{
+        const entry=list.find(e=>e.slot===slot);
+        const row=blankPoopSlotRow();
+        if(entry){
+          row.entryId=entry.id;
+          if(entry.time){ const [h,m]=entry.time.split(':'); row.hour=String(Number(h)); row.minute=m; }
+          row.amount = entry.amount || null;
+          row.texture = entry.texture || null;
+          row.color = entry.color || null;
+        }
+        poopSlotRows[slot]=row;
+      });
+    }
+    function syncPoopRows(childId){
+      initPoopSlotRows(childId);
+      POOP_SLOTS.forEach(([slot])=>renderPoopSlotRow(slot));
+      refreshPoopChildGrid();
+    }
+    function refreshPoopChildGrid(){
+      const activeSlot=getActivePoopSlot();
+      document.querySelectorAll('#poopChildGrid .rollcall-chip').forEach(chip=>{
+        const childId=chip.dataset.childId;
+        const record=contactBookRecords.find(r=>r.child_id===childId);
+        const list=record && Array.isArray(record.school_poops) ? record.school_poops : [];
+        const hasEntry=list.some(e=>e.slot===activeSlot);
+        Object.values(POOP_SLOT_CHIP_CLASS).forEach(c=>chip.classList.remove(c));
+        if(hasEntry) chip.classList.add(POOP_SLOT_CHIP_CLASS[activeSlot]);
+      });
+    }
+    function applyPoopSaveResult(slot, entryId, time, amount, texture, color){
+      let existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+      if(!existingRecord){ existingRecord={ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, school_poops:[] }; contactBookRecords.push(existingRecord); }
+      if(!Array.isArray(existingRecord.school_poops)) existingRecord.school_poops=[];
+      const idx=existingRecord.school_poops.findIndex(e=>e.id===entryId);
+      const entry={ id:entryId, slot, time, amount, texture, color };
+      if(idx===-1) existingRecord.school_poops.push(entry); else existingRecord.school_poops[idx]=entry;
+    }
+    async function savePoopSlotRow(slot){
+      const row=poopSlotRows[slot];
+      const time=composePoopTime(row);
+      const { amount, texture, color } = row;
+      if((!amount && !texture && !color) || !selectedContactBookChildId) return;
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      const errorBox=document.querySelector('#poopError');
+      errorBox.classList.remove('show');
+      try{
+        if(row.entryId){
+          await callContactBook({ action:'update_poop', classId, childId:selectedContactBookChildId, date:dateKey, entryId:row.entryId, slot, time, amount, texture, color });
+        } else {
+          const result = await callContactBook({ action:'add_poop', classId, childId:selectedContactBookChildId, date:dateKey, slot, time, amount, texture, color });
+          row.entryId = result.entry.id;
+        }
+      }catch(error){
+        console.error('排便記錄失敗：',error);
+        errorBox.textContent=`記錄失敗：${error.message}`;
+        errorBox.classList.add('show');
+        return;
+      }
+      applyPoopSaveResult(slot, row.entryId, time, amount, texture, color);
+      updatePoopSlotDisplay(slot);
+      updatePoopSlotSummary(slot, sortedKidsForClass(classId));
+      refreshPoopChildGrid();
+      if(slot==='second'){ setPoopSlotCollapsed('first', true); }
+      else if(slot==='third'){ setPoopSlotCollapsed('first', true); setPoopSlotCollapsed('second', true); }
+    }
+    async function clearPoopSlot(slot){
+      const row=poopSlotRows[slot];
+      if(!row || !row.entryId || !selectedContactBookChildId) return;
+      const classId=document.querySelector('#contactBookClassSelect').value;
+      const errorBox=document.querySelector('#poopError');
+      errorBox.classList.remove('show');
+      try{
+        await callContactBook({ action:'delete_poop', classId, childId:selectedContactBookChildId, date:dateKey, entryId:row.entryId });
+      }catch(error){
+        console.error('清除失敗：',error);
+        errorBox.textContent=`清除失敗：${error.message}`;
+        errorBox.classList.add('show');
+        return;
+      }
+      const existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
+      if(existingRecord && Array.isArray(existingRecord.school_poops)){
+        existingRecord.school_poops = existingRecord.school_poops.filter(e=>e.id!==row.entryId);
+      }
+      poopSlotRows[slot]=blankPoopSlotRow();
+      renderPoopSlotRow(slot);
+      updatePoopSlotSummary(slot, sortedKidsForClass(classId));
+      refreshPoopChildGrid();
+    }
+    function updatePoopSlotSummary(slot, kids){
+      const box=document.querySelector(`.poop-slot-summary[data-slot="${slot}"]`);
+      if(!box) return;
+      const label=(POOP_SLOTS.find(([s])=>s===slot)||[])[1] || '';
+      const lines=kids.map((child,index)=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        const entry=record && Array.isArray(record.school_poops) ? record.school_poops.find(e=>e.slot===slot) : null;
+        if(!entry) return null;
+        const parts=[];
+        if(entry.time) parts.push(entry.time);
+        if(entry.amount) parts.push(`量${entry.amount}`);
+        if(entry.texture) parts.push(entry.texture);
+        if(entry.color) parts.push(`${entry.color}色`);
+        const partsHtml=parts.map(p=>`<span style="white-space:nowrap;">${p}</span>`).join(' ');
+        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${partsHtml}</span></div>`;
+      }).filter(Boolean);
+      if(lines.length){
+        box.innerHTML = `<b>今日${label}排便記錄</b>${lines.join('')}`;
+        box.classList.add('show');
+      } else {
+        box.classList.remove('show');
+      }
+    }
+    function updatePoopSummary(kids){
+      POOP_SLOTS.forEach(([slot])=>updatePoopSlotSummary(slot, kids));
+    }
+    document.querySelector('#poopChildGrid').addEventListener('click', e=>{
+      const chip=e.target.closest('.rollcall-chip');
+      if(!chip) return;
+      selectContactBookChild(chip.dataset.childId);
+    });
+    document.querySelector('#poopRows').addEventListener('click', e=>{
+      const chip=e.target.closest('.poop-chip');
+      if(chip){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const slot=chip.dataset.slot, group=chip.dataset.group, value=chip.dataset.value;
+        const row=poopSlotRows[slot];
+        if(!row) return;
+        const wasActive=chip.classList.contains('active');
+        document.querySelectorAll(`.poop-chip[data-slot="${slot}"][data-group="${group}"]`).forEach(c=>c.classList.remove('active'));
+        if(wasActive){ row[group]=null; } else { chip.classList.add('active'); row[group]=value; }
+        updatePoopSlotDisplay(slot);
+        savePoopSlotRow(slot);
+        return;
+      }
+      const clearBtn=e.target.closest('.poop-clear-btn');
+      if(clearBtn){ clearPoopSlot(clearBtn.dataset.slot); return; }
+      const plus5Btn=e.target.closest('.poop-plus5-btn');
+      if(plus5Btn){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const slot=plus5Btn.dataset.slot;
+        const row=poopSlotRows[slot];
+        if(!row) return;
+        addFiveMinutes(row);
+        document.querySelectorAll(`.poop-chip[data-slot="${slot}"][data-group="hour"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.hour));
+        document.querySelectorAll(`.poop-chip[data-slot="${slot}"][data-group="minute"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.minute));
+        updatePoopSlotDisplay(slot);
+        savePoopSlotRow(slot);
+        return;
+      }
+      const collapseBtn=e.target.closest('.poop-collapse-btn');
+      if(collapseBtn){
+        const slot=collapseBtn.dataset.slot;
+        setPoopSlotCollapsed(slot, !poopSlotCollapsed[slot]);
+        return;
+      }
+      const slotLabel=e.target.closest('.poop-slot-label');
+      if(slotLabel){
+        const slot=slotLabel.dataset.slot;
+        POOP_SLOTS.forEach(([s])=>setPoopSlotCollapsed(s, s!==slot));
+        return;
+      }
+    });
     async function saveDetailSymptom(symptom){
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
       const classId=document.querySelector('#contactBookClassSelect').value;
@@ -2698,6 +2984,9 @@
       renderChildGrid('#milkChildGrid', kids, ()=>'');
       renderMilkRows();
       refreshMilkChildGrid();
+      renderChildGrid('#poopChildGrid', kids, ()=>'');
+      renderPoopRows();
+      refreshPoopChildGrid();
       document.querySelector('#contactBookSelectedChildLabel').textContent='尚未選擇孩子';
       TEMP_SLOTS.forEach(([slot])=>{
         const el=document.querySelector(`.temp-slot-child[data-slot="${slot}"]`);
@@ -2707,9 +2996,14 @@
         const el=document.querySelector(`.milk-slot-child[data-slot="${slot}"]`);
         if(el) el.textContent='尚未選擇孩子';
       });
+      POOP_SLOTS.forEach(([slot])=>{
+        const el=document.querySelector(`.poop-slot-child[data-slot="${slot}"]`);
+        if(el) el.textContent='尚未選擇孩子';
+      });
       updateContactBookSummary(kids);
       updateTempSummary(kids);
       updateMilkSummary(kids);
+      updatePoopSummary(kids);
     }
     function renderChildGrid(selector, kids, extraClassFor){
       const grid=document.querySelector(selector);
@@ -2740,7 +3034,7 @@
       const scrollY=window.scrollY;
       selectedContactBookChildId=childId;
       const name=document.querySelector(`#contactBookChildGrid .rollcall-chip[data-child-id="${childId}"] .rollcall-chip-name`)?.textContent || '';
-      ['#contactBookChildGrid','#tempChildGrid','#milkChildGrid'].forEach(gridSel=>{
+      ['#contactBookChildGrid','#tempChildGrid','#milkChildGrid','#poopChildGrid'].forEach(gridSel=>{
         document.querySelectorAll(`${gridSel} .rollcall-chip`).forEach(c=>c.classList.remove('selected-child'));
         const chip=document.querySelector(`${gridSel} .rollcall-chip[data-child-id="${childId}"]`);
         if(chip) chip.classList.add('selected-child');
@@ -2754,9 +3048,14 @@
         const el=document.querySelector(`.milk-slot-child[data-slot="${slot}"]`);
         if(el) el.textContent=name;
       });
+      POOP_SLOTS.forEach(([slot])=>{
+        const el=document.querySelector(`.poop-slot-child[data-slot="${slot}"]`);
+        if(el) el.textContent=name;
+      });
       syncAllDetailRows(childId);
       syncTempRows(childId);
       syncMilkRows(childId);
+      syncPoopRows(childId);
       window.scrollTo(0, scrollY);
     }
     document.querySelector('#contactBookClassSelect').addEventListener('change', drawContactBookGrid);
