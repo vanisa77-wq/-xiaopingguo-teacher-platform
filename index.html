@@ -1568,7 +1568,7 @@
       }
       grid.innerHTML=html;
       // ===== 清單（含修改／刪除，方便更正登記錯誤） =====
-      const rows=[...records].sort((a,b)=>b.start_date.localeCompare(a.start_date)).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td><td style="white-space:nowrap;"><button class="secondary" type="button" data-edit-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;margin-right:4px;">修改</button><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
+      const rows=[...records].sort((a,b)=>b.start_date.localeCompare(a.start_date)).map(r=>`<tr><td style="white-space:nowrap;">${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}`}</td><td style="white-space:nowrap;"><button class="secondary" type="button" data-edit-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;margin-right:4px;">修改</button><button class="secondary" type="button" data-delete-id="${r.id}" style="width:auto;padding:5px 10px;font-size:12px;">刪除</button></td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">本月尚無幼兒請假紀錄。</td></tr>';
       rowsBody.querySelectorAll('[data-delete-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
@@ -2904,7 +2904,7 @@
         const leavePill=leaveType?`<span class="pill" style="background:#dbe9fb;color:#2b5a99;">${leaveType}</span>`:'';
         const clockInCell = entry && entry.clockIn ? entry.clockIn : (leavePill || '<span class="pill missing">尚未打卡</span>');
         const clockOutCell = entry && entry.clockOut ? entry.clockOut : (leavePill || '<span class="pill missing">尚未打卡</span>');
-        return `<tr><td>${teacher.name}老師</td><td>${clockInCell}</td><td>${clockOutCell}</td></tr>`;
+        return `<tr><td style="white-space:nowrap;">${teacher.name}老師</td><td>${clockInCell}</td><td>${clockOutCell}</td></tr>`;
       }).join('');
       document.querySelector('#clockedInCount').textContent=clockedIn;
       document.querySelector('#clockedOutCount').textContent=clockedOut;
@@ -2921,7 +2921,7 @@
       if(error){console.error('讀取打卡修正紀錄失敗：',error);rowsBody.innerHTML='';return;}
       const typeLabel={clock_in:'上班',clock_out:'下班'};
       const timeText=t=>t ? new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false}) : '—';
-      const rows=(data||[]).map(r=>`<tr><td>${toROC(r.work_date)}</td><td>${r.teachers?r.teachers.name:''}老師</td><td>${typeLabel[r.clock_type]||r.clock_type}</td><td>${timeText(r.old_clock_time)}</td><td>${r.reason||'—'}</td><td>${timeText(r.corrected_at)}</td></tr>`).join('');
+      const rows=(data||[]).map(r=>`<tr><td style="white-space:nowrap;">${toROCWithWeekday(r.work_date)}</td><td style="white-space:nowrap;">${r.teachers?r.teachers.name:''}老師</td><td>${typeLabel[r.clock_type]||r.clock_type}</td><td>${timeText(r.old_clock_time)}</td><td>${r.reason||'—'}</td><td>${timeText(r.corrected_at)}</td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="6">目前沒有打卡修正紀錄。</td></tr>';
     }
     async function loadDirectorReports(){
@@ -2953,11 +2953,11 @@
         if(!r){
           const leaveType=directorTeacherLeaveToday.get(teacher.id);
           const cell=leaveType ? `<span class="pill" style="background:#dbe9fb;color:#2b5a99;">${leaveType}</span>` : '<span class="pill missing">尚未回報</span>';
-          return `<tr><td>${name}</td><td>${cell}</td><td>—</td></tr>`;
+          return `<tr><td style="white-space:nowrap;">${name}</td><td>${cell}</td><td>—</td></tr>`;
         }
         const warn=r.status!=='正常'||Number(r.temperature)>=37.5;
         const detail=r.treatment?`${r.status}・${r.treatment}`:r.status;
-        return `<tr><td>${name}</td><td>${r.temperature}°C<br><span class="pill ${warn?'warn':''}">${detail}</span></td><td>${r.time}</td></tr>`;
+        return `<tr><td style="white-space:nowrap;">${name}</td><td>${r.temperature}°C<br><span class="pill ${warn?'warn':''}">${detail}</span></td><td>${r.time}</td></tr>`;
       }).join('');
       document.querySelector('#reportRows').innerHTML=rows;
     }
@@ -3121,7 +3121,7 @@
         .limit(50);
       const rowsBody=document.querySelector('#directorChildLeaveRows');
       if(error){console.error('讀取幼兒請假清單失敗：',error);rowsBody.innerHTML='';return;}
-      const rows=(data||[]).map(r=>`<tr><td>${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td>${toROC(r.start_date)} ～ ${toROC(r.end_date)}</td></tr>`).join('');
+      const rows=(data||[]).map(r=>`<tr><td style="white-space:nowrap;">${r.children?r.children.name:''}</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}`}</td></tr>`).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="3">目前沒有幼兒請假紀錄。</td></tr>';
     }
 
@@ -3146,7 +3146,7 @@
         const sickLeave=classRecords.filter(r=>r.status==='病假').length;
         const done = totalKids>0 && classRecords.length>=totalKids;
         const statusPill = totalKids===0 ? '<span class="pill inactive">無幼兒</span>' : (done ? '<span class="pill">已完成</span>' : '<span class="pill missing">尚未點名</span>');
-        return `<tr><td>${cls.name}</td><td>${totalKids}</td><td>${present}</td><td>${notArrived}</td><td>${late}</td><td>${personalLeave}</td><td>${sickLeave}</td><td>${statusPill}</td></tr>`;
+        return `<tr><td style="white-space:nowrap;">${cls.name}</td><td>${totalKids}</td><td>${present}</td><td>${notArrived}</td><td>${late}</td><td>${personalLeave}</td><td>${sickLeave}</td><td>${statusPill}</td></tr>`;
       }).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="8">目前沒有班級資料。</td></tr>';
 
@@ -3226,7 +3226,7 @@
         byKey.set(key, entry);
       });
       const rows=[...byKey.values()].sort((a,b)=>a.date.localeCompare(b.date)).map(entry=>
-        `<tr><td>${toROC(entry.date)}</td><td>${entry.name}老師</td><td>${entry.clockIn||'—'}</td><td>${entry.clockOut||'—'}</td></tr>`
+        `<tr><td style="white-space:nowrap;">${toROCWithWeekday(entry.date)}</td><td style="white-space:nowrap;">${entry.name}老師</td><td>${entry.clockIn||'—'}</td><td>${entry.clockOut||'—'}</td></tr>`
       ).join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="4">此區間查無打卡紀錄。</td></tr>';
     });
@@ -3247,7 +3247,7 @@
       const rows=(data||[])
         .filter(r=>r.children && (!classId || r.children.class_id===classId))
         .sort((a,b)=> a.roll_date.localeCompare(b.roll_date))
-        .map(r=>`<tr><td>${toROC(r.roll_date)}</td><td>${classNameById.get(r.children.class_id)||''}</td><td>${r.children.name}</td><td>${r.status}</td><td>${r.note||'—'}</td></tr>`)
+        .map(r=>`<tr><td style="white-space:nowrap;">${toROCWithWeekday(r.roll_date)}</td><td style="white-space:nowrap;">${classNameById.get(r.children.class_id)||''}</td><td style="white-space:nowrap;">${r.children.name}</td><td>${r.status}</td><td>${r.note||'—'}</td></tr>`)
         .join('');
       rowsBody.innerHTML=rows || '<tr><td colspan="5">此區間查無點名紀錄。</td></tr>';
     });
