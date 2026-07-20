@@ -508,14 +508,6 @@
           <div id="bringItemsChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <p class="sub" id="bringItemsSelectedChildLabel" style="margin:0 0 8px;">尚未選擇孩子</p>
           <div id="bringItemsChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <span style="font-size:14px;color:#2b2b2b;font-weight:700;">褲子：</span>
-            <div id="bringItemsPantsChips" style="display:flex;gap:6px;"></div>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
-            <span style="font-size:14px;color:#2b2b2b;font-weight:700;">上衣：</span>
-            <div id="bringItemsTopsChips" style="display:flex;gap:6px;"></div>
-          </div>
           <input type="text" id="bringItemsOther" style="width:100%;margin-top:10px;padding:8px 10px;font-size:14px;border:1px solid #dfe4d9;border-radius:10px;color:#2b2b2b;" placeholder="其他說明（選填）" />
           <div id="bringItemsSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;margin-top:14px;"></div>
           <div id="bringItemsError" class="error-box"></div>
@@ -3026,14 +3018,10 @@
         return;
       }
     });
-    const BRING_ITEMS_OPTIONS = ['尿布','奶粉','濕紙巾','圍兜','小方巾','衛生紙','手套','清洗後寢具','其他'];
-    const BRING_ITEMS_QTY_OPTIONS = ['1件','2件'];
+    const BRING_ITEMS_OPTIONS = ['尿布','奶粉','濕紙巾','圍兜','小方巾','衛生紙','手套','褲子','上衣','1件','2件','清洗後寢具','其他'];
     function renderBringItemsChips(){
       const box=document.querySelector('#bringItemsChips');
       box.innerHTML = BRING_ITEMS_OPTIONS.map(opt=>`<button type="button" class="secondary bring-items-chip" data-item="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
-      const qtyHtml=BRING_ITEMS_QTY_OPTIONS.map(opt=>`<button type="button" class="secondary bring-items-chip" data-value="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
-      document.querySelector('#bringItemsPantsChips').innerHTML = qtyHtml;
-      document.querySelector('#bringItemsTopsChips').innerHTML = qtyHtml;
     }
     renderBringItemsChips();
     function bringItemsRecordFor(childId){
@@ -3041,15 +3029,9 @@
     }
     function syncBringItemsRow(childId){
       const record=bringItemsRecordFor(childId);
-      const bi=(record && record.bring_items) || { items:[], pants:null, tops:null, other:null };
+      const bi=(record && record.bring_items) || { items:[], other:null };
       document.querySelectorAll('#bringItemsChips .bring-items-chip').forEach(c=>{
         c.classList.toggle('active', (bi.items||[]).includes(c.dataset.item));
-      });
-      document.querySelectorAll('#bringItemsPantsChips .bring-items-chip').forEach(c=>{
-        c.classList.toggle('active', bi.pants!=null && c.dataset.value===`${bi.pants}件`);
-      });
-      document.querySelectorAll('#bringItemsTopsChips .bring-items-chip').forEach(c=>{
-        c.classList.toggle('active', bi.tops!=null && c.dataset.value===`${bi.tops}件`);
       });
       document.querySelector('#bringItemsOther').value = bi.other || '';
     }
@@ -3059,23 +3041,21 @@
       const errorBox=document.querySelector('#bringItemsError');
       errorBox.classList.remove('show');
       const checked=[...document.querySelectorAll('#bringItemsChips .bring-items-chip.active')].map(c=>c.dataset.item);
-      const pantsActive=document.querySelector('#bringItemsPantsChips .bring-items-chip.active');
-      const topsActive=document.querySelector('#bringItemsTopsChips .bring-items-chip.active');
-      const pants=pantsActive ? pantsActive.dataset.value.replace('件','') : '';
-      const tops=topsActive ? topsActive.dataset.value.replace('件','') : '';
       const otherText=document.querySelector('#bringItemsOther').value.trim();
       try{
-        await callContactBook({ action:'update_bring_items', classId, childId:selectedContactBookChildId, date:dateKey, checked, pants, tops, otherText });
+        await callContactBook({ action:'update_bring_items', classId, childId:selectedContactBookChildId, date:dateKey, checked, otherText });
       }catch(error){
         console.error('記錄失敗：',error);
         errorBox.textContent=`記錄失敗：${error.message}`;
         errorBox.classList.add('show');
         return;
       }
-      const bring_items = { items:checked, pants: pants!=='' ? Number(pants) : null, tops: tops!=='' ? Number(tops) : null, other: otherText || null };
+      const bring_items = { items:checked, other: otherText || null };
       const existingRecord=bringItemsRecordFor(selectedContactBookChildId);
       if(existingRecord){ existingRecord.bring_items = bring_items; }
       else{ contactBookRecords.push({ child_id: selectedContactBookChildId, bring_items }); }
+      const kidChip=document.querySelector(`#bringItemsChildGrid .rollcall-chip[data-child-id="${selectedContactBookChildId}"]`);
+      if(kidChip) kidChip.classList.toggle('has-symptom', Boolean(checked.length || otherText));
       updateBringItemsSummary(sortedKidsForClass(classId));
     }
     function updateBringItemsSummary(kids){
@@ -3085,8 +3065,6 @@
         const bi=record && record.bring_items;
         if(!bi) return null;
         const parts=[...(bi.items||[])];
-        if(bi.pants!=null) parts.push(`褲子${bi.pants}件`);
-        if(bi.tops!=null) parts.push(`上衣${bi.tops}件`);
         if(bi.other) parts.push(bi.other);
         if(!parts.length) return null;
         return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${parts.join('／')}</span></div>`;
@@ -3110,19 +3088,6 @@
       chip.classList.toggle('active');
       saveBringItems();
     });
-    function bringItemsQtyGroupClick(groupSelector){
-      return e=>{
-        const chip=e.target.closest('.bring-items-chip');
-        if(!chip) return;
-        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
-        const wasActive=chip.classList.contains('active');
-        document.querySelectorAll(`${groupSelector} .bring-items-chip`).forEach(c=>c.classList.remove('active'));
-        if(!wasActive) chip.classList.add('active');
-        saveBringItems();
-      };
-    }
-    document.querySelector('#bringItemsPantsChips').addEventListener('click', bringItemsQtyGroupClick('#bringItemsPantsChips'));
-    document.querySelector('#bringItemsTopsChips').addEventListener('click', bringItemsQtyGroupClick('#bringItemsTopsChips'));
     document.querySelector('#bringItemsOther').addEventListener('change', saveBringItems);
     async function saveDetailSymptom(symptom){
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
@@ -3184,7 +3149,11 @@
       renderChildGrid('#poopChildGrid', kids, ()=>'');
       renderPoopRows();
       refreshPoopChildGrid();
-      renderChildGrid('#bringItemsChildGrid', kids, ()=>'');
+      renderChildGrid('#bringItemsChildGrid', kids, child=>{
+        const record=contactBookRecords.find(r=>r.child_id===child.id);
+        const bi=record && record.bring_items;
+        return bi && ((bi.items && bi.items.length) || bi.other) ? 'has-symptom' : '';
+      });
       document.querySelector('#bringItemsSelectedChildLabel').textContent='尚未選擇孩子';
       syncBringItemsRow(null);
       document.querySelector('#contactBookSelectedChildLabel').textContent='尚未選擇孩子';
