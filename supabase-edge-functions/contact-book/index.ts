@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId, cc } = await req.json();
+    const { action, idToken, classId, childId, date, checked, slot, time, temp, entryId, cc, drankCc, durationMinutes } = await req.json();
     if (!idToken) throw new Error("缺少登入驗證資訊");
     const lineUserId = await verifyLineIdToken(idToken);
     const { data: caller } = await supabase.from("teachers").select("id, is_active").eq("line_user_id", lineUserId).maybeSingle();
@@ -160,7 +160,13 @@ Deno.serve(async (req) => {
         .select("id, school_milks").eq("child_id", childId).eq("record_date", date).maybeSingle();
       const list = Array.isArray(existing?.school_milks) ? [...existing!.school_milks] : [];
       if (list.length >= 3) throw new Error("在校奶量最多只能記錄 3 筆");
-      const entry = { id: crypto.randomUUID(), time: time || null, cc: Number(cc) };
+      const entry = {
+        id: crypto.randomUUID(),
+        time: time || null,
+        cc: cc != null && cc !== "" ? Number(cc) : null,
+        drank_cc: drankCc != null && drankCc !== "" ? Number(drankCc) : null,
+        duration_minutes: durationMinutes != null && durationMinutes !== "" ? Number(durationMinutes) : null,
+      };
       list.push(entry);
       await saveMilks(childId, list);
       return json({ ok: true, entry });
@@ -173,7 +179,13 @@ Deno.serve(async (req) => {
       const list = Array.isArray(existing?.school_milks) ? [...existing!.school_milks] : [];
       const idx = list.findIndex((e: any) => e.id === entryId);
       if (idx === -1) throw new Error("找不到這筆記錄");
-      list[idx] = { ...list[idx], time: time || null, cc: Number(cc) };
+      list[idx] = {
+        ...list[idx],
+        time: time || null,
+        cc: cc != null && cc !== "" ? Number(cc) : null,
+        drank_cc: drankCc != null && drankCc !== "" ? Number(drankCc) : null,
+        duration_minutes: durationMinutes != null && durationMinutes !== "" ? Number(durationMinutes) : null,
+      };
       await saveMilks(childId, list);
       return json({ ok: true });
     }

@@ -472,7 +472,7 @@
         </div>
         <div class="card">
           <h2>奶量記錄</h2>
-          <p class="sub">先點孩子，再點時間與奶量（c.c.）即自動記錄；在校奶量最多可記錄 3 筆，按「＋ 新增」再填下一筆。</p>
+          <p class="sub">先點孩子，再點時間與泡奶量即自動記錄；「實際喝了多少」與「花費時間」為選填，小baby需要細記可以都點，其他孩子可以只記時間與泡奶量。在校奶量最多可記錄 3 筆，按「＋ 新增」再填下一筆。</p>
           <div id="milkChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <div id="milkRows"></div>
           <div id="milkSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;"></div>
@@ -2316,10 +2316,11 @@
     const MILK_HOUR_OPTIONS = ['7','8','9','10','11','12','13','14','15','16','17','18'];
     const MILK_MINUTE_OPTIONS = ['00','15','30','45'];
     const MILK_CC_OPTIONS = ['30','60','90','120','150','180','210','240','270','300'];
+    const MILK_DURATION_OPTIONS = ['5','10','15','20','25','30','40','50','60'];
     let milkRows = [];
     let milkRowUidCounter = 0;
     function nextMilkRowUid(){ return 'm'+(milkRowUidCounter++); }
-    function blankMilkRow(){ return { uid:nextMilkRowUid(), entryId:null, hour:null, minute:null, cc:null }; }
+    function blankMilkRow(){ return { uid:nextMilkRowUid(), entryId:null, hour:null, minute:null, cc:null, drankCc:null, duration:null }; }
     function composeMilkTime(row){
       return (row.hour && row.minute) ? `${String(row.hour).padStart(2,'0')}:${row.minute}` : null;
     }
@@ -2338,9 +2339,17 @@
           <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
           ${milkChipRow(row.uid,'minute',MILK_MINUTE_OPTIONS)}
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <span style="font-size:13px;color:#69736a;flex:none;">奶量(c.c.)：</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:13px;color:#69736a;flex:none;">泡奶量(c.c.)：</span>
           ${milkChipRow(row.uid,'cc',MILK_CC_OPTIONS)}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:13px;color:#69736a;flex:none;">實際喝了多少(c.c.，選填)：</span>
+          ${milkChipRow(row.uid,'drankCc',MILK_CC_OPTIONS)}
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:#69736a;flex:none;">花費時間(分鐘，選填)：</span>
+          ${milkChipRow(row.uid,'duration',MILK_DURATION_OPTIONS)}
         </div>
       </div>`;
     }
@@ -2361,7 +2370,9 @@
       const time=composeMilkTime(row);
       const parts=[];
       if(time) parts.push(time);
-      if(row.cc) parts.push(`${row.cc} c.c.`);
+      if(row.cc) parts.push(`泡${row.cc}c.c.`);
+      if(row.drankCc) parts.push(`喝${row.drankCc}c.c.`);
+      if(row.duration) parts.push(`${row.duration}分鐘`);
       display.textContent = parts.length ? parts.join('　') : '尚未選擇';
       document.querySelector(`.milk-delete-btn[data-row-id="${row.uid}"]`).style.display = row.entryId ? 'inline-block' : 'none';
     }
@@ -2373,6 +2384,8 @@
         row.entryId=entry.id;
         if(entry.time){ const [h,m]=entry.time.split(':'); row.hour=String(Number(h)); row.minute=m; }
         row.cc = entry.cc!=null ? String(entry.cc) : null;
+        row.drankCc = entry.drank_cc!=null ? String(entry.drank_cc) : null;
+        row.duration = entry.duration_minutes!=null ? String(entry.duration_minutes) : null;
         return row;
       });
       if(!milkRows.length) milkRows=[blankMilkRow()];
@@ -2389,29 +2402,29 @@
         chip.classList.toggle('has-milk-recorded', Boolean(hasAny));
       });
     }
-    function applyMilkSaveResult(entryId, time, cc){
+    function applyMilkSaveResult(entryId, time, cc, drankCc, duration){
       let existingRecord=contactBookRecords.find(r=>r.child_id===selectedContactBookChildId);
       if(!existingRecord){ existingRecord={ child_id:selectedContactBookChildId, symptoms:{good:true,checked:[]}, school_milks:[] }; contactBookRecords.push(existingRecord); }
       if(!Array.isArray(existingRecord.school_milks)) existingRecord.school_milks=[];
       const idx=existingRecord.school_milks.findIndex(e=>e.id===entryId);
-      const entry={ id:entryId, time, cc:Number(cc) };
+      const entry={ id:entryId, time, cc:cc!=null?Number(cc):null, drank_cc:drankCc!=null?Number(drankCc):null, duration_minutes:duration!=null?Number(duration):null };
       if(idx===-1) existingRecord.school_milks.push(entry); else existingRecord.school_milks[idx]=entry;
     }
     async function saveMilkRow(row){
       const time=composeMilkTime(row);
-      const cc=row.cc;
-      if(cc===null || !selectedContactBookChildId) return;
+      const { cc, drankCc, duration } = row;
+      if((cc===null && drankCc===null && duration===null) || !selectedContactBookChildId) return;
       const classId=document.querySelector('#contactBookClassSelect').value;
       const errorBox=document.querySelector('#milkError');
       errorBox.classList.remove('show');
       try{
         if(row.entryId){
-          await callContactBook({ action:'update_milk', classId, childId:selectedContactBookChildId, date:dateKey, entryId:row.entryId, time, cc });
-          applyMilkSaveResult(row.entryId, time, cc);
+          await callContactBook({ action:'update_milk', classId, childId:selectedContactBookChildId, date:dateKey, entryId:row.entryId, time, cc, drankCc, durationMinutes:duration });
+          applyMilkSaveResult(row.entryId, time, cc, drankCc, duration);
         } else {
-          const result = await callContactBook({ action:'add_milk', classId, childId:selectedContactBookChildId, date:dateKey, time, cc });
+          const result = await callContactBook({ action:'add_milk', classId, childId:selectedContactBookChildId, date:dateKey, time, cc, drankCc, durationMinutes:duration });
           row.entryId = result.entry.id;
-          applyMilkSaveResult(row.entryId, time, cc);
+          applyMilkSaveResult(row.entryId, time, cc, drankCc, duration);
         }
       }catch(error){
         console.error('奶量記錄失敗：',error);
@@ -2452,7 +2465,14 @@
         const record=contactBookRecords.find(r=>r.child_id===child.id);
         const list=record && record.school_milks;
         if(!list || !list.length) return null;
-        const readings=list.map(e=>`${e.time?e.time+' ':''}${e.cc}c.c.`).join('、');
+        const readings=list.map(e=>{
+          const parts=[];
+          if(e.time) parts.push(e.time);
+          if(e.cc!=null) parts.push(`泡${e.cc}c.c.`);
+          if(e.drank_cc!=null) parts.push(`喝${e.drank_cc}c.c.`);
+          if(e.duration_minutes!=null) parts.push(`${e.duration_minutes}分鐘`);
+          return parts.join(' ');
+        }).join('、');
         return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${readings}</span></div>`;
       }).filter(Boolean);
       if(lines.length){
