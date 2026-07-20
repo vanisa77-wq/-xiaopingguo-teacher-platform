@@ -2025,7 +2025,7 @@
     }
     const TEMP_SLOTS = [['morning','早上'],['noon','中午'],['afternoon','下午']];
     const TEMP_HOUR_OPTIONS = { morning:['7','8','9','10'], noon:['11','12','13','14'], afternoon:['15','16','17','18'] };
-    const TEMP_MINUTE_OPTIONS = ['00','15','30','45'];
+    const TEMP_MINUTE_OPTIONS = ['00','10','20','30','40','50'];
     const TEMP_WHOLE_OPTIONS = ['36','37','38','39','40'];
     const TEMP_DECIMAL_OPTIONS = ['.1','.2','.3','.4','.5','.6','.7','.8','.9'];
     const TEMP_SLOT_COLORS = { morning:{bg:'#ffe6cc',text:'#7a4110'}, noon:{bg:'#fbd7e6',text:'#99295b'}, afternoon:{bg:'#d7e8fb',text:'#2b5a99'} };
@@ -2039,6 +2039,15 @@
     }
     function composeTempTime(row){
       return (row.hour && row.minute) ? `${String(row.hour).padStart(2,'0')}:${row.minute}` : null;
+    }
+    // 時間欄位共用：把目前選的時間加5分鐘（無條件進位到下一個整點）
+    function addFiveMinutes(row){
+      let hour=Number(row.hour)||0;
+      let minute=Number(row.minute)||0;
+      minute+=5;
+      if(minute>=60){ minute-=60; hour+=1; }
+      row.hour=String(hour);
+      row.minute=String(minute).padStart(2,'0');
     }
     function composeTempValue(row){
       if(!row.whole) return null;
@@ -2059,6 +2068,7 @@
           ${tempChipRow(slot,row.uid,'hour',TEMP_HOUR_OPTIONS[slot])}
           <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
           ${tempChipRow(slot,row.uid,'minute',TEMP_MINUTE_OPTIONS)}
+          <button type="button" class="secondary temp-plus5-btn" data-slot="${slot}" data-row-id="${row.uid}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;flex:none;">+5</button>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <span style="font-size:13px;color:#69736a;flex:none;">額溫：</span>
@@ -2311,10 +2321,23 @@
         TEMP_SLOTS.forEach(([s])=>setTempSlotCollapsed(s, s!==slot));
         return;
       }
+      const plus5Btn=e.target.closest('.temp-plus5-btn');
+      if(plus5Btn){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const slot=plus5Btn.dataset.slot, rowUid=plus5Btn.dataset.rowId;
+        const row=(tempRows[slot]||[]).find(r=>r.uid===rowUid);
+        if(!row) return;
+        addFiveMinutes(row);
+        document.querySelectorAll(`.temp-chip[data-row-id="${rowUid}"][data-group="hour"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.hour));
+        document.querySelectorAll(`.temp-chip[data-row-id="${rowUid}"][data-group="minute"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.minute));
+        updateTempRowDisplay(slot, row);
+        saveTempRow(slot, row);
+        return;
+      }
     });
     // ===== 奶量記錄（最多3筆，無時段限制） =====
-    const MILK_HOUR_OPTIONS = ['7','8','9','10','11','12','13','14','15','16','17','18'];
-    const MILK_MINUTE_OPTIONS = ['00','15','30','45'];
+    const MILK_HOUR_OPTIONS = ['7','8','9','10','11','12','13','14','15','16','17'];
+    const MILK_MINUTE_OPTIONS = ['00','10','20','30','40','50'];
     const MILK_CC_OPTIONS = ['30','60','90','120','150','180','210','240','270','300'];
     const MILK_DURATION_OPTIONS = ['5','10','15','20','25','30','40','50','60'];
     let milkRows = [];
@@ -2338,6 +2361,7 @@
           ${milkChipRow(row.uid,'hour',MILK_HOUR_OPTIONS)}
           <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
           ${milkChipRow(row.uid,'minute',MILK_MINUTE_OPTIONS)}
+          <button type="button" class="secondary milk-plus5-btn" data-row-id="${row.uid}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;flex:none;">+5</button>
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
           <span style="font-size:13px;color:#69736a;flex:none;">泡奶量(c.c.)：</span>
@@ -2512,6 +2536,18 @@
       if(deleteBtn){
         const row=milkRows.find(r=>r.uid===deleteBtn.dataset.rowId);
         if(row) deleteMilkRow(row);
+        return;
+      }
+      const plus5Btn=e.target.closest('.milk-plus5-btn');
+      if(plus5Btn){
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const row=milkRows.find(r=>r.uid===plus5Btn.dataset.rowId);
+        if(!row) return;
+        addFiveMinutes(row);
+        document.querySelectorAll(`.milk-chip[data-row-id="${row.uid}"][data-group="hour"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.hour));
+        document.querySelectorAll(`.milk-chip[data-row-id="${row.uid}"][data-group="minute"]`).forEach(c=>c.classList.toggle('active', c.dataset.value===row.minute));
+        updateMilkRowDisplay(row);
+        saveMilkRow(row);
         return;
       }
     });
