@@ -3018,7 +3018,7 @@
         return;
       }
     });
-    const BRING_ITEMS_OPTIONS = ['尿布','奶粉','濕紙巾','圍兜','小方巾','衛生紙','手套','褲子','上衣','1件','2件','清洗後寢具','其他'];
+    const BRING_ITEMS_OPTIONS = ['尿布','奶粉','濕紙巾','圍兜','小方巾','衛生紙','手套','褲子1件','褲子2件','上衣1件','上衣2件','清洗後寢具','其他'];
     function renderBringItemsChips(){
       const box=document.querySelector('#bringItemsChips');
       box.innerHTML = BRING_ITEMS_OPTIONS.map(opt=>`<button type="button" class="secondary bring-items-chip" data-item="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
@@ -3058,28 +3058,13 @@
       if(kidChip) kidChip.classList.toggle('has-symptom', Boolean(checked.length || otherText));
       updateBringItemsSummary(sortedKidsForClass(classId));
     }
-    function formatBringItemsParts(items){
-      const result=[];
-      let skipNext=false;
-      for(let i=0;i<items.length;i++){
-        if(skipNext){ skipNext=false; continue; }
-        const it=items[i];
-        if((it==='褲子'||it==='上衣') && (items[i+1]==='1件'||items[i+1]==='2件')){
-          result.push(it+items[i+1]);
-          skipNext=true;
-        } else {
-          result.push(it);
-        }
-      }
-      return result;
-    }
     function updateBringItemsSummary(kids){
       const box=document.querySelector('#bringItemsSummary');
       const lines=kids.map((child,index)=>{
         const record=bringItemsRecordFor(child.id);
         const bi=record && record.bring_items;
         if(!bi) return null;
-        const parts=formatBringItemsParts(bi.items||[]);
+        const parts=[...(bi.items||[])];
         if(bi.other) parts.push(bi.other);
         if(!parts.length) return null;
         return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${parts.join('／')}</span></div>`;
