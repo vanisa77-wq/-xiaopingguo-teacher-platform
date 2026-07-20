@@ -58,6 +58,9 @@
     .rollcall-chip.selected-child { box-shadow:inset 0 0 0 2px #2b5a99; border-color:#2b5a99; }
     .rollcall-chip.has-symptom { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.has-milk-recorded { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .milk-hour-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
+    .milk-hour-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
+    .milk-plus5-btn { background:#ede3f7; color:#6b3fa0; border-color:#dcc7f0; }
     .rollcall-chip.has-temp-recorded-morning { background:#ffe6cc; color:#7a4110; border-color:#f3caa0; }
     .rollcall-chip.has-temp-recorded-noon { background:#fbd7e6; color:#99295b; border-color:#f0b8d4; }
     .rollcall-chip.has-temp-recorded-afternoon { background:#d7e8fb; color:#2b5a99; border-color:#b9d2f3; }
@@ -2350,6 +2353,12 @@
     function milkChipRow(rowUid, group, options){
       return options.map(v=>`<button type="button" class="secondary detail-chip milk-chip" data-row-id="${rowUid}" data-group="${group}" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`).join('');
     }
+    function milkHourChipRow(rowUid){
+      return MILK_HOUR_OPTIONS.map(v=>{
+        const groupClass = Number(v)<=12 ? 'milk-hour-morning' : 'milk-hour-afternoon';
+        return `<button type="button" class="secondary detail-chip milk-chip ${groupClass}" data-row-id="${rowUid}" data-group="hour" data-value="${v}" style="width:auto;margin:0;flex:none;">${v}</button>`;
+      }).join('');
+    }
     function milkRowHtml(row){
       return `<div class="milk-pick-row" data-row-id="${row.uid}" style="border:1px solid #dfe4d9;border-radius:12px;padding:8px 10px;margin-bottom:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
@@ -2358,7 +2367,7 @@
         </div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
           <span style="font-size:13px;color:#69736a;flex:none;">時間：</span>
-          ${milkChipRow(row.uid,'hour',MILK_HOUR_OPTIONS)}
+          ${milkHourChipRow(row.uid)}
           <span style="flex:none;width:1px;align-self:stretch;background:#dfe4d9;"></span>
           ${milkChipRow(row.uid,'minute',MILK_MINUTE_OPTIONS)}
           <button type="button" class="secondary detail-chip milk-plus5-btn" data-row-id="${row.uid}" style="width:auto;margin:0;padding:2px 10px;font-size:12px;flex:none;">+5</button>
