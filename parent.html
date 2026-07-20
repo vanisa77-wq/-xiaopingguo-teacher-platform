@@ -132,6 +132,7 @@
         <label>內服藥：藥粉</label>
         <div class="subfield-group">
           <div class="field-row water-row"><span class="field-label">藥粉</span><div class="chip-row cc-chip-row" data-target="medPowderBags"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button></div><span style="flex:none;display:flex;align-items:center;gap:2px;padding:8px 10px;border:1px solid #dfe4d9;border-radius:12px;background:#f1f3ed;"><input type="text" id="medPowderBags" readonly placeholder="—" style="flex:none;width:24px;padding:0;border:0;background:transparent;text-align:right;" autocomplete="off" /><span style="font-size:13px;color:#69736a;">包</span></span></div>
+          <input type="text" id="medPowderNote" placeholder="可填寫藥粉名稱等說明（選填）" style="margin-top:8px;" />
         </div>
 
         <label>內服藥：藥水（最多 3 種，選填）</label>
@@ -385,7 +386,7 @@
       document.querySelectorAll('#medicationCard .chip').forEach(c=>c.classList.remove('active'));
       document.querySelectorAll('#medCommonWaterGrid button').forEach(c=>{ c.classList.remove('active'); delete c.dataset.slot; });
       document.querySelector('#medStatusTimeWrap').classList.add('hidden');
-      ['medWater1Name','medWater1Cc','medWater2Name','medWater2Cc','medWater3Name','medWater3Cc','medPowderBags','medOintmentName','medOintmentArea','signatureNameInput'].forEach(id=>{
+      ['medWater1Name','medWater1Cc','medWater2Name','medWater2Cc','medWater3Name','medWater3Cc','medPowderBags','medPowderNote','medOintmentName','medOintmentArea','signatureNameInput'].forEach(id=>{
         document.querySelector('#'+id).value='';
       });
       document.querySelector('#medicationSuccess').classList.remove('show');
@@ -422,6 +423,7 @@
         if(gridBtn){ gridBtn.classList.add('active'); gridBtn.dataset.slot=slot; }
       });
       if(med.powder_bags!=null) setChipFieldValue('medPowderBags', med.powder_bags);
+      if(med.powder_note) document.querySelector('#medPowderNote').value=med.powder_note;
       if(med.ointment){
         document.querySelector('#medOintmentName').value=med.ointment.name||'';
         document.querySelector('#medOintmentArea').value=med.ointment.area||'';
@@ -463,6 +465,7 @@
         timing: timingChip ? timingChip.dataset.value : null,
         waters,
         powder_bags: document.querySelector('#medPowderBags').value || null,
+        powder_note: document.querySelector('#medPowderNote').value.trim() || null,
         ointment: {
           name: document.querySelector('#medOintmentName').value.trim(),
           area: document.querySelector('#medOintmentArea').value.trim(),
