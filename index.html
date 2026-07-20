@@ -504,13 +504,17 @@
         </div>
         <div class="card" id="contactBookBringItemsCard">
           <h2>明天須帶物品</h2>
-          <p class="sub">先點孩子，再點需要提醒家長準備的物品；褲子／上衣可填件數，其他可填文字說明，皆為選填。</p>
+          <p class="sub">先點孩子，再點需要提醒家長準備的物品，皆為選填。</p>
           <div id="bringItemsChildGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:10px;"></div>
           <p class="sub" id="bringItemsSelectedChildLabel" style="margin:0 0 8px;">尚未選擇孩子</p>
           <div id="bringItemsChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-          <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;">
-            <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:#2b2b2b;">褲子<input type="number" min="0" id="bringItemsPants" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="件數" />件</label>
-            <label style="display:flex;align-items:center;gap:6px;font-size:14px;color:#2b2b2b;">上衣<input type="number" min="0" id="bringItemsTops" style="width:56px;padding:4px 6px;font-size:13px;border:1px solid #dfe4d9;border-radius:8px;color:#2b2b2b;" placeholder="件數" />件</label>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+            <span style="font-size:14px;color:#2b2b2b;font-weight:700;">褲子：</span>
+            <div id="bringItemsPantsChips" style="display:flex;gap:6px;"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;">
+            <span style="font-size:14px;color:#2b2b2b;font-weight:700;">上衣：</span>
+            <div id="bringItemsTopsChips" style="display:flex;gap:6px;"></div>
           </div>
           <input type="text" id="bringItemsOther" style="width:100%;margin-top:10px;padding:8px 10px;font-size:14px;border:1px solid #dfe4d9;border-radius:10px;color:#2b2b2b;" placeholder="其他說明（選填）" />
           <div id="bringItemsSummary" class="success" style="background:#eef4e4;color:#69736a;font-size:16px;font-weight:700;line-height:1.7;margin-top:14px;"></div>
@@ -3022,10 +3026,14 @@
         return;
       }
     });
-    const BRING_ITEMS_OPTIONS = ['尿布/奶粉','濕紙巾','圍兜/小方巾','衛生紙/手套','清洗後寢具','其他'];
+    const BRING_ITEMS_OPTIONS = ['尿布','奶粉','濕紙巾','圍兜','小方巾','衛生紙','手套','清洗後寢具','其他'];
+    const BRING_ITEMS_QTY_OPTIONS = ['1件','2件'];
     function renderBringItemsChips(){
       const box=document.querySelector('#bringItemsChips');
       box.innerHTML = BRING_ITEMS_OPTIONS.map(opt=>`<button type="button" class="secondary bring-items-chip" data-item="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
+      const qtyHtml=BRING_ITEMS_QTY_OPTIONS.map(opt=>`<button type="button" class="secondary bring-items-chip" data-value="${opt}" style="width:auto;margin:0;flex:none;">${opt}</button>`).join('');
+      document.querySelector('#bringItemsPantsChips').innerHTML = qtyHtml;
+      document.querySelector('#bringItemsTopsChips').innerHTML = qtyHtml;
     }
     renderBringItemsChips();
     function bringItemsRecordFor(childId){
@@ -3037,8 +3045,12 @@
       document.querySelectorAll('#bringItemsChips .bring-items-chip').forEach(c=>{
         c.classList.toggle('active', (bi.items||[]).includes(c.dataset.item));
       });
-      document.querySelector('#bringItemsPants').value = bi.pants!=null ? bi.pants : '';
-      document.querySelector('#bringItemsTops').value = bi.tops!=null ? bi.tops : '';
+      document.querySelectorAll('#bringItemsPantsChips .bring-items-chip').forEach(c=>{
+        c.classList.toggle('active', bi.pants!=null && c.dataset.value===`${bi.pants}件`);
+      });
+      document.querySelectorAll('#bringItemsTopsChips .bring-items-chip').forEach(c=>{
+        c.classList.toggle('active', bi.tops!=null && c.dataset.value===`${bi.tops}件`);
+      });
       document.querySelector('#bringItemsOther').value = bi.other || '';
     }
     async function saveBringItems(){
@@ -3047,8 +3059,10 @@
       const errorBox=document.querySelector('#bringItemsError');
       errorBox.classList.remove('show');
       const checked=[...document.querySelectorAll('#bringItemsChips .bring-items-chip.active')].map(c=>c.dataset.item);
-      const pants=document.querySelector('#bringItemsPants').value;
-      const tops=document.querySelector('#bringItemsTops').value;
+      const pantsActive=document.querySelector('#bringItemsPantsChips .bring-items-chip.active');
+      const topsActive=document.querySelector('#bringItemsTopsChips .bring-items-chip.active');
+      const pants=pantsActive ? pantsActive.dataset.value.replace('件','') : '';
+      const tops=topsActive ? topsActive.dataset.value.replace('件','') : '';
       const otherText=document.querySelector('#bringItemsOther').value.trim();
       try{
         await callContactBook({ action:'update_bring_items', classId, childId:selectedContactBookChildId, date:dateKey, checked, pants, tops, otherText });
@@ -3096,8 +3110,19 @@
       chip.classList.toggle('active');
       saveBringItems();
     });
-    document.querySelector('#bringItemsPants').addEventListener('change', saveBringItems);
-    document.querySelector('#bringItemsTops').addEventListener('change', saveBringItems);
+    function bringItemsQtyGroupClick(groupSelector){
+      return e=>{
+        const chip=e.target.closest('.bring-items-chip');
+        if(!chip) return;
+        if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
+        const wasActive=chip.classList.contains('active');
+        document.querySelectorAll(`${groupSelector} .bring-items-chip`).forEach(c=>c.classList.remove('active'));
+        if(!wasActive) chip.classList.add('active');
+        saveBringItems();
+      };
+    }
+    document.querySelector('#bringItemsPantsChips').addEventListener('click', bringItemsQtyGroupClick('#bringItemsPantsChips'));
+    document.querySelector('#bringItemsTopsChips').addEventListener('click', bringItemsQtyGroupClick('#bringItemsTopsChips'));
     document.querySelector('#bringItemsOther').addEventListener('change', saveBringItems);
     async function saveDetailSymptom(symptom){
       if(!selectedContactBookChildId){ alert('請先點選孩子。'); return; }
