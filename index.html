@@ -3192,26 +3192,16 @@
             : r.leave_start_time && r.leave_end_time
               ? `主任已核准您的${r.leave_type}申請：${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
               : `主任已核准您的${r.leave_type}申請：${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共 ${r.days} 天）`}</p>
-          <button class="secondary" type="button" data-share-id="${r.id}" style="width:auto;padding:8px 14px;">收到，通知群組</button>
+          <button class="secondary" type="button" data-share-id="${r.id}" style="width:auto;padding:8px 14px;">收到</button>
         </div>
       `).join('');
       list.querySelectorAll('[data-share-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
           const record=rows.find(r=>r.id===button.dataset.shareId);
           if(!record) return;
-          const text = record.leave_type==='提早下班'
-            ? `✓ 請假申請已核准\n${currentTeacher.name}老師　提早下班\n${toROCWithWeekday(record.start_date)}・提早 ${record.early_leave_minutes} 分鐘${record.early_leave_deduct_note ? '\n扣抵：'+record.early_leave_deduct_note : ''}`
-            : record.leave_start_time && record.leave_end_time
-              ? `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${toROCWithWeekday(record.start_date)}，${record.leave_start_time}～${record.leave_end_time}`
-              : `✓ 請假申請已核准\n${currentTeacher.name}老師　${record.leave_type}\n${toROCWithWeekday(record.start_date)} ～ ${toROCWithWeekday(record.end_date)}（共 ${record.days} 天）`;
-          const notifyResult = await notifyGroupChat(text);
-          if(!notifyResult.ok){
-            alert(`發送到群組失敗：${notifyResult.error}\n請稍後再試一次，或聯繫主任確認。`);
-            return;
-          }
           try{
             await callTeacherSelfApi({ action:'leave_mark_shared', id: record.id });
-          }catch(updateError){ console.error('標記已分享失敗：', updateError); }
+          }catch(updateError){ console.error('標記已讀失敗：', updateError); }
           loadMyApprovedUnshared();
           loadLeaveBoard();
         });
