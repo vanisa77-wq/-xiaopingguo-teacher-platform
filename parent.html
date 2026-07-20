@@ -129,6 +129,11 @@
           <button type="button" class="chip" data-value="飯後">飯後</button>
         </div>
 
+        <label>內服藥：藥粉</label>
+        <div class="subfield-group">
+          <div class="field-row water-row"><span class="field-label">藥粉</span><div class="chip-row cc-chip-row" data-target="medPowderBags"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button></div><span style="flex:none;display:flex;align-items:center;gap:2px;padding:8px 10px;border:1px solid #dfe4d9;border-radius:12px;background:#f1f3ed;"><input type="text" id="medPowderBags" readonly placeholder="—" style="flex:none;width:24px;padding:0;border:0;background:transparent;text-align:right;" autocomplete="off" /><span style="font-size:13px;color:#69736a;">包</span></span></div>
+        </div>
+
         <label>內服藥：藥水（最多 3 種，選填）</label>
         <p class="sub" style="margin:0 0 4px;">第一次開封，請在瓶身上註明開封日期，使用期限為一個月內</p>
         <div class="grid-picker" id="medCommonWaterGrid"></div>
@@ -142,12 +147,6 @@
           <div class="water-slot">
             <div class="field-row water-row"><span class="field-label">藥水3</span><input type="text" id="medWater3Name" readonly placeholder="點選上方藥名" style="flex:0 0 128px;min-width:128px;background:#f1f3ed;" /><div class="chip-row cc-chip-row" data-target="medWater3Cc"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button><button type="button" class="chip" data-cc="3">3</button><button type="button" class="chip" data-cc-plus="0.5">+0.5</button></div><span style="flex:none;display:flex;align-items:center;gap:2px;padding:8px 10px;border:1px solid #dfe4d9;border-radius:12px;background:#f1f3ed;"><input type="text" id="medWater3Cc" readonly placeholder="—" style="flex:none;width:34px;padding:0;border:0;background:transparent;text-align:right;" autocomplete="off" /><span style="font-size:13px;color:#69736a;">cc</span></span></div>
           </div>
-        </div>
-
-        <label>內服藥：藥粉（選填，幾包）</label>
-        <div class="field-row water-row" style="margin-top:6px;">
-          <div class="chip-row cc-chip-row" data-target="medPowderBags"><button type="button" class="chip" data-cc="1">1</button><button type="button" class="chip" data-cc="2">2</button></div>
-          <span style="flex:none;display:flex;align-items:center;gap:2px;padding:8px 10px;border:1px solid #dfe4d9;border-radius:12px;background:#f1f3ed;"><input type="text" id="medPowderBags" readonly placeholder="—" style="flex:none;width:24px;padding:0;border:0;background:transparent;text-align:right;" autocomplete="off" /><span style="font-size:13px;color:#69736a;">包</span></span>
         </div>
 
         <label>外用藥：藥膏（選填）</label>
