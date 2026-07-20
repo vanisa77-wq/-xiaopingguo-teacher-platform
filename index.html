@@ -2269,7 +2269,7 @@
           const readings=list.map(e=>{
             const isHigh=Number(e.temp)>=37.5;
             const text=`${e.time?e.time+' ':''}${e.temp}°C`;
-            return isHigh ? `<span style="color:#c0392b;">${text}</span>` : text;
+            return isHigh ? `<span style="color:#c0392b;white-space:nowrap;">${text}</span>` : `<span style="white-space:nowrap;">${text}</span>`;
           }).join('、');
           return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${readings}</span></div>`;
         }).filter(Boolean);
@@ -2556,7 +2556,8 @@
         if(entry.cc!=null) parts.push(`泡${entry.cc}c.c.`);
         if(entry.drank_cc!=null) parts.push(`喝${entry.drank_cc}c.c.`);
         if(entry.duration_minutes!=null) parts.push(`${entry.duration_minutes}分鐘`);
-        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${parts.join(' ')}</span></div>`;
+        const partsHtml=parts.map(p=>`<span style="white-space:nowrap;">${p}</span>`).join(' ');
+        return `<div style="display:flex;"><span style="flex:none;">・${index+1}. ${child.name}：</span><span style="flex:1;min-width:0;">${partsHtml}</span></div>`;
       }).filter(Boolean);
       if(lines.length){
         box.innerHTML = `<b>今日${label}奶量記錄</b>${lines.join('')}`;
