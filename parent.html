@@ -100,6 +100,33 @@
         </div>
       </div>
 
+      <div class="card hidden" id="homeRecordsCard">
+        <h2>送托前在家記錄</h2>
+        <p class="sub" id="homeRecordsDateLabel"></p>
+
+        <label>送托前最後一次排便（選填）</label>
+        <div class="chip-row" id="homePoopHourChips"></div>
+        <div class="chip-row" id="homePoopMinuteChips" style="margin-top:6px;"></div>
+        <label style="margin-top:14px;">量</label>
+        <div class="chip-row" id="homePoopAmountChips">
+          <button type="button" class="chip" data-value="多">多</button>
+          <button type="button" class="chip" data-value="正常">正常</button>
+          <button type="button" class="chip" data-value="少">少</button>
+        </div>
+        <label style="margin-top:14px;">型態</label>
+        <div class="chip-row" id="homePoopTextureChips"></div>
+
+        <label style="margin-top:22px;">送托前最後一次喝奶（選填）</label>
+        <div class="chip-row" id="homeMilkHourChips"></div>
+        <div class="chip-row" id="homeMilkMinuteChips" style="margin-top:6px;"></div>
+        <label style="margin-top:14px;">奶量</label>
+        <div class="chip-row" id="homeMilkCcChips"></div>
+
+        <button type="button" class="primary" id="homeRecordsSubmit">送出送托前記錄</button>
+        <div class="error-box" id="homeRecordsError"></div>
+        <div class="success-box" id="homeRecordsSuccess"></div>
+      </div>
+
       <div class="card hidden" id="medicationCard">
         <h2>用藥委託</h2>
         <p class="sub" id="medicationDateLabel"></p>
@@ -241,6 +268,7 @@
       if(!myGuardians.length){
         showCard('bindCard');
         hideCard('childPickerCard');
+        hideCard('homeRecordsCard');
         hideCard('medicationCard');
         return;
       }
@@ -270,12 +298,118 @@
     document.querySelector('#resetTestIdentity').addEventListener('click', resetTestIdentity);
     document.querySelector('#resetTestIdentityFromBind').addEventListener('click', resetTestIdentity);
 
+    const HOME_HOUR_OPTIONS = ['5','6','7','8','9'];
+    const HOME_MINUTE_OPTIONS = ['00','10','20','30','40','50'];
+    const HOME_POOP_TEXTURE_OPTIONS = ['成形','硬','軟','糊','稀','黏稠','含黏液','用力','肛口紅','臀泛紅','破皮'];
+    const HOME_MILK_CC_OPTIONS = ['30','60','90','120','150','180','210','240'];
+    document.querySelector('#homePoopHourChips').innerHTML = HOME_HOUR_OPTIONS.map(h=>`<button type="button" class="chip" data-group="hour" data-value="${h}">${h}時</button>`).join('');
+    document.querySelector('#homePoopMinuteChips').innerHTML = HOME_MINUTE_OPTIONS.map(m=>`<button type="button" class="chip" data-group="minute" data-value="${m}">${m}分</button>`).join('');
+    document.querySelector('#homePoopTextureChips').innerHTML = HOME_POOP_TEXTURE_OPTIONS.map(v=>`<button type="button" class="chip" data-value="${v}">${v}</button>`).join('');
+    document.querySelector('#homeMilkHourChips').innerHTML = HOME_HOUR_OPTIONS.map(h=>`<button type="button" class="chip" data-group="hour" data-value="${h}">${h}時</button>`).join('');
+    document.querySelector('#homeMilkMinuteChips').innerHTML = HOME_MINUTE_OPTIONS.map(m=>`<button type="button" class="chip" data-group="minute" data-value="${m}">${m}分</button>`).join('');
+    document.querySelector('#homeMilkCcChips').innerHTML = HOME_MILK_CC_OPTIONS.map(v=>`<button type="button" class="chip" data-value="${v}">${v}cc</button>`).join('');
+
+    function exclusiveChipClick(containerSelector){
+      document.querySelector(containerSelector).addEventListener('click', e=>{
+        const chip=e.target.closest('.chip');
+        if(!chip) return;
+        const scopeSelector = chip.dataset.group ? `${containerSelector} .chip[data-group="${chip.dataset.group}"]` : `${containerSelector} .chip`;
+        toggleChip(chip, scopeSelector);
+      });
+    }
+    exclusiveChipClick('#homePoopHourChips');
+    exclusiveChipClick('#homePoopMinuteChips');
+    exclusiveChipClick('#homePoopAmountChips');
+    exclusiveChipClick('#homePoopTextureChips');
+    exclusiveChipClick('#homeMilkHourChips');
+    exclusiveChipClick('#homeMilkMinuteChips');
+    exclusiveChipClick('#homeMilkCcChips');
+
+    function resetHomeRecordsForm(){
+      document.querySelectorAll('#homeRecordsCard .chip').forEach(c=>c.classList.remove('active'));
+      document.querySelector('#homeRecordsSuccess').classList.remove('show');
+      document.querySelector('#homeRecordsError').classList.remove('show');
+    }
+
+    function readTimeFromChips(hourSelector, minuteSelector){
+      const hourChip=document.querySelector(`${hourSelector} .chip.active`);
+      const minuteChip=document.querySelector(`${minuteSelector} .chip.active`);
+      return (hourChip && minuteChip) ? `${hourChip.dataset.value}:${minuteChip.dataset.value}` : null;
+    }
+    function applyTimeToChips(hourSelector, minuteSelector, time){
+      if(!time) return;
+      const [h,m]=time.split(':');
+      const hourChip=document.querySelector(`${hourSelector} .chip[data-value="${h}"]`);
+      if(hourChip) hourChip.classList.add('active');
+      const minuteChip=document.querySelector(`${minuteSelector} .chip[data-value="${m}"]`);
+      if(minuteChip) minuteChip.classList.add('active');
+    }
+
+    function applyHomeRecordsToForm(homePoop, homeMilk){
+      if(homePoop){
+        applyTimeToChips('#homePoopHourChips', '#homePoopMinuteChips', homePoop.time);
+        if(homePoop.amount){
+          const chip=document.querySelector(`#homePoopAmountChips .chip[data-value="${homePoop.amount}"]`);
+          if(chip) chip.classList.add('active');
+        }
+        if(homePoop.texture){
+          const chip=document.querySelector(`#homePoopTextureChips .chip[data-value="${homePoop.texture}"]`);
+          if(chip) chip.classList.add('active');
+        }
+      }
+      if(homeMilk){
+        applyTimeToChips('#homeMilkHourChips', '#homeMilkMinuteChips', homeMilk.time);
+        if(homeMilk.cc){
+          const chip=document.querySelector(`#homeMilkCcChips .chip[data-value="${homeMilk.cc}"]`);
+          if(chip) chip.classList.add('active');
+        }
+      }
+    }
+
+    document.querySelector('#homeRecordsSubmit').addEventListener('click', async ()=>{
+      const errorBox=document.querySelector('#homeRecordsError');
+      const successBox=document.querySelector('#homeRecordsSuccess');
+      errorBox.classList.remove('show');
+      successBox.classList.remove('show');
+      const amountChip=document.querySelector('#homePoopAmountChips .chip.active');
+      const textureChip=document.querySelector('#homePoopTextureChips .chip.active');
+      const poopTime=readTimeFromChips('#homePoopHourChips', '#homePoopMinuteChips');
+      const homePoop = (poopTime || amountChip || textureChip) ? {
+        time: poopTime,
+        amount: amountChip ? amountChip.dataset.value : null,
+        texture: textureChip ? textureChip.dataset.value : null,
+      } : null;
+      const ccChip=document.querySelector('#homeMilkCcChips .chip.active');
+      const milkTime=readTimeFromChips('#homeMilkHourChips', '#homeMilkMinuteChips');
+      const homeMilk = (milkTime || ccChip) ? {
+        time: milkTime,
+        cc: ccChip ? ccChip.dataset.value : null,
+      } : null;
+      try{
+        await callGuardianApi({ action:'submit_home_records', childId:selectedChildId, date:dateKey, homePoop, homeMilk });
+        successBox.textContent = '已送出，如需修改請重新點選並再次送出即可。';
+        successBox.classList.add('show');
+      }catch(error){
+        errorBox.textContent=error.message;
+        errorBox.classList.add('show');
+      }
+    });
+
     async function selectChild(childId){
       selectedChildId=childId;
       renderChildPicker();
+      showCard('homeRecordsCard');
       showCard('medicationCard');
+      document.querySelector('#homeRecordsDateLabel').textContent = `今日日期：${toROCWithWeekday(dateKey)}`;
       document.querySelector('#medicationDateLabel').textContent = `今日日期：${toROCWithWeekday(dateKey)}`;
+      resetHomeRecordsForm();
       resetMedicationForm();
+      try{
+        const result = await callGuardianApi({ action:'get_home_records', childId, date:dateKey });
+        applyHomeRecordsToForm(result.homePoop, result.homeMilk);
+      }catch(error){
+        console.error('讀取送托前記錄失敗：', error);
+      }
       try{
         const result = await callGuardianApi({ action:'get_medication', childId, date:dateKey });
         if(result.medication){ applyMedicationToForm(result.medication, result.medConsentAt); }

@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-    const { action, testUserId, bindingCode, relation, displayName, childId, date, medication, signatureName } = await req.json();
+    const { action, testUserId, bindingCode, relation, displayName, childId, date, medication, signatureName, homePoop, homeMilk } = await req.json();
     // TODO：家長 LIFF Channel 申請完成後，這裡要改成跟 teacher-auth 一樣，
     // 用 idToken 呼叫 LINE 的 /oauth2/v2.1/verify 換成驗證過的 lineUserId，不能再信任前端傳來的 testUserId。
     if (!testUserId) throw new Error("缺少身分資訊（測試模式）");
@@ -96,6 +96,32 @@ Deno.serve(async (req) => {
         if (error) throw error;
       }
       return json({ ok: true, medConsentAt: med_consent_at });
+    }
+
+    if (action === "get_home_records") {
+      if (!childId || !date) throw new Error("缺少孩子或日期");
+      await assertGuardianOwnsChild(childId);
+      const { data, error } = await supabase.from("daily_records")
+        .select("home_poop, home_milk").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      if (error) throw error;
+      return json({ ok: true, homePoop: data?.home_poop || null, homeMilk: data?.home_milk || null });
+    }
+
+    if (action === "submit_home_records") {
+      if (!childId || !date) throw new Error("缺少孩子或日期");
+      await assertGuardianOwnsChild(childId);
+      const { data: existing } = await supabase.from("daily_records")
+        .select("id").eq("child_id", childId).eq("record_date", date).maybeSingle();
+      if (existing) {
+        const { error } = await supabase.from("daily_records")
+          .update({ home_poop: homePoop || null, home_milk: homeMilk || null }).eq("id", existing.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("daily_records")
+          .insert({ child_id: childId, record_date: date, home_poop: homePoop || null, home_milk: homeMilk || null });
+        if (error) throw error;
+      }
+      return json({ ok: true });
     }
 
     return json({ error: "unknown action" }, 400);
