@@ -1226,7 +1226,7 @@
       }catch(error){ console.error('健康回報寫入 Supabase 失敗（本機仍有留存）：', error); }
     }
 
-    document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();if(!currentTeacher)return;const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}const statusInput=document.querySelector('input[name="status"]:checked');if(!statusInput){alert('請選擇身體狀況。');return;}const status=statusInput.value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:`${currentTeacher.name}老師`,teacherCode:currentTeacher.teacher_code,temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem(healthKey,JSON.stringify(report));submitHealthReportToSupabase(report);updateHealthReportBadges();const message=`已於 ${report.time} 完成今日回報。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');});
+    document.querySelector('#healthForm').addEventListener('submit',e=>{e.preventDefault();if(!currentTeacher)return;if(!attendance.clockIn){alert('請先完成上班打卡，再填寫健康回報。');document.querySelector('#clockInButton')?.scrollIntoView({behavior:'smooth', block:'start'});return;}const field=document.querySelector('#temperature');const raw=field.value.trim();const normalized=/^\d{3}$/.test(raw)?`${raw.slice(0,2)}.${raw.slice(2)}`:raw;const t=Number(normalized);if(t<34||t>42){alert('請直接輸入三位數，例如 368 代表 36.8°C。');return;}const statusInput=document.querySelector('input[name="status"]:checked');if(!statusInput){alert('請選擇身體狀況。');return;}const status=statusInput.value;const symptoms=[...document.querySelectorAll('.symptoms input:checked')].map(x=>x.value);const treatment=document.querySelector('input[name="treatment"]:checked')?.value || '';if(status==='有症狀'&&!treatment){alert('請選擇就醫狀況。');return;}report={name:`${currentTeacher.name}老師`,teacherCode:currentTeacher.teacher_code,temperature:t.toFixed(1),status,symptoms,treatment,note:document.querySelector('#note').value,time:new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})};localStorage.setItem(healthKey,JSON.stringify(report));submitHealthReportToSupabase(report);updateHealthReportBadges();const message=`已完成上班打卡（${attendance.clockIn}）與健康回報（${report.time}），今日簽到已完成。${status!=='正常'||t>=37.5?'主任將收到關心提醒。':'謝謝你的回報，祝今天順心。'}`;const success=document.querySelector('#success');success.textContent=message;success.classList.add('show');document.querySelectorAll('.attendance-success-box').forEach(box=>{box.textContent=message;box.classList.add('show');});});
 
     function currentTime(){return new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});}
     function withinCorrectionWindow(clockAtIso){
@@ -1310,8 +1310,13 @@
       if(!await submitAttendanceToSupabase('clock_in')) return;
       await loadTodayAttendanceFromServer(currentTeacher.id);
       if(!attendance.clockIn) attendance.clockIn=currentTime(); // 讀回失敗時的畫面顯示備援，資料庫紀錄本身已寫入成功
-      saveAttendance(`上班打卡成功，時間為 ${attendance.clockIn}。`);
-      if(!report){document.querySelector('#healthForm').scrollIntoView({behavior:'smooth', block:'start'});}
+      // 上班打卡跟健康回報要一起完成才算今日簽到完成：只打卡還沒回報時先顯示「請接續完成」，不直接顯示完成訊息，避免老師誤以為已經做完就忘了回報
+      if(report){
+        saveAttendance(`上班打卡與健康回報都已完成（打卡 ${attendance.clockIn}），今日辛苦了！`);
+      } else {
+        saveAttendance(`已完成上班打卡（${attendance.clockIn}），請接續完成下方「今日健康狀況」回報，兩項都完成才算今日簽到完成。`);
+        document.querySelector('#healthForm').scrollIntoView({behavior:'smooth', block:'start'});
+      }
     });
     document.querySelector('#clockOutButton').addEventListener('click', async ()=>{
       if(!await verifyLocation()) return;
