@@ -658,6 +658,8 @@
               <label for="backfillEarlyLeaveMinutes">提早幾分鐘下班</label>
               <input id="backfillEarlyLeaveMinutes" type="number" min="1" placeholder="例如：30" />
             </div>
+            <label for="backfillHandoverTeacher">代理人（選填，特休／事假選了才會產生職務交辦表）</label>
+            <select id="backfillHandoverTeacher"><option value="">不指定代理人</option></select>
             <label for="backfillLeaveReason">備註（選填）</label>
             <input id="backfillLeaveReason" type="text" placeholder="例如：紙本假單補登" />
             <button id="backfillLeaveButton" class="primary" type="button">新增已核准假單</button>
@@ -869,6 +871,11 @@
       const backfillSelect = document.querySelector('#backfillLeaveTeacher');
       if(backfillSelect){
         backfillSelect.innerHTML = '<option value="">請選擇老師</option>' +
+          activeTeachers.map(teacher => `<option value="${teacher.id}">${teacher.name}老師</option>`).join('');
+      }
+      const backfillHandoverSelect = document.querySelector('#backfillHandoverTeacher');
+      if(backfillHandoverSelect){
+        backfillHandoverSelect.innerHTML = '<option value="">不指定代理人</option>' +
           activeTeachers.map(teacher => `<option value="${teacher.id}">${teacher.name}老師</option>`).join('');
       }
     }
@@ -3694,6 +3701,7 @@
       const startDate=document.querySelector('#backfillLeaveStart').value;
       const endDate=document.querySelector('#backfillLeaveEnd').value || startDate;
       const reason=document.querySelector('#backfillLeaveReason').value;
+      const handoverTeacherId=document.querySelector('#backfillHandoverTeacher').value;
       const isEarlyLeave=leaveType==='提早下班';
       const earlyLeaveMinutesValue=document.querySelector('#backfillEarlyLeaveMinutes').value;
       if(!teacherId){errorBox.textContent='請選擇老師。';errorBox.classList.add('show');return;}
@@ -3711,6 +3719,7 @@
         reason: reason || '主任代登記',
         status: 'approved',
         decided_at: new Date().toISOString(),
+        handover_teacher_id: isEarlyLeave ? null : (handoverTeacherId || null),
       });
       if(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
       successBox.textContent='已新增已核准假單。';
@@ -3721,6 +3730,7 @@
       document.querySelector('#backfillLeaveReason').value='';
       document.querySelector('#backfillEarlyLeaveMinutes').value='';
       document.querySelector('#backfillEarlyLeaveMinutesBox').style.display='none';
+      document.querySelector('#backfillHandoverTeacher').value='';
       document.querySelector('#backfillLeaveType').value='特休';
       loadLeaveBoard();
     });
