@@ -378,6 +378,8 @@
           <button class="secondary" type="button" id="clearSignatureButton">清除簽名</button>
           <button class="primary" type="submit">送出申請</button>
           <div id="leaveSuccess" class="success"></div>
+          <button class="secondary" type="button" id="leaveCopyNotifyButton" style="margin-top:8px;" hidden>📋 複製通知內容給主任</button>
+          <div id="leaveCopyNotifySuccess" class="success" style="display:none;">已複製，貼到跟主任的 LINE 對話傳送即可 ✓</div>
           <div id="leaveError" class="error-box"></div>
         </form>
       </section>
@@ -1497,6 +1499,7 @@
     function clearSignature(){ signatureCtx.clearRect(0,0,signatureCanvas.width,signatureCanvas.height); hasSignature=false; }
     document.querySelector('#clearSignatureButton').addEventListener('click', clearSignature);
 
+    let lastLeaveNotifyText='';
     document.querySelector('#leaveForm').addEventListener('submit', async e=>{
       e.preventDefault();
       if(!currentTeacher) return;
@@ -1571,6 +1574,14 @@
           ? `已送出 ${leaveType} 申請（${successDateLabel}，${leaveStartTime}～${leaveEndTime}），請等候主任審核。`
           : `已送出 ${leaveType} 申請（${successDateLabel}，共 ${days} 天），請等候主任審核。`;
       successBox.classList.add('show');
+      // 老師自己決定要不要複製這段文字、貼到跟主任的私人 LINE 對話通知她，不透過官方帳號推播，不花錢也不會曝光給群組
+      lastLeaveNotifyText = isEarlyLeave
+        ? `【請假通知】${currentTeacher.name}老師 已送出 提早下班 申請\n${successDateLabel}・提早 ${earlyLeaveMinutes} 分鐘\n請至系統「假單審核」確認`
+        : leaveStartTime && leaveEndTime
+          ? `【請假通知】${currentTeacher.name}老師 已送出 ${leaveType} 申請\n${successDateLabel}，${leaveStartTime}～${leaveEndTime}\n請至系統「假單審核」確認`
+          : `【請假通知】${currentTeacher.name}老師 已送出 ${leaveType} 申請\n${successDateLabel}（共 ${days} 天）\n請至系統「假單審核」確認`;
+      document.querySelector('#leaveCopyNotifyButton').hidden=false;
+      document.querySelector('#leaveCopyNotifySuccess').style.display='none';
       document.querySelector('#leaveForm').reset();
       clearSignature();
       updateLeaveReasonField();
@@ -1579,6 +1590,17 @@
       document.querySelector('#leaveTimeRangeGroup').hidden=true;
       updateLeaveHandoverReminder();
       loadMyPendingLeave();
+    });
+    document.querySelector('#leaveCopyNotifyButton').addEventListener('click', async ()=>{
+      const copyBox=document.querySelector('#leaveCopyNotifySuccess');
+      try{
+        await navigator.clipboard.writeText(lastLeaveNotifyText);
+      }catch(error){
+        console.error('複製失敗：', error);
+        alert('複製失敗，請手動長按選取文字複製。');
+        return;
+      }
+      copyBox.style.display='block';
     });
     let editingChildLeaveId = null;
     document.querySelector('#childLeaveForm').addEventListener('submit', async e=>{
