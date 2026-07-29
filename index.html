@@ -161,6 +161,9 @@
     .leave-cal-pill.sick { background:#fbe1e6; color:#a34a63; }
     .leave-cal-pill.early { background:#ffe6cc; color:#a3591a; }
     .leave-cal-pill.other { background:#fff2da; color:#8a6416; }
+    .leave-cal-pill.childcare { background:#ede4fb; color:#6b3fa0; }
+    .leave-cal-reminder { display:block; font-size:11px; line-height:1.3; background:#fff7d6; color:#8a6d00; border:1px solid #f0dd8a; border-radius:5px; padding:1px 4px; margin:2px 0; cursor:default; }
+    .leave-cal-reminder.clickable { cursor:pointer; }
     .rollcall-chip { border:1px solid #dfe4d9; border-radius:8px; padding:9px 2px; text-align:center; background:#f6f7f3; color:#333d33; cursor:pointer; display:flex; align-items:baseline; justify-content:center; gap:3px; white-space:nowrap; overflow:visible; }
     .rollcall-chip-num { font-size:11px; font-weight:600; opacity:0.7; flex:none; color:#69736a; }
     .rollcall-chip-name { font-size:15px; font-weight:800; white-space:nowrap; color:#69736a; }
@@ -225,6 +228,17 @@
             <button id="leaveCalNext" class="secondary" type="button" style="width:auto;padding:10px 16px;">下個月 ›</button>
           </div>
           <div id="leaveCalendarGrid" class="leave-calendar"></div>
+        </div>
+        <div class="card" id="calendarReminderManage" hidden>
+          <h2>新增提醒事項</h2>
+          <p class="sub">會顯示在上方月曆對應日期，所有老師都能看到；點提醒可以刪除。</p>
+          <label for="reminderDate">日期</label>
+          <input id="reminderDate" type="date" />
+          <label for="reminderContent">內容</label>
+          <input id="reminderContent" type="text" placeholder="例如：親師座談會" />
+          <button id="reminderAddButton" class="primary" type="button">新增提醒</button>
+          <div id="reminderAddSuccess" class="success"></div>
+          <div id="reminderAddError" class="error-box"></div>
         </div>
         <div class="card" id="leaveApprovedShareCard" hidden>
           <h2>請假已核准</h2>
@@ -298,6 +312,11 @@
           </div>
           <p class="sub" id="leaveHireNote"></p>
         </div>
+        <div class="card" id="myPendingLeaveCard" hidden>
+          <h2>我的待審核假單</h2>
+          <p class="sub">主任還沒審核前，如果發現填錯了，可以按「撤回」自己收回這筆，主任那邊會保留紀錄；撤回後再重新填一次正確的送出即可。</p>
+          <div id="myPendingLeaveList"></div>
+        </div>
         <form id="leaveForm" class="card">
           <h2>請假申請</h2>
           <p class="sub">送出後由主任審核，審核結果會顯示在上方「請假看板」。</p>
@@ -307,6 +326,7 @@
             <option value="事假">事假</option>
             <option value="病假">病假</option>
             <option value="提早下班">提早下班</option>
+            <option value="育嬰留職停薪（以日申請）">育嬰留職停薪（以日申請）</option>
             <option value="其他">其他</option>
           </select>
           <div id="earlyLeaveDateGroup" hidden>
@@ -634,7 +654,7 @@
             <p class="sub" id="leaveHistoryQuerySelectedRange" style="margin-top:8px;">尚未選擇日期</p>
             <button id="leaveHistoryQueryButton" class="secondary" type="button">查詢</button>
             <div style="overflow-x:auto;">
-            <table style="min-width:640px;"><thead><tr><th>老師</th><th>申請日</th><th>假別</th><th>請假日期</th><th>核准日</th><th>狀態</th><th>備註</th></tr></thead><tbody id="leaveHistoryQueryRows"></tbody></table>
+            <table style="min-width:640px;"><thead><tr><th>老師</th><th>送出時間</th><th>假別</th><th>請假日期</th><th>核准日</th><th>狀態</th><th>備註</th><th>代理人</th></tr></thead><tbody id="leaveHistoryQueryRows"></tbody></table>
             </div>
           </div>
           <div class="card" id="dpBackfillLeave">
@@ -648,6 +668,7 @@
               <option value="事假">事假</option>
               <option value="病假">病假</option>
               <option value="提早下班">提早下班</option>
+              <option value="育嬰留職停薪（以日申請）">育嬰留職停薪（以日申請）</option>
               <option value="其他">其他</option>
             </select>
             <label for="backfillLeaveStart">開始日期</label>
@@ -947,6 +968,7 @@
       currentTeacher=teacher;
       const displayName=`${teacher.name}老師`;
       document.querySelectorAll('[data-teacher-name]').forEach(element=>element.textContent=displayName);
+      document.querySelector('#calendarReminderManage')?.toggleAttribute('hidden', !teacher.is_director);
       healthKey=`apple-health-report-${dateKey}-${teacher.teacher_code}`;
       report=JSON.parse(localStorage.getItem(healthKey) || 'null');
       attendance={name:displayName,date:dateKey,clockIn:'',clockOut:'',clockInAt:null,clockOutAt:null};
@@ -955,6 +977,7 @@
       loadTodayAttendanceFromServer(teacher.id);
       loadLeaveEntitlement();
       loadMyApprovedUnshared();
+      loadMyPendingLeave();
       drawChildDropdowns();
       drawLeaveFormCalendar();
       drawChildLeaveFormCalendar();
@@ -1521,7 +1544,9 @@
         const { overlapping } = await callTeacherSelfApi({ action:'leave_check_overlap', startDate, endDate });
         if(overlapping && overlapping.length){
           const summary = overlapping.map(r=>`${r.leave_type}（${toROC(r.start_date)}～${toROC(r.end_date)}，${r.status==='approved'?'已核准':'審核中'}）`).join('、');
-          if(!confirm(`您在這段期間已經有請假申請：${summary}\n確定要再送出一筆嗎？`)) return;
+          errorBox.textContent = `這段期間已經有請假申請：${summary}。如果是申請有誤，請先在上方「我的待審核假單」撤回後再重新送出。`;
+          errorBox.classList.add('show');
+          return;
         }
       }catch(error){errorBox.textContent=`檢查失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
       try{
@@ -1553,6 +1578,7 @@
       drawLeaveFormCalendar();
       document.querySelector('#leaveTimeRangeGroup').hidden=true;
       updateLeaveHandoverReminder();
+      loadMyPendingLeave();
     });
     let editingChildLeaveId = null;
     document.querySelector('#childLeaveForm').addEventListener('submit', async e=>{
@@ -1873,7 +1899,7 @@
         counts[status]=(counts[status]||0)+1;
       });
       document.querySelector('#rollCallExpectedCount').textContent=kids.length;
-      document.querySelector('#rollCallPresentCount').textContent=counts['全到'];
+      document.querySelector('#rollCallPresentCount').textContent=counts['全到']+counts['提早接回'];
       document.querySelector('#rollCallNotArrivedCount').textContent=counts['未到'];
       document.querySelector('#rollCallLateCount').textContent=counts['晚到'];
       document.querySelector('#rollCallPersonalLeaveCount').textContent=counts['事假'];
@@ -1990,7 +2016,6 @@
         ['晚到', document.querySelector('#rollCallLateCount').textContent],
         ['事假', document.querySelector('#rollCallPersonalLeaveCount').textContent],
         ['病假', document.querySelector('#rollCallSickLeaveCount').textContent],
-        ['提早接回', document.querySelector('#rollCallEarlyPickupCount').textContent],
       ].map(part=> Array.isArray(part) ? (part[1]!=='0' ? `${part[0]}${part[1]}` : null) : part).filter(Boolean).join('・');
       const text=`■ ${className} 點名完成\n${dateLabel}\n${summaryParts}${listBlock}\n點名：${currentTeacher.name}老師`;
       const notifyResult = await notifyGroupChat(text);
@@ -3394,6 +3419,44 @@
         });
       });
     }
+    // 老師自己送出、還在等主任審核的假單：發現填錯可以自己撤回，避免一直重複送出造成主任那邊很亂
+    async function loadMyPendingLeave(){
+      if(!currentTeacher) return;
+      const card=document.querySelector('#myPendingLeaveCard');
+      const list=document.querySelector('#myPendingLeaveList');
+      let result;
+      try{
+        result = await callTeacherSelfApi({ action:'leave_my_pending' });
+      }catch(error){console.error('讀取待審核假單失敗：',error);card.hidden=true;return;}
+      const rows=result.records||[];
+      if(!rows.length){card.hidden=true;list.innerHTML='';return;}
+      card.hidden=false;
+      list.innerHTML=rows.map(r=>{
+        const isEarlyLeave=r.leave_type==='提早下班';
+        const hasTimeRange=r.leave_start_time && r.leave_end_time;
+        const period = isEarlyLeave
+          ? `${toROCWithWeekday(r.start_date)}・提早 ${r.early_leave_minutes} 分鐘`
+          : hasTimeRange
+            ? `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
+            : r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共 ${r.days} 天）`;
+        return `
+        <div class="card" style="margin:0 0 10px;padding:12px;">
+          <p class="sub" style="margin:0 0 4px;font-weight:700;color:#333;">${r.leave_type}・${period}</p>
+          <p class="sub" style="margin:0 0 4px;">送出時間：${toROCDateTime(r.created_at)}</p>
+          ${r.reason ? `<p class="sub" style="margin:0 0 8px;">事由：${r.reason}</p>` : ''}
+          <button class="secondary" type="button" data-cancel-id="${r.id}" style="width:auto;padding:8px 14px;">撤回</button>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('[data-cancel-id]').forEach(button=>{
+        button.addEventListener('click', async ()=>{
+          if(!confirm('確定要撤回這筆假單申請嗎？撤回後可以重新填寫送出。')) return;
+          try{
+            await callTeacherSelfApi({ action:'leave_cancel', id: button.dataset.cancelId });
+          }catch(error){ alert(`撤回失敗：${error.message}`); console.error(error); return; }
+          loadMyPendingLeave();
+        });
+      });
+    }
     async function loadLeaveBoard(){
       const daysInMonth = new Date(leaveCalendarYear, leaveCalendarMonth, 0).getDate();
       const monthStart = `${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-01`;
@@ -3405,27 +3468,57 @@
         boardResult = await callTeacherSelfApi({ action:'leave_board_month', monthStart, monthEnd });
       }catch(error){console.error('讀取請假看板失敗：',error);grid.innerHTML='<p class="sub">目前無法讀取，請稍後再試。</p>';return;}
       const records=boardResult.records||[];
+      const reminders=boardResult.reminders||[];
       const firstWeekday=new Date(leaveCalendarYear, leaveCalendarMonth-1, 1).getDay();
       const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
       let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
       for(let i=0;i<firstWeekday;i++) html+='<div class="leave-cal-day empty"></div>';
-      const leaveTypeOrder={'特休':1,'事假':2,'病假':2,'提早下班':4};
-      const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','提早下班':'early'};
+      const leaveTypeOrder={'特休':1,'事假':2,'病假':2,'育嬰留職停薪（以日申請）':3,'提早下班':4};
+      const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','育嬰留職停薪（以日申請）':'childcare','提早下班':'early'};
       const monthHolidays=HOLIDAYS_BY_MONTH[`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}`]||[];
       const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      const isDirector = !!(currentTeacher && currentTeacher.is_director);
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dayRecords=records
           .filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay)
           .sort((a,b)=>(leaveTypeOrder[a.leave_type]||3)-(leaveTypeOrder[b.leave_type]||3));
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
+        const dayReminders=reminders.filter(r=>r.reminder_date===dateKeyOfDay);
+        const reminderHtml=dayReminders.map(r=>`<span class="leave-cal-reminder${isDirector?' clickable':''}"${isDirector?` data-reminder-id="${r.id}"`:''}>📌 ${r.content}</span>`).join('');
         const isHoliday=monthHolidays.includes(dateKeyOfDay);
         const closureLabel=CLOSURE_LABELS[dateKeyOfDay];
         const closureHtml=closureLabel?`<span class="leave-cal-daynum holiday" style="display:block;font-size:10px;">${closureLabel}</span>`:'';
-        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum${isHoliday?' holiday':''}">${d}</div>${closureHtml}${pills}</div>`;
+        html+=`<div class="leave-cal-day${dateKeyOfDay===todayKey?' today':''}"><div class="leave-cal-daynum${isHoliday?' holiday':''}">${d}</div>${closureHtml}${reminderHtml}${pills}</div>`;
       }
       grid.innerHTML=html;
     }
+    document.querySelector('#leaveCalendarGrid').addEventListener('click', async e=>{
+      const reminderEl=e.target.closest('.leave-cal-reminder[data-reminder-id]');
+      if(!reminderEl) return;
+      if(!confirm('確定要刪除這則提醒事項嗎？')) return;
+      try{
+        await callTeacherSelfApi({ action:'reminder_delete', id: reminderEl.dataset.reminderId });
+      }catch(error){ alert('刪除失敗，請確認網路連線後再試一次。'); console.error(error); return; }
+      loadLeaveBoard();
+    });
+    document.querySelector('#reminderAddButton').addEventListener('click', async ()=>{
+      const errorBox=document.querySelector('#reminderAddError');
+      const successBox=document.querySelector('#reminderAddSuccess');
+      errorBox.classList.remove('show'); successBox.classList.remove('show');
+      const date=document.querySelector('#reminderDate').value;
+      const content=document.querySelector('#reminderContent').value.trim();
+      if(!date){errorBox.textContent='請選擇日期。';errorBox.classList.add('show');return;}
+      if(!content){errorBox.textContent='請輸入提醒內容。';errorBox.classList.add('show');return;}
+      try{
+        await callTeacherSelfApi({ action:'reminder_add', date, content });
+      }catch(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+      successBox.textContent='已新增提醒事項。';
+      successBox.classList.add('show');
+      document.querySelector('#reminderDate').value='';
+      document.querySelector('#reminderContent').value='';
+      loadLeaveBoard();
+    });
     document.querySelector('#leaveCalPrev').addEventListener('click',()=>{
       leaveCalendarMonth--; if(leaveCalendarMonth<1){leaveCalendarMonth=12;leaveCalendarYear--;}
       loadLeaveBoard();
@@ -3435,7 +3528,7 @@
       loadLeaveBoard();
     });
 
-    // ===== 職務交辦表（特休／事假核准後，請假人員填交辦事項，代理人回填處理紀錄；所有老師都能看） =====
+    // ===== 職務交辦表（特休／事假／育嬰留職停薪核准後，請假人員填交辦事項，代理人回填處理紀錄；所有老師都能看） =====
     function attachSignaturePad(canvas){
       const ctx=canvas.getContext('2d');
       ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.strokeStyle='#2d342d';
@@ -3656,6 +3749,7 @@
           <div>
             <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}${isEarlyLeave || hasTimeRange ? '' : '・'+request.days+'天'}</div>
             <div class="teacher-row-code">${isEarlyLeave ? `${dateLabel}・提早 ${request.early_leave_minutes} 分鐘${request.early_leave_deduct_note ? '・扣抵：'+request.early_leave_deduct_note : ''}` : `${dateLabel}${hasTimeRange ? '（'+request.leave_start_time+'～'+request.leave_end_time+'）' : ''}${request.reason ? '・'+request.reason : ''}`}</div>
+            <div class="teacher-row-code">送出時間：${toROCDateTime(request.created_at)}</div>
             ${request.handover_teacher ? `<div class="teacher-row-code">代理人：${request.handover_teacher.name}老師${request.handover_note ? '・交接事項：'+request.handover_note : ''}</div>` : ''}
             ${request.signature ? `<img src="${request.signature}" alt="簽名" style="height:50px;margin-top:6px;border:1px solid #dfe4d9;border-radius:8px;background:#fff;" />` : ''}
           </div>
@@ -3714,21 +3808,55 @@
       if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
       if(isEarlyLeave && (!earlyLeaveMinutesValue || Number(earlyLeaveMinutesValue)<=0)){errorBox.textContent='請填寫提早幾分鐘下班。';errorBox.classList.add('show');return;}
       const days=daysBetweenInclusive(startDate,endDate);
-      const { error } = await sb.from('leave_requests').insert({
-        teacher_id: teacherId,
-        leave_type: leaveType,
-        start_date: startDate,
-        end_date: endDate,
-        days: isEarlyLeave ? 0 : days,
-        early_leave_minutes: isEarlyLeave ? Number(earlyLeaveMinutesValue) : null,
-        reason: reason || '主任代登記',
-        status: 'approved',
-        decided_at: new Date().toISOString(),
-        handover_teacher_id: isEarlyLeave ? null : (handoverTeacherId || null),
-      });
-      if(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
-      successBox.textContent='已新增已核准假單。';
-      successBox.classList.add('show');
+
+      // 同一位老師、同假別、同代理人的連續或重疊假單，自動併成一筆，避免職務交接表被拆成好幾張
+      let mergedInto=null;
+      if(!isEarlyLeave){
+        const dayBefore=new Date(startDate); dayBefore.setDate(dayBefore.getDate()-1);
+        const dayAfter=new Date(endDate); dayAfter.setDate(dayAfter.getDate()+1);
+        const dayBeforeKey=dayBefore.toISOString().slice(0,10);
+        const dayAfterKey=dayAfter.toISOString().slice(0,10);
+        let mergeQuery=sb.from('leave_requests')
+          .select('id, start_date, end_date')
+          .eq('teacher_id', teacherId).eq('leave_type', leaveType).eq('status','approved')
+          .is('handover_filled_at', null)
+          .lte('start_date', dayAfterKey).gte('end_date', dayBeforeKey);
+        mergeQuery = handoverTeacherId ? mergeQuery.eq('handover_teacher_id', handoverTeacherId) : mergeQuery.is('handover_teacher_id', null);
+        const { data: adjacent, error: mergeQueryError } = await mergeQuery;
+        if(mergeQueryError){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(mergeQueryError);return;}
+        if(adjacent && adjacent.length){
+          const target=adjacent[0];
+          const mergedStart = target.start_date < startDate ? target.start_date : startDate;
+          const mergedEnd = target.end_date > endDate ? target.end_date : endDate;
+          const mergedDays = daysBetweenInclusive(mergedStart, mergedEnd);
+          const updatePayload={ start_date: mergedStart, end_date: mergedEnd, days: mergedDays };
+          if(reason) updatePayload.reason=reason;
+          const { error: mergeUpdateError } = await sb.from('leave_requests').update(updatePayload).eq('id', target.id);
+          if(mergeUpdateError){errorBox.textContent='合併假單失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(mergeUpdateError);return;}
+          mergedInto=target.id;
+        }
+      }
+
+      if(mergedInto){
+        successBox.textContent='這幾天已自動併入同一位老師相鄰的假單，職務交接表只需要填一張。';
+        successBox.classList.add('show');
+      } else {
+        const { error } = await sb.from('leave_requests').insert({
+          teacher_id: teacherId,
+          leave_type: leaveType,
+          start_date: startDate,
+          end_date: endDate,
+          days: isEarlyLeave ? 0 : days,
+          early_leave_minutes: isEarlyLeave ? Number(earlyLeaveMinutesValue) : null,
+          reason: reason || '主任代登記',
+          status: 'approved',
+          decided_at: new Date().toISOString(),
+          handover_teacher_id: isEarlyLeave ? null : (handoverTeacherId || null),
+        });
+        if(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+        successBox.textContent='已新增已核准假單。';
+        successBox.classList.add('show');
+      }
       document.querySelector('#backfillLeaveTeacher').value='';
       document.querySelector('#backfillLeaveStart').value='';
       document.querySelector('#backfillLeaveEnd').value='';
@@ -4160,18 +4288,18 @@
       drawLeaveHistoryQueryCalendar();
     });
     drawLeaveHistoryQueryCalendar();
-    document.querySelector('#leaveHistoryQueryButton').addEventListener('click', async ()=>{
+    async function runLeaveHistoryQuery(){
       const start=leaveHistoryQueryRangeStart;
       const end=leaveHistoryQueryRangeEnd || leaveHistoryQueryRangeStart;
       const rowsBody=document.querySelector('#leaveHistoryQueryRows');
       if(!start){alert('請先在行事曆點選查詢的日期區間。');return;}
       const { data, error } = await sb
         .from('leave_requests')
-        .select('leave_type, start_date, end_date, days, status, reason, director_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, created_at, decided_at, teachers!leave_requests_teacher_id_fkey(name)')
+        .select('id, leave_type, start_date, end_date, days, status, reason, director_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, created_at, decided_at, handover_teacher_id, handover_admin_result, handover_classroom_result, handover_teacher_signature, handover_confirmed_at, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
         .lte('start_date', end).gte('end_date', start)
         .order('start_date', { ascending:false });
       if(error){alert('查詢失敗，請確認網路連線後再試一次。');console.error(error);return;}
-      const statusLabel={ approved:'<span class="pill">已核准</span>', rejected:'<span class="pill warn">已駁回</span>', pending:'<span class="pill missing">待審核</span>' };
+      const statusLabel={ approved:'<span class="pill">已核准</span>', rejected:'<span class="pill warn">已駁回</span>', pending:'<span class="pill missing">待審核</span>', withdrawn:'<span class="pill warn">老師已撤回</span>' };
       const toROCDate=t=> t ? toROCWithWeekday(t.slice(0,10)) : '—';
       const rows=(data||[]).map(r=>{
         const isEarlyLeave=r.leave_type==='提早下班';
@@ -4182,10 +4310,38 @@
             ? `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
             : r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共${r.days}天）`;
         const note = r.status==='rejected' && r.director_note ? `駁回原因：${r.director_note}` : (r.reason || '—');
-        return `<tr><td style="white-space:nowrap;">${r.teachers?r.teachers.name:''}老師</td><td style="white-space:nowrap;">${toROCDate(r.created_at)}</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${period}</td><td style="white-space:nowrap;">${r.status==='pending'?'—':toROCDate(r.decided_at)}</td><td>${statusLabel[r.status]||r.status}</td><td>${note}</td></tr>`;
+        const canReassign = r.status==='approved' && !r.handover_admin_result && !r.handover_classroom_result && !r.handover_teacher_signature && !r.handover_confirmed_at;
+        const handoverCell = canReassign
+          ? `${r.handover_teacher ? r.handover_teacher.name+'老師 ' : ''}<button data-action="reassign" data-id="${r.id}" data-current="${r.handover_teacher_id||''}" class="secondary" style="width:auto;padding:2px 8px;margin:0;font-size:12px;">${r.handover_teacher ? '更換' : '指定'}代理人</button>`
+          : (r.handover_teacher ? r.handover_teacher.name+'老師' : '—');
+        return `<tr><td style="white-space:nowrap;">${r.teachers?r.teachers.name:''}老師</td><td style="white-space:nowrap;">${r.created_at ? toROCDateTime(r.created_at) : '—'}</td><td>${r.leave_type}</td><td style="white-space:nowrap;">${period}</td><td style="white-space:nowrap;">${r.status==='pending'?'—':toROCDate(r.decided_at)}</td><td>${statusLabel[r.status]||r.status}</td><td>${note}</td><td style="white-space:nowrap;">${handoverCell}</td></tr>`;
       }).join('');
-      rowsBody.innerHTML=rows || '<tr><td colspan="7">此區間查無請假紀錄。</td></tr>';
-    });
+      rowsBody.innerHTML=rows || '<tr><td colspan="8">此區間查無請假紀錄。</td></tr>';
+      rowsBody.querySelectorAll('button[data-action="reassign"]').forEach(button=>{
+        button.addEventListener('click', ()=>{
+          const cell=button.closest('td');
+          const select=document.createElement('select');
+          select.style.cssText='width:auto;margin:0 4px 0 0;display:inline-block;';
+          select.innerHTML='<option value="">不指定代理人</option>' + activeTeachers.map(t=>`<option value="${t.id}">${t.name}老師</option>`).join('');
+          select.value=button.dataset.current||'';
+          const confirmBtn=document.createElement('button');
+          confirmBtn.textContent='確認';
+          confirmBtn.className='activate';
+          confirmBtn.style.cssText='width:auto;padding:2px 8px;margin:0;font-size:12px;';
+          cell.innerHTML='';
+          cell.appendChild(select);
+          cell.appendChild(confirmBtn);
+          confirmBtn.addEventListener('click', async ()=>{
+            const newTeacherId=select.value || null;
+            if(!confirm('確定要更換代理人嗎？')) return;
+            const { error: updateError } = await sb.from('leave_requests').update({ handover_teacher_id: newTeacherId }).eq('id', button.dataset.id);
+            if(updateError){alert('更新失敗，請確認網路連線後再試一次。');console.error(updateError);return;}
+            await runLeaveHistoryQuery();
+          });
+        });
+      });
+    }
+    document.querySelector('#leaveHistoryQueryButton').addEventListener('click', runLeaveHistoryQuery);
 
     document.querySelector('#rollCallHistoryButton').addEventListener('click', async ()=>{
       const classId=document.querySelector('#rollCallHistoryClass').value;
@@ -4442,7 +4598,7 @@
         errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;
       }
 
-      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已退回'};
+      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已退回', withdrawn:'老師已撤回'};
       const teacherRows=[
         ['老師','假別','開始日期','結束日期','天數/分鐘','事由','狀態','申請時間'],
         ...(teacherLeaveResult.data||[]).map(r=>[
@@ -4561,7 +4717,7 @@
         .lte('start_date', range.monthEnd).gte('end_date', range.monthStart)
         .order('start_date');
       if(error){console.error(error);errorBox.textContent='讀取資料時發生錯誤，請稍後再試。';errorBox.classList.add('show');return;}
-      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已退回'};
+      const statusLabel={pending:'待審核', approved:'已核准', rejected:'已退回', withdrawn:'老師已撤回'};
       const rows=[
         ['請假老師','假別','開始日期','結束日期','天數','代理老師','職務交接事項','狀態'],
         ...(data||[]).map(r=>[

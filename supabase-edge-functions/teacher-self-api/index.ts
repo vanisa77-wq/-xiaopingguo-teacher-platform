@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const lineUserId = await verifyLineIdToken(idToken);
 
     const { data: teacher } = await supabase.from("teachers")
-      .select("id, name, is_active").eq("line_user_id", lineUserId).maybeSingle();
+      .select("id, name, is_active, is_director").eq("line_user_id", lineUserId).maybeSingle();
     if (!teacher || !teacher.is_active) throw new Error("老師身分無效，請重新整理頁面");
     const teacherId = teacher.id;
 
@@ -87,7 +87,30 @@ Deno.serve(async (req) => {
         .select("leave_type, start_date, end_date, teachers!leave_requests_teacher_id_fkey(name)")
         .eq("status", "approved").lte("start_date", monthEnd).gte("end_date", monthStart);
       if (error) throw error;
-      return json({ ok: true, records: data || [] });
+      const { data: reminders, error: reminderError } = await supabase.from("calendar_reminders")
+        .select("id, reminder_date, content")
+        .lte("reminder_date", monthEnd).gte("reminder_date", monthStart)
+        .order("reminder_date");
+      if (reminderError) throw reminderError;
+      return json({ ok: true, records: data || [], reminders: reminders || [] });
+    }
+
+    if (action === "reminder_add") {
+      if (!teacher.is_director) throw new Error("只有主任可以新增提醒事項");
+      const { error } = await supabase.from("calendar_reminders").insert({
+        reminder_date: date,
+        content: body.content,
+        created_by_teacher_id: teacherId,
+      });
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
+    if (action === "reminder_delete") {
+      if (!teacher.is_director) throw new Error("只有主任可以刪除提醒事項");
+      const { error } = await supabase.from("calendar_reminders").delete().eq("id", id);
+      if (error) throw error;
+      return json({ ok: true });
     }
 
     if (action === "leave_approved_for_date") {
@@ -150,10 +173,28 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    if (action === "leave_my_pending") {
+      const { data, error } = await supabase.from("leave_requests")
+        .select("id, leave_type, start_date, end_date, days, reason, early_leave_minutes, leave_start_time, leave_end_time, created_at")
+        .eq("teacher_id", teacherId).eq("status", "pending")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
+    if (action === "leave_cancel") {
+      const { data: existing } = await supabase.from("leave_requests").select("teacher_id, status").eq("id", id).maybeSingle();
+      if (!existing || existing.teacher_id !== teacherId) throw new Error("只有本人可以撤回自己的假單");
+      if (existing.status !== "pending") throw new Error("只有待審核中的假單可以撤回，已核准/已駁回的無法撤回");
+      const { error } = await supabase.from("leave_requests").update({ status: "withdrawn" }).eq("id", id);
+      if (error) throw error;
+      return json({ ok: true });
+    }
+
     if (action === "handover_list") {
       const { data, error } = await supabase.from("leave_requests")
         .select("id, teacher_id, handover_teacher_id, leave_type, start_date, end_date, handover_admin_items, handover_classroom_items, handover_leaver_signature, handover_filled_at, handover_admin_result, handover_classroom_result, handover_teacher_signature, handover_confirmed_at, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)")
-        .eq("status", "approved").in("leave_type", ["特休", "事假"]).not("handover_teacher_id", "is", null)
+        .eq("status", "approved").in("leave_type", ["特休", "事假", "育嬰留職停薪（以日申請）"]).not("handover_teacher_id", "is", null)
         .gte("end_date", body.cutoffKey).order("start_date");
       if (error) throw error;
       return json({ ok: true, records: data || [] });
