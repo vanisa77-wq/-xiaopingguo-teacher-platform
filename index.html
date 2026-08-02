@@ -4577,6 +4577,18 @@
         worksheet.addRows(config.rows);
         worksheet.eachRow({includeEmpty:false},row=>{ row.font=REPORT_FONT; });
         worksheet.columns=config.colWidths.map(width=>({width}));
+        // 體溫欄位固定顯示一位小數，避免欄寬太窄時 Excel 用「通用格式」自動四捨五入成整數顯示（例如 36.5 被顯示成 37）
+        if(config.dataRowCount>0){
+          const firstDataRow=4+config.headerRowCount;
+          const lastDataRow=firstDataRow+config.dataRowCount-1;
+          if(config.name==='老師體溫月報表'){
+            for(let r=firstDataRow; r<=lastDataRow; r++){
+              for(let c=3; c<3+workingDays.length; c++) worksheet.getCell(r,c).numFmt='0.0';
+            }
+          } else if(config.name==='有症狀回報紀錄'){
+            for(let r=firstDataRow; r<=lastDataRow; r++) worksheet.getCell(r,5).numFmt='0.0';
+          }
+        }
         styleTable(worksheet, 4, config.headerRowCount, Math.max(config.dataRowCount,0), config.colWidths.length);
         applyPageSetup(worksheet, config.colWidths.length);
       });
