@@ -238,6 +238,27 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // 薪資單簽收：跨到薪資系統那個專案查「這位老師目前有沒有待簽名的薪資單」。
+    // 用姓名比對（跟薪資系統那邊的 employees.name 是同一套姓名），伺服器對伺服器呼叫，瀏覽器端不會直接碰到薪資系統的 API。
+    if (action === "payslip_check") {
+      try {
+        const res = await fetch("https://vicbgttehkqeqhyvtlet.supabase.co/functions/v1/payslip-for-teacher", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer sb_publishable_N4DH8txPq9dc9naOPk_Qmg_qEbEcXVM",
+          },
+          body: JSON.stringify({ name: teacher.name }),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || result.error) throw new Error(result.error || "查詢失敗");
+        return json({ ok: true, hasPending: !!result.hasPending, token: result.token || null, yearRoc: result.yearRoc || null, month: result.month || null });
+      } catch (err) {
+        console.error("payslip_check error:", err);
+        return json({ ok: true, hasPending: false });
+      }
+    }
+
     return json({ error: "unknown action" }, 400);
   } catch (err) {
     console.error("teacher-self-api error:", err);
