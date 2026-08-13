@@ -218,7 +218,7 @@
   </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">班級日誌</button><button data-view="director">主任<br>查看</button></nav>
+    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">班級日誌</button><button data-view="payslip">薪資單</button><button data-view="director">主任<br>查看</button></nav>
     <main>
       <section id="teacher" class="view">
         <div class="card" style="padding-top:8px;">
@@ -790,6 +790,19 @@
           <div class="tip">停用的老師不會再出現在「健康回報／打卡」的姓名選單中，但過去的紀錄仍會保留。</div>
         </div>
       </section>
+      <section id="payslip" class="view">
+        <div class="card">
+          <h2>薪資單</h2>
+          <p class="sub">園所產生薪資單後，會顯示在這裡，點開確認內容並簽名即可，簽名會自動回傳給園所。</p>
+        </div>
+        <div id="payslipLoading" class="card"><p class="sub">查詢中…</p></div>
+        <div id="payslipNone" class="card" hidden><p class="sub">目前沒有待簽名的薪資單。</p></div>
+        <div id="payslipPending" class="card" hidden>
+          <h2 id="payslipPendingTitle"></h2>
+          <p class="sub">請點下方按鈕查看完整薪資單明細並簽名確認。</p>
+          <button id="payslipOpenButton" class="primary" type="button">查看並簽名</button>
+        </div>
+      </section>
     </main>
   </div>
   <script>
@@ -1216,7 +1229,42 @@
       document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
       document.querySelector(`nav button[data-view="${viewName}"]`).classList.add('active');
       document.querySelector('#'+viewName).classList.add('active');
+      if(viewName === 'payslip') loadPayslipStatus();
     }
+
+    // ===== 薪資單簽收：查詢這位老師目前有沒有待簽名的薪資單，有的話點按鈕開啟簽名頁 =====
+    let payslipToken = null;
+    async function loadPayslipStatus(){
+      const loading = document.querySelector('#payslipLoading');
+      const noneBox = document.querySelector('#payslipNone');
+      const pendingBox = document.querySelector('#payslipPending');
+      loading.hidden = false; noneBox.hidden = true; pendingBox.hidden = true;
+      try{
+        const result = await callTeacherSelfApi({ action: 'payslip_check' });
+        loading.hidden = true;
+        if(result.hasPending){
+          payslipToken = result.token;
+          document.querySelector('#payslipPendingTitle').textContent = `民國 ${result.yearRoc} 年 ${result.month} 月薪資單待簽名`;
+          pendingBox.hidden = false;
+        } else {
+          noneBox.hidden = false;
+        }
+      }catch(error){
+        loading.hidden = true;
+        noneBox.hidden = false;
+        noneBox.querySelector('p').textContent = '查詢失敗，請稍後再試。';
+        console.error('薪資單查詢失敗：', error);
+      }
+    }
+    document.querySelector('#payslipOpenButton').addEventListener('click', ()=>{
+      if(!payslipToken) return;
+      const url = `https://smithapple-tools.pages.dev/payslip?token=${payslipToken}`;
+      if(window.liff && liff.openWindow){
+        liff.openWindow({ url, external: true });
+      } else {
+        window.open(url, '_blank');
+      }
+    });
     document.querySelectorAll('nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
     // 班級日誌浮動快速跳轉按鈕：固定在畫面右下角，不管捲到哪裡都能點，避免要滑回最上面才能跳轉
     document.querySelector('#contactBookFabToggle').addEventListener('click', ()=>{
