@@ -768,11 +768,11 @@
             <div id="reportError" class="error-box"></div>
           </div>
           <div class="card" id="dpLeaveExport">
-            <h2>請假紀錄匯出</h2>
-            <p class="sub">匯出老師請假紀錄與幼兒請假紀錄（依日期區間與月份重疊即列入）。</p>
+            <h2>請假記錄匯出</h2>
+            <p class="sub">匯出老師請假記錄與幼兒請假記錄（依日期區間與月份重疊即列入）。</p>
             <label for="leaveExportMonth">選擇月份</label>
             <input id="leaveExportMonth" type="month" />
-            <button id="generateLeaveExportButton" class="primary" type="button">產生並下載請假紀錄</button>
+            <button id="generateLeaveExportButton" class="primary" type="button">產生並下載請假記錄</button>
             <div id="leaveExportMessage" class="success"></div>
             <div id="leaveExportError" class="error-box"></div>
           </div>
@@ -904,7 +904,7 @@
     }
 
     // 班級依幼兒年齡排序（由小到大），不用字母排序
-    const CLASS_ORDER=['貝比兔','寶貝熊','小瓢蟲','小蜜蜂','草原組'];
+    const CLASS_ORDER=['貝比兔','寶貝熊','花園組','小瓢蟲','小蜜蜂','草原組'];
     function sortClassesByOrder(classes){
       return [...classes].sort((a,b)=>{
         const ia=CLASS_ORDER.indexOf(a.name), ib=CLASS_ORDER.indexOf(b.name);
@@ -1100,8 +1100,8 @@
       }
       return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
     }
-    // 幼兒請假清單前面加班級簡稱，並依班級順序排列（跟 CLASS_ORDER 一致：貝比兔→兔、寶貝熊→熊、小瓢蟲→瓢、小蜜蜂→蜂、草原組→草）
-    const CLASS_ABBR={'貝比兔':'兔','寶貝熊':'熊','小瓢蟲':'瓢','小蜜蜂':'蜂','草原組':'草'};
+    // 幼兒請假清單前面加班級簡稱，並依班級順序排列（跟 CLASS_ORDER 一致：貝比兔→兔、寶貝熊→熊、花園組→花、小瓢蟲→瓢、小蜜蜂→蜂、草原組→草）
+    const CLASS_ABBR={'貝比兔':'兔','寶貝熊':'熊','花園組':'花','小瓢蟲':'瓢','小蜜蜂':'蜂','草原組':'草'};
     async function buildDailyLeaveSummaryText(){
       async function sectionFor(key, label){
         const [teacherRes, childRes] = await Promise.all([
@@ -1371,8 +1371,14 @@
 
     // ===== 請假申請與公佈欄 =====
     function daysBetweenInclusive(startStr,endStr){
-      const start=new Date(startStr), end=new Date(endStr);
-      return Math.round((end-start)/86400000)+1;
+      // 六日非上班日，計算請假天數時自動排除，避免跨週末的假單把六日也算進去
+      const start=new Date(startStr+'T00:00:00'), end=new Date(endStr+'T00:00:00');
+      let count=0;
+      for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+        const dow=d.getDay();
+        if(dow!==0 && dow!==6) count++;
+      }
+      return count;
     }
     function updateLeaveReasonField(){
       const leaveType=document.querySelector('#leaveType').value;
@@ -1437,7 +1443,8 @@
       document.querySelector('#leaveFormCalendarGrid').innerHTML=html;
       const rangeLabel=document.querySelector('#leaveFormSelectedRange');
       if(leaveRangeStart && leaveRangeEnd){
-        rangeLabel.textContent = leaveRangeStart===leaveRangeEnd ? `已選擇：${toROC(leaveRangeStart)}` : `已選擇：${toROC(leaveRangeStart)} ～ ${toROC(leaveRangeEnd)}`;
+        const workDays=daysBetweenInclusive(leaveRangeStart,leaveRangeEnd);
+        rangeLabel.textContent = leaveRangeStart===leaveRangeEnd ? `已選擇：${toROC(leaveRangeStart)}` : `已選擇：${toROC(leaveRangeStart)} ～ ${toROC(leaveRangeEnd)}（不含六日，共${workDays}天）`;
       } else if(leaveRangeStart){
         rangeLabel.textContent = `已選擇開始日期：${toROC(leaveRangeStart)}，請再點一次結束日期（單日請再點同一天）`;
       } else {
@@ -1523,7 +1530,8 @@
         endDate=leaveRangeEnd || leaveRangeStart;
         if(!startDate){errorBox.textContent='請選擇請假日期。';errorBox.classList.add('show');return;}
         days=daysBetweenInclusive(startDate,endDate);
-        if(days<1){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+        if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+        if(days<1){errorBox.textContent='選擇的日期範圍不含上班日（六日不需請假）。';errorBox.classList.add('show');return;}
         const dayMode=document.querySelector('input[name="leaveDayMode"]:checked')?.value || '全天';
         if(dayMode==='時段'){
           if(startDate!==endDate){errorBox.textContent='選時段請假僅限單日，請只選一天。';errorBox.classList.add('show');return;}
@@ -1617,6 +1625,7 @@
       if(!childId){errorBox.textContent='請選擇幼兒。';errorBox.classList.add('show');return;}
       if(!startDate || !endDate){errorBox.textContent='請選擇開始與結束日期。';errorBox.classList.add('show');return;}
       if(endDate<startDate){errorBox.textContent='結束日期不能早於開始日期。';errorBox.classList.add('show');return;}
+      if(daysBetweenInclusive(startDate,endDate)<1){errorBox.textContent='選擇的日期範圍不含上課日（六日不需請假）。';errorBox.classList.add('show');return;}
       if(editingChildLeaveId){
         try{
           await callClassApi({ action:'child_leave_update', id: editingChildLeaveId, leaveType, startDate, endDate, reason: reason || null });
@@ -1694,7 +1703,8 @@
       document.querySelector('#childLeaveFormCalendarGrid').innerHTML=html;
       const rangeLabel=document.querySelector('#childLeaveFormSelectedRange');
       if(childLeaveRangeStart && childLeaveRangeEnd){
-        rangeLabel.textContent = childLeaveRangeStart===childLeaveRangeEnd ? `已選擇：${toROC(childLeaveRangeStart)}` : `已選擇：${toROC(childLeaveRangeStart)} ～ ${toROC(childLeaveRangeEnd)}`;
+        const workDays=daysBetweenInclusive(childLeaveRangeStart,childLeaveRangeEnd);
+        rangeLabel.textContent = childLeaveRangeStart===childLeaveRangeEnd ? `已選擇：${toROC(childLeaveRangeStart)}` : `已選擇：${toROC(childLeaveRangeStart)} ～ ${toROC(childLeaveRangeEnd)}（不含六日，共${workDays}天）`;
       } else if(childLeaveRangeStart){
         rangeLabel.textContent = `已選擇開始日期：${toROC(childLeaveRangeStart)}，請再點一次結束日期（單日請再點同一天）`;
       } else {
@@ -1753,8 +1763,9 @@
       const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-        const dayRecords=records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
-        const weekdayChar=['日','一','二','三','四','五','六'][new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, d).getDay()];
+        const dowOfDay=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, d).getDay();
+        const dayRecords=(dowOfDay===0||dowOfDay===6) ? [] : records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
+        const weekdayChar=['日','一','二','三','四','五','六'][dowOfDay];
         const dayLabel=`${childLeaveCalendarMonth}/${d}(${weekdayChar})`;
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}" data-reason="${(r.reason||'（未填寫事由）').replace(/"/g,'&quot;')}" data-name="${r.children?r.children.name:''}" data-type="${r.leave_type}" data-date="${dayLabel}" style="cursor:pointer;">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
         const isHoliday=monthHolidays.includes(dateKeyOfDay);
@@ -3502,7 +3513,8 @@
       const isDirector = !!(currentTeacher && currentTeacher.is_director);
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-        const dayRecords=records
+        const dowOfDay=new Date(leaveCalendarYear, leaveCalendarMonth-1, d).getDay();
+        const dayRecords=(dowOfDay===0||dowOfDay===6) ? [] : records
           .filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay)
           .sort((a,b)=>(leaveTypeOrder[a.leave_type]||3)-(leaveTypeOrder[b.leave_type]||3));
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
@@ -4605,7 +4617,7 @@
     }
     document.querySelector('#generateReportButton').addEventListener('click',()=>{ generateMonthlyReport().catch(err=>{console.error(err);document.querySelector('#reportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#reportError').classList.add('show');}); });
 
-    // ===== 請假紀錄匯出（老師請假／幼兒請假） =====
+    // ===== 請假記錄匯出（老師請假／幼兒請假） =====
     async function generateLeaveExport(){
       const messageBox=document.querySelector('#leaveExportMessage');
       const errorBox=document.querySelector('#leaveExportError');
@@ -4661,8 +4673,8 @@
 
       const workbook=new ExcelJS.Workbook();
       [
-        {name:'老師請假紀錄', rows:teacherRows, colWidths:[10,10,12,12,20,20,8,18]},
-        {name:'幼兒請假紀錄', rows:childRows, colWidths:[10,10,12,12,20,10,18]},
+        {name:'老師請假記錄', rows:teacherRows, colWidths:[10,10,12,12,20,20,8,18]},
+        {name:'幼兒請假記錄', rows:childRows, colWidths:[10,10,12,12,20,10,18]},
       ].forEach(config=>{
         const worksheet=workbook.addWorksheet(config.name);
         worksheet.addRows(config.rows);
@@ -4674,10 +4686,10 @@
       const url=URL.createObjectURL(blob);
       const link=document.createElement('a');
       link.href=url;
-      link.download=`小蘋果請假紀錄_${year-1911}年${String(month).padStart(2,'0')}月.xlsx`;
+      link.download=`小蘋果請假記錄_${year-1911}年${String(month).padStart(2,'0')}月.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
-      messageBox.textContent=`已產生 ${year-1911} 年 ${month} 月的請假紀錄，請查看下載的檔案。`;
+      messageBox.textContent=`已產生 ${year-1911} 年 ${month} 月的請假記錄，請查看下載的檔案。`;
       messageBox.classList.add('show');
     }
     document.querySelector('#generateLeaveExportButton').addEventListener('click',()=>{ generateLeaveExport().catch(err=>{console.error(err);document.querySelector('#leaveExportError').textContent='產生報表時發生錯誤，請稍後再試。';document.querySelector('#leaveExportError').classList.add('show');}); });
