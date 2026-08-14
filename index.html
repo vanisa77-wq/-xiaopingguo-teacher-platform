@@ -24,11 +24,11 @@
     nav button:nth-child(4), nav button:nth-child(5), nav button:nth-child(6) { background:#a9ad6e; color:#454a28; }
     nav button:nth-child(7), nav button:nth-child(8) { background:#b08268; color:#4a2e1f; }
     nav button.active { background:#e8f2c9; color:#587900; }
-    main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
+    main { padding:10px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
     .attendance-health-reminder { border:3px solid var(--morandi); }
-    .hello { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px 12px; } .hello h1 { margin:0; font-size:20px; font-weight:800; } .hello p { margin:0; color:var(--muted); }
-    .hello-date { font-size:14px; font-weight:400; color:var(--muted); margin-left:8px; }
+    .hello { display:flex; justify-content:space-between; align-items:center; gap:8px; } .hello h1 { margin:0; font-size:17px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; } .hello p { margin:0; color:var(--muted); }
+    .hello-date { font-size:12px; font-weight:400; color:var(--muted); margin-left:8px; }
     .badge { padding:6px 10px; border-radius:999px; background:#fff0e8; color:#bb4a24; font-weight:700; font-size:12px; }
     .notice { padding:14px; border-radius:13px; background:#f5fae8; color:#526e00; font-size:14px; line-height:1.55; margin-bottom:18px; }
     h2 { font-size:19px; margin:0 0 5px; } .sub { color:var(--muted); font-size:14px; margin:0 0 18px; }
@@ -89,12 +89,12 @@
     .tip { margin-top:18px; padding:14px; background:#fff9e6; color:#7a5b08; border-radius:12px; font-size:14px; line-height:1.55; }
     .clock-status { text-align:center; padding:22px 16px; background:#fbf8f5; }
     .clock-now { font-size:38px; font-weight:800; letter-spacing:1px; color:#684f53; }
-    .clock-now-inline { font-size:16px; font-weight:800; letter-spacing:.5px; color:#684f53; }
+    .clock-now-inline { font-size:14px; font-weight:800; letter-spacing:.5px; color:#684f53; white-space:nowrap; }
     .clock-date { margin-top:5px; color:var(--muted); font-size:14px; }
-    .attendance-state { display:inline-block; margin-top:16px; padding:7px 12px; border-radius:999px; background:#f0f1ef; color:#687068; font-size:13px; font-weight:750; }
+    .attendance-state { display:inline-block; padding:6px 11px; border-radius:999px; background:#f0f1ef; color:#687068; font-size:12px; font-weight:750; }
     .attendance-state.working { background:#edf5d8; color:#567400; }
     .attendance-state.finished { background:#f4e4e7; color:#875a62; }
-    .punch-grid { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+    .punch-grid { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
     .punch-button { border:0; border-radius:13px; padding:15px 10px; font:inherit; font-size:16px; font-weight:800; cursor:pointer; width:100%; }
     .punch-button.start { background:var(--green); color:#fff; }
     .punch-button.end { background:var(--coral); color:#fff; }
@@ -259,16 +259,15 @@
       <section id="attendance" class="view active">
         <div class="card hello"><h1>早安，<span data-teacher-name>老師</span><span id="today" class="hello-date"></span></h1><span id="clockNow" class="clock-now-inline">--:--:--</span><span id="clockInBadge" class="badge" hidden>尚未打卡</span><span id="todayBadge" class="badge" hidden>尚未回報</span></div>
         <div id="clockDate" class="clock-date" hidden></div>
-        <div id="attendanceState" class="attendance-state" hidden>今日尚未上班打卡</div>
         <div class="card attendance-health-reminder">
-          <h2><span class="step-badge">1</span>上班打卡</h2>
+          <h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span><span class="step-badge">1</span>上班打卡</span><span id="attendanceState" class="attendance-state">今日尚未上班打卡</span></h2>
           <p class="sub">按下按鈕即可打卡，須在中心附近才能成功。</p>
           <div class="punch-grid">
             <button id="clockInButton" class="punch-button start" type="button">○ 上班打卡<span id="clockInTime" class="punch-time">尚未打卡</span></button>
             <div class="location-check location-check-box"></div>
           </div>
           <div class="success attendance-success-box"></div>
-          <hr style="margin:20px 0;border:none;border-top:1px solid var(--line);" />
+          <hr style="margin:12px 0;border:none;border-top:1px solid var(--line);" />
         <h2><span class="step-badge step2">2</span>健康回報 <span id="healthFormBadge" class="badge" style="vertical-align:middle;">尚未回報</span></h2>
         <div id="healthLockedNotice" class="health-locked-notice">請先完成上方「上班打卡」，才能填寫健康回報。</div>
         <form id="healthForm" hidden>
