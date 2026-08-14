@@ -93,15 +93,15 @@
     .attendance-state.working { background:#edf5d8; color:#567400; }
     .attendance-state.finished { background:#f4e4e7; color:#875a62; }
     .punch-grid { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
-    .punch-button { border:0; border-radius:16px; padding:11px 10px; font:inherit; font-size:20px; font-weight:800; cursor:pointer; width:100%; }
+    .punch-button { border:0; border-radius:16px; padding:8px 10px; font:inherit; font-size:20px; font-weight:800; cursor:pointer; width:100%; }
     .punch-button.start { background:var(--green); color:#fff; }
     .punch-button.end { background:var(--coral); color:#fff; }
     .punch-button:disabled { cursor:not-allowed; opacity:.42; }
-    .punch-time { display:block; margin-top:5px; font-size:13px; font-weight:650; opacity:.85; }
-    .attendance-list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; }
-    .attendance-item { padding:14px; border-radius:13px; background:#f6f7f3; }
+    .punch-time { display:inline; margin-left:8px; font-size:13px; font-weight:650; opacity:.85; }
+    .attendance-list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+    .attendance-item { padding:8px 14px; border-radius:13px; background:#f6f7f3; }
     .attendance-item span { display:block; color:var(--muted); font-size:12px; }
-    .attendance-item b { display:block; margin-top:5px; font-size:20px; }
+    .attendance-item b { display:inline-block; margin-top:2px; font-size:17px; }
     .reset-link { display:block; margin-top:7px; border:0; background:none; padding:0; color:#a3591a; font-size:12px; font-weight:700; text-decoration:underline; cursor:pointer; }
     .location-check { margin-top:2px; padding:10px 14px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:12px; line-height:1.5; text-align:center; }
     .location-check:empty { display:none; }
@@ -290,7 +290,7 @@
           <button class="primary" type="submit">送出今日回報</button><div id="success" class="success"></div>
         </form>
         </div>
-        <div class="card">
+        <div class="card attendance-health-reminder">
           <h2>下班打卡</h2>
           <p class="sub">準備離開前記得打卡。</p>
           <div class="punch-grid">
