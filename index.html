@@ -88,6 +88,7 @@
     .tip { margin-top:18px; padding:14px; background:#fff9e6; color:#7a5b08; border-radius:12px; font-size:14px; line-height:1.55; }
     .clock-status { text-align:center; padding:22px 16px; background:#fbf8f5; }
     .clock-now { font-size:38px; font-weight:800; letter-spacing:1px; color:#684f53; }
+    .clock-now-inline { font-size:16px; font-weight:800; letter-spacing:.5px; color:#684f53; }
     .clock-date { margin-top:5px; color:var(--muted); font-size:14px; }
     .attendance-state { display:inline-block; margin-top:16px; padding:7px 12px; border-radius:999px; background:#f0f1ef; color:#687068; font-size:13px; font-weight:750; }
     .attendance-state.working { background:#edf5d8; color:#567400; }
@@ -255,13 +256,9 @@
         </div>
       </section>
       <section id="attendance" class="view active">
-        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;"><span id="clockInBadge" class="badge">尚未打卡</span><span id="todayBadge" class="badge">尚未回報</span></div></div>
-        <div class="notice">打卡＋健康回報。每日上班前請完成回報。若身體不適或體溫異常，主任會優先關心與協助安排。</div>
-        <div class="card clock-status">
-          <div id="clockNow" class="clock-now">--:--:--</div>
-          <div id="clockDate" class="clock-date"></div>
-          <div id="attendanceState" class="attendance-state">今日尚未上班打卡</div>
-        </div>
+        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;"><span id="clockNow" class="clock-now-inline">--:--:--</span><span id="clockInBadge" class="badge" hidden>尚未打卡</span><span id="todayBadge" class="badge" hidden>尚未回報</span></div></div>
+        <div id="clockDate" class="clock-date" hidden></div>
+        <div id="attendanceState" class="attendance-state" hidden>今日尚未上班打卡</div>
         <div class="card attendance-health-reminder">
           <h2><span class="step-badge">1</span>上班打卡</h2>
           <p class="sub">按下按鈕即可打卡，須在中心附近才能成功。</p>
