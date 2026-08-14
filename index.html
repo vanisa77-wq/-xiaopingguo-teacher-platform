@@ -92,8 +92,8 @@
     .attendance-state { display:inline-block; margin-top:16px; padding:7px 12px; border-radius:999px; background:#f0f1ef; color:#687068; font-size:13px; font-weight:750; }
     .attendance-state.working { background:#edf5d8; color:#567400; }
     .attendance-state.finished { background:#f4e4e7; color:#875a62; }
-    .punch-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
-    .punch-button { border:0; border-radius:16px; padding:18px 10px; font:inherit; font-size:17px; font-weight:800; cursor:pointer; }
+    .punch-grid { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+    .punch-button { border:0; border-radius:16px; padding:22px 10px; font:inherit; font-size:20px; font-weight:800; cursor:pointer; width:100%; }
     .punch-button.start { background:#dfecc0; color:#4e6e00; }
     .punch-button.end { background:#efd7dc; color:#82545d; }
     .punch-button:disabled { cursor:not-allowed; opacity:.42; }
@@ -103,10 +103,14 @@
     .attendance-item span { display:block; color:var(--muted); font-size:12px; }
     .attendance-item b { display:block; margin-top:5px; font-size:20px; }
     .reset-link { display:block; margin-top:7px; border:0; background:none; padding:0; color:#a3591a; font-size:12px; font-weight:700; text-decoration:underline; cursor:pointer; }
-    .location-check { margin-top:14px; padding:13px 14px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:13px; line-height:1.55; }
+    .location-check { margin-top:2px; padding:10px 14px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:12px; line-height:1.5; text-align:center; }
+    .location-check:empty { display:none; }
     .location-check.checking { background:#fff8e5; color:#795f15; }
     .location-check.allowed { background:#eff7dc; color:#527000; }
     .location-check.denied { background:#fff0ed; color:#a34038; }
+    .step-badge { display:inline-block; margin-right:8px; padding:2px 10px; border-radius:999px; background:#4e6e00; color:#fff; font-size:12px; font-weight:800; vertical-align:middle; }
+    .step-badge.step2 { background:#82545d; }
+    .health-locked-notice { padding:16px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:14px; text-align:center; font-weight:700; }
     .identity-gate { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(247,248,243,.96); }
     .identity-gate.hidden { display:none; }
     .simple-modal { position:fixed; inset:0; z-index:30; display:none; align-items:flex-start; justify-content:center; padding:24px; pointer-events:none; }
@@ -259,16 +263,18 @@
           <div id="attendanceState" class="attendance-state">今日尚未上班打卡</div>
         </div>
         <div class="card attendance-health-reminder">
-          <h2>今日出勤</h2>
-          <p class="sub">打卡後會立即記錄時間；若有誤請聯繫主任協助更正。</p>
+          <h2><span class="step-badge">1</span>上班打卡</h2>
+          <p class="sub">按下按鈕即可打卡，須在中心附近才能成功。</p>
           <div class="punch-grid">
             <button id="clockInButton" class="punch-button start" type="button">○ 上班打卡<span id="clockInTime" class="punch-time">尚未打卡</span></button>
-            <div class="location-check location-check-box">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
+            <div class="location-check location-check-box"></div>
           </div>
           <div class="success attendance-success-box"></div>
           <hr style="margin:20px 0;border:none;border-top:1px solid var(--line);" />
-        <form id="healthForm">
-          <h2>今日健康狀況 <span id="healthFormBadge" class="badge" style="vertical-align:middle;">尚未回報</span></h2><p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
+        <h2><span class="step-badge step2">2</span>健康回報 <span id="healthFormBadge" class="badge" style="vertical-align:middle;">尚未回報</span></h2>
+        <div id="healthLockedNotice" class="health-locked-notice">請先完成上方「上班打卡」，才能填寫健康回報。</div>
+        <form id="healthForm" hidden>
+          <p class="sub">請依實際狀況填寫，送出後仍可聯繫主任更正。</p>
           <label for="temperature">體溫<span class="required">＊</span></label><input id="temperature" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="直接輸入三位數，例如：368" required />
           <label>身體狀況 <span class="required">＊</span></label>
           <div class="choices status-choices">
@@ -289,7 +295,7 @@
           <p class="sub">準備離開前記得打卡。</p>
           <div class="punch-grid">
             <button id="clockOutButton" class="punch-button end" type="button">◇ 下班打卡<span id="clockOutTime" class="punch-time">尚未打卡</span></button>
-            <div class="location-check location-check-box">定位範圍：小蘋果托嬰中心周圍40公尺。按下打卡後才會取得目前位置。</div>
+            <div class="location-check location-check-box"></div>
           </div>
           <div class="success attendance-success-box"></div>
         </div>
@@ -1314,6 +1320,8 @@
       document.querySelector('#clockOutRecord').textContent=attendance.clockOut || '—';
       document.querySelector('#clockInButton').disabled=Boolean(attendance.clockIn);
       document.querySelector('#clockOutButton').disabled=!attendance.clockIn || Boolean(attendance.clockOut);
+      document.querySelector('#healthForm').hidden=!attendance.clockIn;
+      document.querySelector('#healthLockedNotice').hidden=Boolean(attendance.clockIn);
       document.querySelector('#clockInResetButton').hidden=!(attendance.clockIn && withinCorrectionWindow(attendance.clockInAt));
       document.querySelector('#clockOutResetButton').hidden=!(attendance.clockOut && withinCorrectionWindow(attendance.clockOutAt));
       const state=document.querySelector('#attendanceState');
@@ -1366,10 +1374,10 @@
         navigator.geolocation.getCurrentPosition(position=>{
           const distance=Math.round(distanceInMeters(position.coords.latitude,position.coords.longitude));
           const accuracy=Math.round(position.coords.accuracy);
-          if(accuracy>80){updateLocationMessage(`目前定位誤差約${accuracy}公尺，精確度不足。請移至較空曠處後重新按打卡。`,'denied');resolve(false);return;}
+          if(accuracy>80){updateLocationMessage('定位不夠精確，請移到空曠處（例如窗邊或戶外）再按一次打卡。','denied');resolve(false);return;}
           const effectiveDistance=Math.max(distance-accuracy,0);
-          if(effectiveDistance>centerLocation.radius){updateLocationMessage(`目前距離小蘋果托嬰中心約${distance}公尺（定位誤差約${accuracy}公尺），超出${centerLocation.radius}公尺打卡範圍。`,'denied');resolve(false);return;}
-          updateLocationMessage(`位置確認成功：距離托嬰中心約${distance}公尺（定位誤差約${accuracy}公尺）。`,'allowed');
+          if(effectiveDistance>centerLocation.radius){updateLocationMessage('目前不在小蘋果托嬰中心附近，請確認位置後再打卡。','denied');resolve(false);return;}
+          updateLocationMessage('位置確認成功，打卡中……','allowed');
           resolve(true);
         },error=>{
           const messages={1:'您尚未允許定位。請到手機設定允許LINE取用位置後再試一次。',2:'目前無法取得位置，請確認手機定位功能已開啟。',3:'定位等待時間過久，請重新按一次打卡。'};
