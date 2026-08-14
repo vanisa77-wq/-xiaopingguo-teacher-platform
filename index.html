@@ -27,7 +27,8 @@
     main { padding:20px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
     .attendance-health-reminder { border:3px solid var(--morandi); }
-    .hello { display:flex; justify-content:space-between; align-items:flex-start; } .hello h1 { margin:0; font-size:24px; } .hello p { margin:7px 0 0; color:var(--muted); }
+    .hello { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px 12px; } .hello h1 { margin:0; font-size:20px; font-weight:800; } .hello p { margin:0; color:var(--muted); }
+    .hello-date { font-size:14px; font-weight:400; color:var(--muted); margin-left:8px; }
     .badge { padding:6px 10px; border-radius:999px; background:#fff0e8; color:#bb4a24; font-weight:700; font-size:12px; }
     .notice { padding:14px; border-radius:13px; background:#f5fae8; color:#526e00; font-size:14px; line-height:1.55; margin-bottom:18px; }
     h2 { font-size:19px; margin:0 0 5px; } .sub { color:var(--muted); font-size:14px; margin:0 0 18px; }
@@ -98,7 +99,7 @@
     .punch-button.start { background:var(--green); color:#fff; }
     .punch-button.end { background:var(--coral); color:#fff; }
     .punch-button:disabled { cursor:not-allowed; opacity:.42; }
-    .punch-time { display:inline; margin-left:8px; font-size:13px; font-weight:650; opacity:.85; }
+    .punch-time { display:inline; margin-left:8px; font-size:17px; font-weight:750; opacity:.85; }
     .attendance-list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
     .attendance-item { padding:8px 14px; border-radius:13px; background:#f6f7f3; }
     .attendance-item span { display:block; color:var(--muted); font-size:12px; }
@@ -223,7 +224,7 @@
   </div>
   <div class="shell">
     <header><div class="brand"><img class="brand-logo" src="xiaopingguo-logo.png" alt="小蘋果托嬰中心 Logo" /><div class="brand-copy"><strong>老師行政平台</strong><span>老師專用的內部行政與訊息服務</span></div></div></header>
-    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">班級日誌</button><button data-view="payslip">薪資單</button><button data-view="director">主任<br>查看</button></nav>
+    <nav><button data-view="teacher">請假看板</button><button class="active" data-view="attendance">上下班打卡</button><button data-view="leave">假單審核</button><button data-view="childLeave">幼兒請假</button><button data-view="rollCall">班級點點名</button><button data-view="incident">班級日誌</button><button data-view="payslip">薪資單</button><button data-view="director">主任查看</button></nav>
     <main>
       <section id="teacher" class="view">
         <div class="card" style="padding-top:8px;">
@@ -256,7 +257,7 @@
         </div>
       </section>
       <section id="attendance" class="view active">
-        <div class="card hello"><div><h1>早安，<span data-teacher-name>老師</span></h1><p id="today"></p></div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;"><span id="clockNow" class="clock-now-inline">--:--:--</span><span id="clockInBadge" class="badge" hidden>尚未打卡</span><span id="todayBadge" class="badge" hidden>尚未回報</span></div></div>
+        <div class="card hello"><h1>早安，<span data-teacher-name>老師</span><span id="today" class="hello-date"></span></h1><span id="clockNow" class="clock-now-inline">--:--:--</span><span id="clockInBadge" class="badge" hidden>尚未打卡</span><span id="todayBadge" class="badge" hidden>尚未回報</span></div>
         <div id="clockDate" class="clock-date" hidden></div>
         <div id="attendanceState" class="attendance-state" hidden>今日尚未上班打卡</div>
         <div class="card attendance-health-reminder">
