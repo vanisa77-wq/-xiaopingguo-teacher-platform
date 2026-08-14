@@ -26,7 +26,7 @@
     nav button.active { background:#e8f2c9; color:#587900; }
     main { padding:10px 16px 36px; } .view { display:none; } .view.active { display:block; }
     .card { border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:16px; box-shadow:0 5px 18px rgba(35,55,25,.05); }
-    .attendance-health-reminder { border:3px solid #B7C8D8; }
+    .attendance-health-reminder { border:3px solid #D4B483; }
     .hello { display:flex; justify-content:space-between; align-items:center; gap:8px; } .hello h1 { margin:0; font-size:17px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; } .hello p { margin:0; color:var(--muted); }
     .hello-date { font-size:12px; font-weight:400; color:var(--muted); margin-left:8px; }
     .badge { padding:6px 10px; border-radius:999px; background:#fff0e8; color:#bb4a24; font-weight:700; font-size:12px; }
@@ -39,11 +39,11 @@
     #leaveType { font-size:22px; padding:18px; font-weight:700; }
     .choices { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; } .choices label { margin:0; font-weight:600; }
     .choices input { display:none; } .choices span { display:block; text-align:center; padding:13px 7px; border:1px solid #dfe4d9; border-radius:13px; color:#506050; background:#fff; }
-    .status-choices .status-normal { background:#FFF0D6; border-color:#e6d3a8; color:#8a6d1f; }
-    .status-choices .status-symptom { background:#FECDBE; border-color:#f5b8a4; color:#a1502c; }
+    .status-choices .status-normal { background:#F5F0D9; border-color:#dcd3a8; color:#5c6b3f; }
+    .status-choices .status-symptom { background:#F0B58C; border-color:#e3a071; color:#8a4a28; }
     .choices input:checked + span { border-color:var(--green); color:#4e7000; background:#f1f8d9; box-shadow:inset 0 0 0 1px var(--green); }
-    .status-choices input[value="正常"]:checked + span { border-color:#C7C294; color:#6b5a1f; background:#FFF0D6; box-shadow:inset 0 0 0 1px #C7C294; }
-    .status-choices input[value="有症狀"]:checked + span { border-color:#F59B90; color:#a1502c; background:#FECDBE; box-shadow:inset 0 0 0 1px #F59B90; }
+    .status-choices input[value="正常"]:checked + span { border-color:#dcd3a8; color:#5c6b3f; background:#F5F0D9; box-shadow:inset 0 0 0 1px #dcd3a8; }
+    .status-choices input[value="有症狀"]:checked + span { border-color:#e3a071; color:#8a4a28; background:#F0B58C; box-shadow:inset 0 0 0 1px #e3a071; }
     #rollCallModeChoices input[value="全到"] + span { border-color:#c7e2ac; color:#2b2b2b; background:#e3f3d8; }
     #rollCallModeChoices input[value="未到"] + span { border-color:#b8beb2; color:#2b2b2b; background:#e6e9e2; }
     #rollCallModeChoices input[value="晚到"] + span { border-color:#f0b877; color:#2b2b2b; background:#ffe6cc; }
@@ -93,12 +93,12 @@
     .clock-now-inline { font-size:14px; font-weight:800; letter-spacing:.5px; color:#684f53; white-space:nowrap; }
     .clock-date { margin-top:5px; color:var(--muted); font-size:14px; }
     .attendance-state { display:inline-block; padding:6px 11px; border-radius:999px; background:#f0f1ef; color:#687068; font-size:12px; font-weight:750; }
-    .attendance-state.working { background:#FFF0D6; color:#7a6a2a; }
-    .attendance-state.finished { background:#FECDBE; color:#a1502c; }
+    .attendance-state.working { background:#F5F0D9; color:#8a5a34; }
+    .attendance-state.finished { background:#F0B58C; color:#8a4a28; }
     .punch-grid { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
     .punch-button { border:0; border-radius:13px; padding:15px 10px; font:inherit; font-size:16px; font-weight:800; cursor:pointer; width:100%; }
-    .punch-button.start { background:#A9AA74; color:#fff; }
-    .punch-button.end { background:#F59B90; color:#fff; }
+    .punch-button.start { background:#D97862; color:#fff; }
+    .punch-button.end { background:#E0A08E; color:#fff; }
     .punch-button:disabled { cursor:not-allowed; opacity:.42; }
     .punch-time { display:inline; margin-left:8px; font-size:17px; font-weight:750; opacity:.85; }
     .attendance-list { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
@@ -111,8 +111,8 @@
     .location-check.checking { background:#fff8e5; color:#795f15; }
     .location-check.allowed { background:#eff7dc; color:#527000; }
     .location-check.denied { background:#fff0ed; color:#a34038; }
-    .step-badge { display:inline-block; margin-right:8px; padding:2px 10px; border-radius:999px; background:#A9AA74; color:#fff; font-size:12px; font-weight:800; vertical-align:middle; }
-    #healthForm .primary { background:#FFBA85; color:#6b4423; }
+    .step-badge { display:inline-block; margin-right:8px; padding:2px 10px; border-radius:999px; background:#BC6B47; color:#fff; font-size:12px; font-weight:800; vertical-align:middle; }
+    #healthForm .primary { background:#6FA3A0; color:#fff; }
     .health-locked-notice { padding:16px; border-radius:12px; background:#f5f7f2; color:var(--muted); font-size:14px; text-align:center; font-weight:700; }
     .identity-gate { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(247,248,243,.96); }
     .identity-gate.hidden { display:none; }
