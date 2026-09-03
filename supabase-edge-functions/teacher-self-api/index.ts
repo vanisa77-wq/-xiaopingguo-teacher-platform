@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
     if (action === "handover_list") {
       const { data, error } = await supabase.from("leave_requests")
         .select("id, teacher_id, handover_teacher_id, leave_type, start_date, end_date, handover_admin_items, handover_classroom_items, handover_leaver_signature, handover_filled_at, handover_admin_result, handover_classroom_result, handover_teacher_signature, handover_confirmed_at, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)")
-        .eq("status", "approved").in("leave_type", ["特休", "事假", "育嬰留職停薪（以日申請）"]).not("handover_teacher_id", "is", null)
+        .eq("status", "approved").in("leave_type", ["特休", "事假", "育嬰留職停薪（以日申請）", "原住民歲時祭儀假"]).not("handover_teacher_id", "is", null)
         .gte("end_date", body.cutoffKey).order("start_date");
       if (error) throw error;
       return json({ ok: true, records: data || [] });
