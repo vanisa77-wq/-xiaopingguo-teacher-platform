@@ -1678,9 +1678,17 @@
       copyBox.style.display='block';
     });
     let editingChildLeaveId = null;
+    // 防連按：送出處理中時鎖住按鈕，避免同一筆請假被新增兩次
+    let childLeaveSubmitting = false;
     document.querySelector('#childLeaveForm').addEventListener('submit', async e=>{
       e.preventDefault();
-      if(!currentTeacher) return;
+      if(!currentTeacher || childLeaveSubmitting) return;
+      const submitButton=document.querySelector('#childLeaveSubmitButton');
+      childLeaveSubmitting=true; submitButton.disabled=true;
+      try{ await submitChildLeaveForm(); }
+      finally{ childLeaveSubmitting=false; submitButton.disabled=false; }
+    });
+    async function submitChildLeaveForm(){
       const errorBox=document.querySelector('#childLeaveError');
       const successBox=document.querySelector('#childLeaveSuccess');
       errorBox.classList.remove('show'); successBox.classList.remove('show');
@@ -1708,11 +1716,34 @@
         loadChildLeaveBoard();
         return;
       }
-      const { overlapping } = await callClassApi({ action:'child_leave_check_overlap', childId, startDate, endDate });
-      if(overlapping && overlapping.length){
+      // 重複請假防呆：同一位幼兒在這段期間已有請假時，跳出提醒並優先引導「修改原本那筆」，避免出現兩筆
+      let overlapping=[];
+      try{
+        const { records } = await callClassApi({ action:'child_leave_list_month', monthStart:startDate, monthEnd:endDate });
+        overlapping=(records||[]).filter(r=>r.child_id===childId);
+      }catch(error){console.error('檢查重複請假失敗：',error);}
+      if(overlapping.length){
         const childName=document.querySelector('#childLeaveChild').selectedOptions[0]?.textContent || '這位幼兒';
-        const summary=overlapping.map(r=>`${r.leave_type}（${toROC(r.start_date)} ～ ${toROC(r.end_date)}）`).join('、');
-        if(!confirm(`${childName}在這段期間已經登記過請假：${summary}\n確定要再新增一筆嗎？`)) return;
+        const fmt=(t,s,en,rsn)=>`${t}　${s===en?toROC(s):`${toROC(s)} ～ ${toROC(en)}`}${rsn?`（${rsn}）`:''}`;
+        const summary=overlapping.map(r=>`・${fmt(r.leave_type,r.start_date,r.end_date,r.reason)}`).join('\n');
+        const newLine=fmt(leaveType,startDate,endDate,reason);
+        if(overlapping.length===1){
+          const existing=overlapping[0];
+          const wantUpdate=confirm(`⚠️ 重複請假提醒\n\n${childName} 在這段期間已經登記過請假：\n${summary}\n\n若是要「修改日期／假別／事由」，請按【確定】，\n系統會把原本那筆直接改成：\n・${newLine}\n\n若真的是另一次請假，請按【取消】。`);
+          if(wantUpdate){
+            try{
+              await callClassApi({ action:'child_leave_update', id: existing.id, leaveType, startDate, endDate, reason: reason || null });
+            }catch(error){errorBox.textContent='更新失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+            successBox.textContent='已修改原本的幼兒請假紀錄（沒有新增重複的一筆）。';
+            successBox.classList.add('show');
+            document.querySelector('#childLeaveForm').reset();
+            childLeaveRangeStart=null; childLeaveRangeEnd=null;
+            drawChildLeaveFormCalendar();
+            loadChildLeaveBoard();
+            return;
+          }
+        }
+        if(!confirm(`⚠️ 再次確認\n\n${childName} 在這段期間已經有請假：\n${summary}\n\n確定要「另外新增」一筆嗎？\n（請假看板和每日摘要會出現兩筆）`)) return;
       }
       try{
         await callClassApi({ action:'child_leave_create', childId, leaveType, startDate, endDate, reason: reason || null });
@@ -1729,7 +1760,7 @@
       childLeaveRangeStart=null; childLeaveRangeEnd=null;
       drawChildLeaveFormCalendar();
       loadChildLeaveBoard();
-    });
+    }
     document.querySelector('#childLeaveCancelEditButton').addEventListener('click', ()=>{
       editingChildLeaveId=null;
       document.querySelector('#childLeaveSubmitButton').textContent='登記請假';
