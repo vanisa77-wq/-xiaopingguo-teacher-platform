@@ -1574,8 +1574,7 @@
     document.querySelector('#clearSignatureButton').addEventListener('click', clearSignature);
 
     let lastLeaveNotifyText='';
-    document.querySelector('#leaveForm').addEventListener('submit', async e=>{
-      e.preventDefault();
+    async function submitLeaveForm(){
       if(!currentTeacher) return;
       const errorBox=document.querySelector('#leaveError');
       const successBox=document.querySelector('#leaveSuccess');
@@ -1641,7 +1640,7 @@
           leave_start_time: leaveStartTime,
           leave_end_time: leaveEndTime,
         }});
-      }catch(error){errorBox.textContent=`送出失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
+      }catch(error){errorBox.textContent=isDuplicateLeaveError(error)?'這張假單已經送出過了，不用再送一次，請到上方「我的待審核假單」確認。':`送出失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
       const successDateLabel = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
       successBox.textContent = isEarlyLeave
         ? `已送出 提早下班 申請（${successDateLabel}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
@@ -1665,6 +1664,20 @@
       document.querySelector('#leaveTimeRangeGroup').hidden=true;
       updateLeaveHandoverReminder();
       loadMyPendingLeave();
+    }
+    // 防止手機連點：送出中鎖住按鈕，同一時間只會送出一次
+    function isDuplicateLeaveError(error){
+      const msg=String((error && (error.message||error.code)) || '');
+      return msg.includes('23505') || msg.includes('duplicate key') || msg.includes('leave_requests_no_duplicate_active');
+    }
+    let leaveSubmitting=false;
+    document.querySelector('#leaveForm').addEventListener('submit', async e=>{
+      e.preventDefault();
+      if(leaveSubmitting) return;
+      const submitButton=document.querySelector('#leaveForm button[type="submit"]');
+      leaveSubmitting=true; submitButton.disabled=true; submitButton.textContent='送出中…';
+      try{ await submitLeaveForm(); }
+      finally{ leaveSubmitting=false; submitButton.disabled=false; submitButton.textContent='送出申請'; }
     });
     document.querySelector('#leaveCopyNotifyButton').addEventListener('click', async ()=>{
       const copyBox=document.querySelector('#leaveCopyNotifySuccess');
@@ -3923,7 +3936,7 @@
     document.querySelector('#backfillLeaveType').addEventListener('change', e=>{
       document.querySelector('#backfillEarlyLeaveMinutesBox').style.display = e.target.value==='提早下班' ? 'block' : 'none';
     });
-    document.querySelector('#backfillLeaveButton').addEventListener('click', async ()=>{
+    async function submitBackfillLeave(){
       const errorBox=document.querySelector('#backfillLeaveError');
       const successBox=document.querySelector('#backfillLeaveSuccess');
       errorBox.classList.remove('show'); successBox.classList.remove('show');
@@ -3985,7 +3998,7 @@
           decided_at: new Date().toISOString(),
           handover_teacher_id: isEarlyLeave ? null : (handoverTeacherId || null),
         });
-        if(error){errorBox.textContent='新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
+        if(error){errorBox.textContent=isDuplicateLeaveError(error)?'這位老師這天已經有同樣的假單了，不用再新增。':'新增失敗，請確認網路連線後再試一次。';errorBox.classList.add('show');console.error(error);return;}
         successBox.textContent='已新增已核准假單。';
         successBox.classList.add('show');
       }
@@ -3998,6 +4011,14 @@
       document.querySelector('#backfillHandoverTeacher').value='';
       document.querySelector('#backfillLeaveType').value='特休';
       loadLeaveBoard();
+    }
+    let backfillSubmitting=false;
+    document.querySelector('#backfillLeaveButton').addEventListener('click', async ()=>{
+      if(backfillSubmitting) return;
+      const button=document.querySelector('#backfillLeaveButton');
+      backfillSubmitting=true; button.disabled=true; button.textContent='新增中…';
+      try{ await submitBackfillLeave(); }
+      finally{ backfillSubmitting=false; button.disabled=false; button.textContent='新增已核准假單'; }
     });
     let directorAttendance = [];
     let directorTeacherLeaveToday = new Map(); // teacher_id -> leave_type，今天有核准請假的老師
