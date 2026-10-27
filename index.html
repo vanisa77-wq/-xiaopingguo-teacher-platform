@@ -1703,7 +1703,10 @@
           leave_end_time: leaveEndTime,
           replaces_leave_id: changingLeave ? changingLeave.id : null,
         }});
-      }catch(error){errorBox.textContent=isDuplicateLeaveError(error)?(changingLeave?'這張假單已經有一筆更改申請在審核中，請到上方「我的待審核假單」確認。':'這張假單已經送出過了，不用再送一次，請到上方「我的待審核假單」確認。'):`送出失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
+      }catch(error){errorBox.textContent=!isDuplicateLeaveError(error)?`送出失敗：${error.message}`
+        :String(error.message).includes('leave_requests_one_pending_change')?'這張假單已經有一筆更改申請在審核中，請到上方「我的待審核假單」確認。'
+        :changingLeave?'新的日期、時段跟原本那筆完全一樣，不需要申請更改；只改分鐘數請直接聯絡主任修改。'
+        :'這張假單已經送出過了，不用再送一次，請到上方「我的待審核假單」確認。';errorBox.classList.add('show');console.error(error);return;}
       const successDateLabel = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
       if(changingLeave){
         const originalLabel=leavePeriodLabel(changingLeave);

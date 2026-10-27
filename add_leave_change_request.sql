@@ -9,8 +9,6 @@ create unique index if not exists leave_requests_one_pending_change
   on public.leave_requests (replaces_leave_id)
   where status = 'pending' and replaces_leave_id is not null;
 
--- 原本的防重複索引排除更改申請：只改分鐘數或時段、日期不變時，才不會跟還沒撤回的原假單撞在一起
-drop index if exists public.leave_requests_no_duplicate_active;
-create unique index leave_requests_no_duplicate_active
-  on public.leave_requests (teacher_id, leave_type, start_date, end_date, coalesce(leave_start_time::text, ''))
-  where status not in ('rejected', 'withdrawn') and replaces_leave_id is null;
+-- 原本的防重複索引 leave_requests_no_duplicate_active 維持不變：
+-- 更改後日期、時段都跟原假單一模一樣（只改分鐘數）會被擋，這種情況請主任在後台直接修改。
+-- （已於 115/10/27 在 Supabase 套用）
