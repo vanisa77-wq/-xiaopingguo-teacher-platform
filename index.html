@@ -1453,12 +1453,14 @@
 
     // ===== 請假申請與公佈欄 =====
     function daysBetweenInclusive(startStr,endStr){
-      // 六日非上班日，計算請假天數時自動排除，避免跨週末的假單把六日也算進去
+      // 六日與國定假日（HOLIDAYS_BY_MONTH）非上班日，計算請假天數時自動排除，避免跨週末或連假的假單多算天數
       const start=new Date(startStr+'T00:00:00'), end=new Date(endStr+'T00:00:00');
       let count=0;
       for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
         const dow=d.getDay();
-        if(dow!==0 && dow!==6) count++;
+        const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        const isHoliday=(HOLIDAYS_BY_MONTH[key.slice(0,7)]||[]).includes(key);
+        if(dow!==0 && dow!==6 && !isHoliday) count++;
       }
       return count;
     }
@@ -1526,7 +1528,7 @@
       const rangeLabel=document.querySelector('#leaveFormSelectedRange');
       if(leaveRangeStart && leaveRangeEnd){
         const workDays=daysBetweenInclusive(leaveRangeStart,leaveRangeEnd);
-        rangeLabel.textContent = leaveRangeStart===leaveRangeEnd ? `已選擇：${toROC(leaveRangeStart)}` : `已選擇：${toROC(leaveRangeStart)} ～ ${toROC(leaveRangeEnd)}（不含六日，共${workDays}天）`;
+        rangeLabel.textContent = leaveRangeStart===leaveRangeEnd ? `已選擇：${toROC(leaveRangeStart)}` : `已選擇：${toROC(leaveRangeStart)} ～ ${toROC(leaveRangeEnd)}（不含六日與國定假日，共${workDays}天）`;
       } else if(leaveRangeStart){
         rangeLabel.textContent = `已選擇開始日期：${toROC(leaveRangeStart)}，請再點一次結束日期（單日請再點同一天）`;
       } else {
@@ -1894,7 +1896,7 @@
       const rangeLabel=document.querySelector('#childLeaveFormSelectedRange');
       if(childLeaveRangeStart && childLeaveRangeEnd){
         const workDays=daysBetweenInclusive(childLeaveRangeStart,childLeaveRangeEnd);
-        rangeLabel.textContent = childLeaveRangeStart===childLeaveRangeEnd ? `已選擇：${toROC(childLeaveRangeStart)}` : `已選擇：${toROC(childLeaveRangeStart)} ～ ${toROC(childLeaveRangeEnd)}（不含六日，共${workDays}天）`;
+        rangeLabel.textContent = childLeaveRangeStart===childLeaveRangeEnd ? `已選擇：${toROC(childLeaveRangeStart)}` : `已選擇：${toROC(childLeaveRangeStart)} ～ ${toROC(childLeaveRangeEnd)}（不含六日與國定假日，共${workDays}天）`;
       } else if(childLeaveRangeStart){
         rangeLabel.textContent = `已選擇開始日期：${toROC(childLeaveRangeStart)}，請再點一次結束日期（單日請再點同一天）`;
       } else {
@@ -1954,7 +1956,7 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dowOfDay=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, d).getDay();
-        const dayRecords=(dowOfDay===0||dowOfDay===6) ? [] : records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
+        const dayRecords=(dowOfDay===0||dowOfDay===6||monthHolidays.includes(dateKeyOfDay)) ? [] : records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
         const weekdayChar=['日','一','二','三','四','五','六'][dowOfDay];
         const dayLabel=`${childLeaveCalendarMonth}/${d}(${weekdayChar})`;
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}" data-reason="${(r.reason||'（未填寫事由）').replace(/"/g,'&quot;')}" data-name="${r.children?r.children.name:''}" data-type="${r.leave_type}" data-date="${dayLabel}" style="cursor:pointer;">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
@@ -3750,7 +3752,7 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dowOfDay=new Date(leaveCalendarYear, leaveCalendarMonth-1, d).getDay();
-        const dayRecords=(dowOfDay===0||dowOfDay===6) ? [] : records
+        const dayRecords=(dowOfDay===0||dowOfDay===6||monthHolidays.includes(dateKeyOfDay)) ? [] : records
           .filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay)
           .sort((a,b)=>(leaveTypeOrder[a.leave_type]||3)-(leaveTypeOrder[b.leave_type]||3));
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
