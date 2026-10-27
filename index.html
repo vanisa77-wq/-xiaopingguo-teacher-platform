@@ -1453,13 +1453,13 @@
 
     // ===== 請假申請與公佈欄 =====
     function daysBetweenInclusive(startStr,endStr){
-      // 六日與國定假日（HOLIDAYS_BY_MONTH）非上班日，計算請假天數時自動排除，避免跨週末或連假的假單多算天數
+      // 六日與國定假日（HOLIDAYS_BY_MONTH，但休園日老師要請假，仍要算天數）非上班日，計算請假天數時自動排除，避免跨週末或連假的假單多算天數
       const start=new Date(startStr+'T00:00:00'), end=new Date(endStr+'T00:00:00');
       let count=0;
       for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
         const dow=d.getDay();
         const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        const isHoliday=(HOLIDAYS_BY_MONTH[key.slice(0,7)]||[]).includes(key);
+        const isHoliday=(HOLIDAYS_BY_MONTH[key.slice(0,7)]||[]).includes(key) && !SCHOOL_CLOSURE_DATES.includes(key);
         if(dow!==0 && dow!==6 && !isHoliday) count++;
       }
       return count;
@@ -1956,7 +1956,7 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dowOfDay=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, d).getDay();
-        const dayRecords=(dowOfDay===0||dowOfDay===6||monthHolidays.includes(dateKeyOfDay)) ? [] : records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
+        const dayRecords=(dowOfDay===0||dowOfDay===6||(monthHolidays.includes(dateKeyOfDay) && !SCHOOL_CLOSURE_DATES.includes(dateKeyOfDay))) ? [] : records.filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay);
         const weekdayChar=['日','一','二','三','四','五','六'][dowOfDay];
         const dayLabel=`${childLeaveCalendarMonth}/${d}(${weekdayChar})`;
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${childLeaveTypeClass[r.leave_type]||'other'}" data-reason="${(r.reason||'（未填寫事由）').replace(/"/g,'&quot;')}" data-name="${r.children?r.children.name:''}" data-type="${r.leave_type}" data-date="${dayLabel}" style="cursor:pointer;">${r.children?r.children.name:''}<br>${r.leave_type}</span>`).join('');
@@ -3597,6 +3597,8 @@
     });
     // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
     // 週六日本來就會自動排除，不用重複列在這裡。之後若有官方調整或本中心臨時休園日，仍可在畫面上手動增修。
+    // 休園日也列在 HOLIDAYS_BY_MONTH（行事曆標紅），但老師當天要請假，請假天數與看板都要照算
+    const SCHOOL_CLOSURE_DATES = ['2026-07-29','2026-07-30','2026-07-31'];
     const HOLIDAYS_BY_MONTH = {
       '2026-01': ['2026-01-01'],
       '2026-02': ['2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27'],
@@ -3752,7 +3754,7 @@
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dowOfDay=new Date(leaveCalendarYear, leaveCalendarMonth-1, d).getDay();
-        const dayRecords=(dowOfDay===0||dowOfDay===6||monthHolidays.includes(dateKeyOfDay)) ? [] : records
+        const dayRecords=(dowOfDay===0||dowOfDay===6||(monthHolidays.includes(dateKeyOfDay) && !SCHOOL_CLOSURE_DATES.includes(dateKeyOfDay))) ? [] : records
           .filter(r=>r.start_date<=dateKeyOfDay && r.end_date>=dateKeyOfDay)
           .sort((a,b)=>(leaveTypeOrder[a.leave_type]||3)-(leaveTypeOrder[b.leave_type]||3));
         const pills=dayRecords.map(r=>`<span class="leave-cal-pill ${leaveTypeClass[r.leave_type]||'other'}">${r.teachers?r.teachers.name:''}<br>${r.leave_type}</span>`).join('');
