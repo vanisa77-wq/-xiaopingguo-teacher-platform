@@ -322,8 +322,18 @@
           <p class="sub">主任還沒審核前，如果發現填錯了，可以按「撤回」自己收回這筆，主任那邊會保留紀錄；撤回後再重新填一次正確的送出即可。</p>
           <div id="myPendingLeaveList"></div>
         </div>
+        <div class="card" id="myApprovedLeaveCard" hidden>
+          <h2>我的已核准假單</h2>
+          <p class="sub">已核准的假單要改日期或時間（例如當天遇到颱風假沒用到），請按「申請更改」，不要另外重送一張新的。主任核准更改後，原本那筆會自動取消；主任退回的話，原本那筆照舊有效。</p>
+          <div id="myApprovedLeaveList"></div>
+        </div>
         <form id="leaveForm" class="card">
-          <h2>請假申請</h2>
+          <h2 id="leaveFormTitle">請假申請</h2>
+          <div id="leaveChangeBanner" class="card" style="margin:0 0 12px;padding:12px;background:#fff6e8;border:1px solid #f0c98a;" hidden>
+            <p class="sub" style="margin:0 0 6px;font-weight:700;color:#a3591a;" id="leaveChangeBannerText"></p>
+            <p class="sub" style="margin:0 0 8px;">請在下方選好新的日期／時間並簽名，送出後由主任審核。</p>
+            <button class="secondary" type="button" id="leaveChangeCancelButton" style="width:auto;padding:8px 14px;margin:0;">取消更改</button>
+          </div>
           <p class="sub">送出後由主任審核，審核結果會顯示在上方「請假看板」。</p>
           <label for="leaveType">假別 <span class="required">＊</span></label>
           <select id="leaveType">
@@ -1574,6 +1584,58 @@
     document.querySelector('#clearSignatureButton').addEventListener('click', clearSignature);
 
     let lastLeaveNotifyText='';
+    // 正在對哪一筆「已核准」假單申請更改；null 表示一般的新請假
+    let changingLeave=null;
+    function leavePeriodLabel(r){
+      if(r.leave_type==='提早下班') return `${toROCWithWeekday(r.start_date)}・提早 ${r.early_leave_minutes} 分鐘`;
+      if(r.leave_start_time && r.leave_end_time) return `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`;
+      return r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共 ${r.days} 天）`;
+    }
+    function enterLeaveChangeMode(record){
+      changingLeave=record;
+      const form=document.querySelector('#leaveForm');
+      form.reset();
+      clearSignature();
+      const typeSelect=document.querySelector('#leaveType');
+      typeSelect.value=record.leave_type;
+      typeSelect.disabled=true; // 更改只改日期／時間，假別不能換
+      updateLeaveReasonField();
+      if(record.leave_type==='提早下班'){
+        document.querySelector('#earlyLeaveMinutes').value=record.early_leave_minutes||'';
+        document.querySelector('#earlyLeaveDeductNote').value=record.early_leave_deduct_note||'';
+      } else if(record.reason && !document.querySelector('#leaveReason').disabled){
+        document.querySelector('#leaveReason').value=record.reason;
+      }
+      leaveRangeStart=null; leaveRangeEnd=null;
+      drawLeaveFormCalendar();
+      document.querySelector('#leaveTimeRangeGroup').hidden=true;
+      updateLeaveHandoverReminder();
+      document.querySelector('#leaveFormTitle').textContent='申請更改假單';
+      document.querySelector('#leaveChangeBannerText').textContent=`正在更改：${record.leave_type}・${leavePeriodLabel(record)}`;
+      document.querySelector('#leaveChangeBanner').hidden=false;
+      document.querySelector('#leaveForm button[type="submit"]').textContent='送出更改申請';
+      document.querySelector('#leaveSuccess').classList.remove('show');
+      document.querySelector('#leaveError').classList.remove('show');
+      document.querySelector('#leaveCopyNotifyButton').hidden=true;
+      form.scrollIntoView({behavior:'smooth', block:'start'});
+    }
+    function exitLeaveChangeMode(){
+      changingLeave=null;
+      document.querySelector('#leaveType').disabled=false;
+      document.querySelector('#leaveFormTitle').textContent='請假申請';
+      document.querySelector('#leaveChangeBanner').hidden=true;
+      document.querySelector('#leaveForm button[type="submit"]').textContent='送出申請';
+    }
+    document.querySelector('#leaveChangeCancelButton').addEventListener('click', ()=>{
+      document.querySelector('#leaveForm').reset();
+      clearSignature();
+      exitLeaveChangeMode();
+      updateLeaveReasonField();
+      leaveRangeStart=null; leaveRangeEnd=null;
+      drawLeaveFormCalendar();
+      document.querySelector('#leaveTimeRangeGroup').hidden=true;
+      updateLeaveHandoverReminder();
+    });
     async function submitLeaveForm(){
       if(!currentTeacher) return;
       const errorBox=document.querySelector('#leaveError');
@@ -1618,7 +1680,7 @@
       const signature=signatureCanvas.toDataURL('image/png');
       const handoverTeacherId=document.querySelector('#leaveHandoverTeacher').value;
       try{
-        const { overlapping } = await callTeacherSelfApi({ action:'leave_check_overlap', startDate, endDate });
+        const { overlapping } = await callTeacherSelfApi({ action:'leave_check_overlap', startDate, endDate, excludeId: changingLeave ? changingLeave.id : null });
         if(overlapping && overlapping.length){
           const summary = overlapping.map(r=>`${r.leave_type}（${toROC(r.start_date)}～${toROC(r.end_date)}，${r.status==='approved'?'已核准':'審核中'}）`).join('、');
           errorBox.textContent = `這段期間已經有請假申請：${summary}。如果是申請有誤，請先在上方「我的待審核假單」撤回後再重新送出。`;
@@ -1639,25 +1701,34 @@
           early_leave_deduct_note: earlyLeaveDeductNote,
           leave_start_time: leaveStartTime,
           leave_end_time: leaveEndTime,
+          replaces_leave_id: changingLeave ? changingLeave.id : null,
         }});
-      }catch(error){errorBox.textContent=isDuplicateLeaveError(error)?'這張假單已經送出過了，不用再送一次，請到上方「我的待審核假單」確認。':`送出失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
+      }catch(error){errorBox.textContent=isDuplicateLeaveError(error)?(changingLeave?'這張假單已經有一筆更改申請在審核中，請到上方「我的待審核假單」確認。':'這張假單已經送出過了，不用再送一次，請到上方「我的待審核假單」確認。'):`送出失敗：${error.message}`;errorBox.classList.add('show');console.error(error);return;}
       const successDateLabel = startDate===endDate ? toROCWithWeekday(startDate) : `${toROCWithWeekday(startDate)} ～ ${toROCWithWeekday(endDate)}`;
-      successBox.textContent = isEarlyLeave
-        ? `已送出 提早下班 申請（${successDateLabel}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
-        : leaveStartTime && leaveEndTime
-          ? `已送出 ${leaveType} 申請（${successDateLabel}，${leaveStartTime}～${leaveEndTime}），請等候主任審核。`
-          : `已送出 ${leaveType} 申請（${successDateLabel}，共 ${days} 天），請等候主任審核。`;
+      if(changingLeave){
+        const originalLabel=leavePeriodLabel(changingLeave);
+        const newLabel=leavePeriodLabel({ leave_type:leaveType, start_date:startDate, end_date:endDate, days, early_leave_minutes:earlyLeaveMinutes, leave_start_time:leaveStartTime, leave_end_time:leaveEndTime });
+        successBox.textContent=`已送出 ${leaveType} 更改申請（原 ${originalLabel} → 改為 ${newLabel}），請等候主任審核。`;
+        lastLeaveNotifyText=`【請假通知】${currentTeacher.name}老師 申請更改 ${leaveType}\n原：${originalLabel}\n改為：${newLabel}\n請至系統「假單審核」確認`;
+      } else {
+        successBox.textContent = isEarlyLeave
+          ? `已送出 提早下班 申請（${successDateLabel}，提早 ${earlyLeaveMinutes} 分鐘），請等候主任審核。`
+          : leaveStartTime && leaveEndTime
+            ? `已送出 ${leaveType} 申請（${successDateLabel}，${leaveStartTime}～${leaveEndTime}），請等候主任審核。`
+            : `已送出 ${leaveType} 申請（${successDateLabel}，共 ${days} 天），請等候主任審核。`;
+        // 老師自己決定要不要複製這段文字、貼到跟主任的私人 LINE 對話通知她，不透過官方帳號推播，不花錢也不會曝光給群組
+        lastLeaveNotifyText = isEarlyLeave
+          ? `【請假通知】${currentTeacher.name}老師 已送出 提早下班 申請\n${successDateLabel}・提早 ${earlyLeaveMinutes} 分鐘\n請至系統「假單審核」確認`
+          : leaveStartTime && leaveEndTime
+            ? `【請假通知】${currentTeacher.name}老師 已送出 ${leaveType} 申請\n${successDateLabel}，${leaveStartTime}～${leaveEndTime}\n請至系統「假單審核」確認`
+            : `【請假通知】${currentTeacher.name}老師 已送出 ${leaveType} 申請\n${successDateLabel}（共 ${days} 天）\n請至系統「假單審核」確認`;
+      }
       successBox.classList.add('show');
-      // 老師自己決定要不要複製這段文字、貼到跟主任的私人 LINE 對話通知她，不透過官方帳號推播，不花錢也不會曝光給群組
-      lastLeaveNotifyText = isEarlyLeave
-        ? `【請假通知】${currentTeacher.name}老師 已送出 提早下班 申請\n${successDateLabel}・提早 ${earlyLeaveMinutes} 分鐘\n請至系統「假單審核」確認`
-        : leaveStartTime && leaveEndTime
-          ? `【請假通知】${currentTeacher.name}老師 已送出 ${leaveType} 申請\n${successDateLabel}，${leaveStartTime}～${leaveEndTime}\n請至系統「假單審核」確認`
-          : `【請假通知】${currentTeacher.name}老師 已送出 ${leaveType} 申請\n${successDateLabel}（共 ${days} 天）\n請至系統「假單審核」確認`;
       document.querySelector('#leaveCopyNotifyButton').hidden=false;
       document.querySelector('#leaveCopyNotifySuccess').style.display='none';
       document.querySelector('#leaveForm').reset();
       clearSignature();
+      exitLeaveChangeMode();
       updateLeaveReasonField();
       leaveRangeStart=null; leaveRangeEnd=null;
       drawLeaveFormCalendar();
@@ -1677,7 +1748,7 @@
       const submitButton=document.querySelector('#leaveForm button[type="submit"]');
       leaveSubmitting=true; submitButton.disabled=true; submitButton.textContent='送出中…';
       try{ await submitLeaveForm(); }
-      finally{ leaveSubmitting=false; submitButton.disabled=false; submitButton.textContent='送出申請'; }
+      finally{ leaveSubmitting=false; submitButton.disabled=false; submitButton.textContent=changingLeave?'送出更改申請':'送出申請'; }
     });
     document.querySelector('#leaveCopyNotifyButton').addEventListener('click', async ()=>{
       const copyBox=document.querySelector('#leaveCopyNotifySuccess');
@@ -3566,6 +3637,7 @@
     // 老師自己送出、還在等主任審核的假單：發現填錯可以自己撤回，避免一直重複送出造成主任那邊很亂
     async function loadMyPendingLeave(){
       if(!currentTeacher) return;
+      loadMyApprovedLeave();
       const card=document.querySelector('#myPendingLeaveCard');
       const list=document.querySelector('#myPendingLeaveList');
       let result;
@@ -3576,16 +3648,13 @@
       if(!rows.length){card.hidden=true;list.innerHTML='';return;}
       card.hidden=false;
       list.innerHTML=rows.map(r=>{
-        const isEarlyLeave=r.leave_type==='提早下班';
-        const hasTimeRange=r.leave_start_time && r.leave_end_time;
-        const period = isEarlyLeave
-          ? `${toROCWithWeekday(r.start_date)}・提早 ${r.early_leave_minutes} 分鐘`
-          : hasTimeRange
-            ? `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
-            : r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共 ${r.days} 天）`;
+        const period=leavePeriodLabel(r);
+        const heading = r.original
+          ? `🔁 更改申請：${r.leave_type}<br>原 ${leavePeriodLabel({ ...r.original, leave_type:r.leave_type })} → 改為 ${period}`
+          : `${r.leave_type}・${period}`;
         return `
         <div class="card" style="margin:0 0 10px;padding:12px;">
-          <p class="sub" style="margin:0 0 4px;font-weight:700;color:#333;">${r.leave_type}・${period}</p>
+          <p class="sub" style="margin:0 0 4px;font-weight:700;color:#333;">${heading}</p>
           <p class="sub" style="margin:0 0 4px;">送出時間：${toROCDateTime(r.created_at)}</p>
           ${r.reason ? `<p class="sub" style="margin:0 0 8px;">事由：${r.reason}</p>` : ''}
           <button class="secondary" type="button" data-cancel-id="${r.id}" style="width:auto;padding:8px 14px;">撤回</button>
@@ -3593,11 +3662,38 @@
       }).join('');
       list.querySelectorAll('[data-cancel-id]').forEach(button=>{
         button.addEventListener('click', async ()=>{
-          if(!confirm('確定要撤回這筆假單申請嗎？撤回後可以重新填寫送出。')) return;
+          if(!confirm('確定要撤回這筆假單申請嗎？撤回後可以重新填寫送出。（撤回的如果是更改申請，原本那筆假單照舊有效）')) return;
           try{
             await callTeacherSelfApi({ action:'leave_cancel', id: button.dataset.cancelId });
           }catch(error){ alert(`撤回失敗：${error.message}`); console.error(error); return; }
           loadMyPendingLeave();
+        });
+      });
+    }
+    // 老師自己已核准的假單（近 30 天與之後）：要改日期／時間就從這裡「申請更改」，不要另外重送一張
+    let myApprovedLeave=[];
+    async function loadMyApprovedLeave(){
+      if(!currentTeacher) return;
+      const card=document.querySelector('#myApprovedLeaveCard');
+      const list=document.querySelector('#myApprovedLeaveList');
+      let result;
+      try{
+        result = await callTeacherSelfApi({ action:'leave_my_approved_recent' });
+      }catch(error){console.error('讀取已核准假單失敗：',error);card.hidden=true;return;}
+      myApprovedLeave=result.records||[];
+      if(!myApprovedLeave.length){card.hidden=true;list.innerHTML='';return;}
+      card.hidden=false;
+      list.innerHTML=myApprovedLeave.map(r=>`
+        <div class="card" style="margin:0 0 10px;padding:12px;">
+          <p class="sub" style="margin:0 0 8px;font-weight:700;color:#333;">${r.leave_type}・${leavePeriodLabel(r)}</p>
+          ${r.change_pending
+            ? '<p class="sub" style="margin:0;color:#a3591a;">更改申請審核中</p>'
+            : `<button class="secondary" type="button" data-change-id="${r.id}" style="width:auto;padding:8px 14px;margin:0;">申請更改</button>`}
+        </div>`).join('');
+      list.querySelectorAll('[data-change-id]').forEach(button=>{
+        button.addEventListener('click', ()=>{
+          const record=myApprovedLeave.find(r=>r.id===button.dataset.changeId);
+          if(record) enterLeaveChangeMode(record);
         });
       });
     }
@@ -3862,11 +3958,21 @@
     async function loadLeavePending(){
       const { data, error } = await sb
         .from('leave_requests')
-        .select('id, teacher_id, leave_type, start_date, end_date, days, reason, signature, created_at, handover_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
+        .select('id, teacher_id, leave_type, start_date, end_date, days, reason, signature, created_at, handover_note, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time, replaces_leave_id, teachers!leave_requests_teacher_id_fkey(name), handover_teacher:teachers!leave_requests_handover_teacher_id_fkey(name)')
         .eq('status','pending')
         .order('created_at');
       if(error){console.error('讀取請假申請失敗：',error);leavePending=[];}
       else leavePending = data || [];
+      // 更改申請：一起帶出原假單，審核時看得到「從哪天改到哪天」
+      const originalIds=leavePending.map(r=>r.replaces_leave_id).filter(Boolean);
+      if(originalIds.length){
+        const { data: originals, error: originalError } = await sb.from('leave_requests')
+          .select('id, leave_type, start_date, end_date, days, early_leave_minutes, leave_start_time, leave_end_time, status')
+          .in('id', originalIds);
+        if(originalError) console.error('讀取原假單失敗：',originalError);
+        const originalById=new Map((originals||[]).map(r=>[r.id, r]));
+        leavePending.forEach(r=>{ r.original = r.replaces_leave_id ? originalById.get(r.replaces_leave_id) || null : null; });
+      }
       drawLeavePending();
     }
     function drawLeavePending(){
@@ -3892,6 +3998,7 @@
         return `
         <div class="teacher-row">
           <div>
+            ${request.original ? `<div class="teacher-row-code" style="color:#a3591a;font-weight:700;">🔁 申請更改・原核准：${leavePeriodLabel(request.original)}（核准後原假單自動取消）</div>` : ''}
             <div class="teacher-row-name">${request.teachers ? request.teachers.name : ''}老師・${request.leave_type}${isEarlyLeave || hasTimeRange ? '' : '・'+request.days+'天'}</div>
             <div class="teacher-row-code">${isEarlyLeave ? `${dateLabel}・提早 ${request.early_leave_minutes} 分鐘${request.early_leave_deduct_note ? '・扣抵：'+request.early_leave_deduct_note : ''}` : `${dateLabel}${hasTimeRange ? '（'+request.leave_start_time+'～'+request.leave_end_time+'）' : ''}${request.reason ? '・'+request.reason : ''}`}</div>
             <div class="teacher-row-code">送出時間：${toROCDateTime(request.created_at)}</div>
@@ -3915,10 +4022,12 @@
           if(button.dataset.action==='approved'){
             const request=leavePending.find(r=>r.id===button.dataset.id);
             if(request){
-              const { data: existingApproved, error: overlapError } = await sb.from('leave_requests')
+              let overlapQuery = sb.from('leave_requests')
                 .select('leave_type, start_date, end_date')
                 .eq('teacher_id', request.teacher_id).eq('status','approved')
                 .lte('start_date', request.end_date).gte('end_date', request.start_date);
+              if(request.replaces_leave_id) overlapQuery = overlapQuery.neq('id', request.replaces_leave_id);
+              const { data: existingApproved, error: overlapError } = await overlapQuery;
               if(!overlapError && existingApproved && existingApproved.length){
                 const summary=existingApproved.map(r=>`${r.leave_type}（${toROC(r.start_date)}～${toROC(r.end_date)}）`).join('、');
                 const teacherName=request.teachers ? request.teachers.name : '這位老師';
@@ -3928,6 +4037,14 @@
           }
           const { error } = await sb.from('leave_requests').update(update).eq('id', button.dataset.id);
           if(error){alert('更新失敗，請確認網路連線後再試一次。');console.error(error);return;}
+          // 核准更改申請：原假單改為撤回，並註記改到哪天
+          const changeRequest=leavePending.find(r=>r.id===button.dataset.id);
+          if(button.dataset.action==='approved' && changeRequest && changeRequest.replaces_leave_id){
+            const { error: originalError } = await sb.from('leave_requests')
+              .update({ status:'withdrawn', director_note:`已更改為 ${leavePeriodLabel(changeRequest)}` })
+              .eq('id', changeRequest.replaces_leave_id).eq('status','approved');
+            if(originalError){alert('更改申請已核准，但原假單沒有成功取消，請到「請假紀錄查詢」確認原假單。');console.error(originalError);}
+          }
           await loadLeavePending();
           loadLeaveBoard();
         });
@@ -4462,7 +4579,7 @@
           : hasTimeRange
             ? `${toROCWithWeekday(r.start_date)}，${r.leave_start_time}～${r.leave_end_time}`
             : r.start_date===r.end_date ? toROCWithWeekday(r.start_date) : `${toROCWithWeekday(r.start_date)} ～ ${toROCWithWeekday(r.end_date)}（共${r.days}天）`;
-        const note = r.status==='rejected' && r.director_note ? `駁回原因：${r.director_note}` : (r.reason || '—');
+        const note = r.status==='rejected' && r.director_note ? `駁回原因：${r.director_note}` : r.status==='withdrawn' && r.director_note ? r.director_note : (r.reason || '—');
         const canReassign = r.status==='approved' && !r.handover_admin_result && !r.handover_classroom_result && !r.handover_teacher_signature && !r.handover_confirmed_at;
         const handoverCell = canReassign
           ? `${r.handover_teacher ? r.handover_teacher.name+'老師 ' : ''}<button data-action="reassign" data-id="${r.id}" data-current="${r.handover_teacher_id||''}" class="secondary" style="width:auto;padding:2px 8px;margin:0;font-size:12px;">${r.handover_teacher ? '更換' : '指定'}代理人</button>`

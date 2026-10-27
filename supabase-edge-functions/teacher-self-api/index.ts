@@ -146,16 +146,44 @@ Deno.serve(async (req) => {
     }
 
     if (action === "leave_check_overlap") {
-      const { data, error } = await supabase.from("leave_requests")
+      // 申請更改時要排除原假單本身（改分鐘數或時段、日期不變時，不能被原假單擋住）
+      let query = supabase.from("leave_requests")
         .select("leave_type, start_date, end_date, status")
         .eq("teacher_id", teacherId).in("status", ["pending", "approved"])
         .lte("start_date", body.endDate).gte("end_date", body.startDate);
+      if (body.excludeId) query = query.neq("id", body.excludeId);
+      const { data, error } = await query;
       if (error) throw error;
       return json({ ok: true, overlapping: data || [] });
     }
 
+    // 已核准的假單（近 30 天內與之後的）：已過的日期也要能申請更改，例如當天遇到颱風假沒用到
+    if (action === "leave_my_approved_recent") {
+      const cutoff = new Date(Date.now() - 30 * 86400000).toLocaleDateString("sv-SE", { timeZone: "Asia/Taipei" });
+      const { data, error } = await supabase.from("leave_requests")
+        .select("id, leave_type, start_date, end_date, days, reason, early_leave_minutes, early_leave_deduct_note, leave_start_time, leave_end_time")
+        .eq("teacher_id", teacherId).eq("status", "approved").gte("end_date", cutoff)
+        .order("start_date");
+      if (error) throw error;
+      const { data: pendingChanges, error: pendingError } = await supabase.from("leave_requests")
+        .select("replaces_leave_id").eq("teacher_id", teacherId).eq("status", "pending").not("replaces_leave_id", "is", null);
+      if (pendingError) throw pendingError;
+      const changing = new Set((pendingChanges || []).map((r) => r.replaces_leave_id));
+      return json({ ok: true, records: (data || []).map((r) => ({ ...r, change_pending: changing.has(r.id) })) });
+    }
+
     if (action === "leave_create") {
+      let replacesLeaveId: string | null = null;
+      if (leave.replaces_leave_id) {
+        const { data: original } = await supabase.from("leave_requests")
+          .select("teacher_id, status, leave_type").eq("id", leave.replaces_leave_id).maybeSingle();
+        if (!original || original.teacher_id !== teacherId) throw new Error("只有本人可以更改自己的假單");
+        if (original.status !== "approved") throw new Error("只有已核准的假單可以申請更改");
+        if (original.leave_type !== leave.leave_type) throw new Error("申請更改不能換假別，請另外送一張新的假單");
+        replacesLeaveId = leave.replaces_leave_id;
+      }
       const { error } = await supabase.from("leave_requests").insert({
+        replaces_leave_id: replacesLeaveId,
         teacher_id: teacherId,
         leave_type: leave.leave_type,
         start_date: leave.start_date,
@@ -175,11 +203,18 @@ Deno.serve(async (req) => {
 
     if (action === "leave_my_pending") {
       const { data, error } = await supabase.from("leave_requests")
-        .select("id, leave_type, start_date, end_date, days, reason, early_leave_minutes, leave_start_time, leave_end_time, created_at")
+        .select("id, leave_type, start_date, end_date, days, reason, early_leave_minutes, leave_start_time, leave_end_time, created_at, replaces_leave_id")
         .eq("teacher_id", teacherId).eq("status", "pending")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return json({ ok: true, records: data || [] });
+      // 更改申請要一起帶出原假單內容，畫面才看得出「從哪天改到哪天」
+      const originalIds = (data || []).map((r) => r.replaces_leave_id).filter(Boolean);
+      const { data: originals, error: originalError } = originalIds.length
+        ? await supabase.from("leave_requests").select("id, start_date, end_date, days, early_leave_minutes, leave_start_time, leave_end_time").in("id", originalIds)
+        : { data: [], error: null };
+      if (originalError) throw originalError;
+      const originalById = new Map((originals || []).map((r) => [r.id, r]));
+      return json({ ok: true, records: (data || []).map((r) => ({ ...r, original: r.replaces_leave_id ? originalById.get(r.replaces_leave_id) || null : null })) });
     }
 
     if (action === "leave_cancel") {
