@@ -322,6 +322,11 @@
           <p class="sub">主任還沒審核前，如果發現填錯了，可以按「撤回」自己收回這筆，主任那邊會保留紀錄；撤回後再重新填一次正確的送出即可。</p>
           <div id="myPendingLeaveList"></div>
         </div>
+        <div class="card" id="myRejectedLeaveCard" hidden>
+          <h2>主任退回的假單</h2>
+          <p class="sub">近 14 天被主任退回的假單，請看退回原因再依說明處理。</p>
+          <div id="myRejectedLeaveList"></div>
+        </div>
         <div class="card" id="myApprovedLeaveCard" hidden>
           <h2>我的已核准假單</h2>
           <p class="sub">已核准的假單要改日期或時間（例如當天遇到颱風假沒用到），請按「申請更改」，不要另外重送一張新的。主任核准更改後，原本那筆會自動取消；主任退回的話，原本那筆照舊有效。</p>
@@ -3641,6 +3646,7 @@
     async function loadMyPendingLeave(){
       if(!currentTeacher) return;
       loadMyApprovedLeave();
+      loadMyRejectedLeave();
       const card=document.querySelector('#myPendingLeaveCard');
       const list=document.querySelector('#myPendingLeaveList');
       let result;
@@ -3672,6 +3678,26 @@
           loadMyPendingLeave();
         });
       });
+    }
+    async function loadMyRejectedLeave(){
+      const card=document.querySelector('#myRejectedLeaveCard');
+      const list=document.querySelector('#myRejectedLeaveList');
+      let result;
+      try{
+        result = await callTeacherSelfApi({ action:'leave_my_rejected_recent' });
+      }catch(error){console.error('讀取退回假單失敗：',error);card.hidden=true;return;}
+      const rows=result.records||[];
+      if(!rows.length){card.hidden=true;list.innerHTML='';return;}
+      card.hidden=false;
+      list.innerHTML=rows.map(r=>`
+        <div class="card" style="margin:0 0 10px;padding:12px;">
+          <p class="sub" style="margin:0 0 4px;font-weight:700;color:#333;">${r.replaces_leave_id ? '🔁 更改申請：' : ''}${r.leave_type}・${leavePeriodLabel(r)}</p>
+          <p class="sub" style="margin:0 0 4px;">退回時間：${toROCDateTime(r.decided_at)}</p>
+          <p class="sub" style="margin:0;color:#b23b3b;">退回原因：${escapeLeaveText(r.director_note || '（未填寫）')}</p>
+        </div>`).join('');
+    }
+    function escapeLeaveText(text){
+      return String(text).replace(/[&<>"']/g, ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
     }
     // 老師自己已核准的假單（近 30 天與之後）：要改日期／時間就從這裡「申請更改」，不要另外重送一張
     let myApprovedLeave=[];
@@ -4018,9 +4044,15 @@
         button.addEventListener('click', async ()=>{
           const update={ status: button.dataset.action, decided_at: new Date().toISOString() };
           if(button.dataset.action==='rejected'){
-            const reason=await customPrompt('請填寫退回原因（選填，可留空）：','');
-            if(reason===null) return;
-            update.director_note=reason.trim();
+            // 退回一定要寫原因，老師端「主任退回的假單」會顯示給本人看
+            let reason='';
+            while(!reason){
+              const input=await customPrompt('請填寫退回原因（必填，老師會看到）：','');
+              if(input===null) return;
+              reason=input.trim();
+              if(!reason) alert('請填寫退回原因，老師才知道要怎麼處理。');
+            }
+            update.director_note=reason;
           }
           if(button.dataset.action==='approved'){
             const request=leavePending.find(r=>r.id===button.dataset.id);

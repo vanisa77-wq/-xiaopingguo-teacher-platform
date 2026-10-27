@@ -172,6 +172,17 @@ Deno.serve(async (req) => {
       return json({ ok: true, records: (data || []).map((r) => ({ ...r, change_pending: changing.has(r.id) })) });
     }
 
+    // 近 14 天被主任退回的假單，讓老師看得到退回原因
+    if (action === "leave_my_rejected_recent") {
+      const cutoff = new Date(Date.now() - 14 * 86400000).toISOString();
+      const { data, error } = await supabase.from("leave_requests")
+        .select("id, leave_type, start_date, end_date, days, early_leave_minutes, leave_start_time, leave_end_time, director_note, decided_at, replaces_leave_id")
+        .eq("teacher_id", teacherId).eq("status", "rejected").gte("decided_at", cutoff)
+        .order("decided_at", { ascending: false });
+      if (error) throw error;
+      return json({ ok: true, records: data || [] });
+    }
+
     if (action === "leave_create") {
       let replacesLeaveId: string | null = null;
       if (leave.replaces_leave_id) {
