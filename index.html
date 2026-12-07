@@ -1241,6 +1241,32 @@
         console.error('免費版每日請假摘要發送失敗（不影響其他功能）：', error);
       }
     }
+    // ===== 免費版「全校出缺勤」自動發到群組：老師從群組打開平台時，用 liff.sendMessages() 以老師本人身分發出（不扣官方帳號額度）=====
+    // 時機：存點名後（最後一班點完名的那一刻）、或從群組打開平台時；由 class-api 判斷「今天還沒發過」且
+    // 「各班都點完名，或 10:00 後已有點名紀錄」才回傳訊息，每天只發一次。
+    let schoolAttendanceGroupTimer=null;
+    function scheduleSchoolAttendanceToGroup(){
+      // 老師連續點好幾位幼兒時，等停手 2 秒再檢查一次就好
+      clearTimeout(schoolAttendanceGroupTimer);
+      schoolAttendanceGroupTimer=setTimeout(maybeSendSchoolAttendanceToGroup, 2000);
+    }
+    async function maybeSendSchoolAttendanceToGroup(){
+      try{
+        if(!liff.isInClient()) return;
+        const context=liff.getContext();
+        if(!context || (context.type!=='group' && context.type!=='room')) return;
+        const { send, text } = await callClassApi({ action:'attendance_group_claim', date:dateKey });
+        if(!send || !text) return;
+        try{
+          await liff.sendMessages([{ type:'text', text }]);
+        }catch(error){
+          await callClassApi({ action:'attendance_group_release', date:dateKey }).catch(()=>{});
+          throw error;
+        }
+      }catch(error){
+        console.error('全校出缺勤發送到群組失敗（不影響其他功能）：', error);
+      }
+    }
     // ===== 圖文選單深連結：例如 ?view=attendance 開起來直接跳到指定頁籤 =====
     const VALID_VIEWS=['teacher','attendance','leave','childLeave','rollCall','incident','director'];
     (function captureRequestedView(){
@@ -1263,7 +1289,7 @@
         const profile=await liff.getProfile();
         const who = await callTeacherAuth({ action:'whoami' });
         if(who.bound){
-          applyTeacher(who.teacher);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary();return;
+          applyTeacher(who.teacher);gate.classList.add('hidden');applyRequestedView();maybeSendDailyLeaveSummary().then(maybeSendSchoolAttendanceToGroup);return;
         }
         message.textContent='請完成第一次身分綁定。';
         document.querySelector('#lineAccount').textContent=`目前 LINE 帳號：${profile.displayName}`;
@@ -1287,7 +1313,7 @@
           applyTeacher(who2.teacher);
           gate.classList.add('hidden');
           applyRequestedView();
-          maybeSendDailyLeaveSummary();
+          maybeSendDailyLeaveSummary().then(maybeSendSchoolAttendanceToGroup);
         };
       }catch(error){
         message.textContent='目前無法連接 LINE 身分，請從官方帳號的老師行政平台按鈕重新開啟。';
@@ -2198,6 +2224,7 @@
       errorBox.classList.remove('show');
       rollCallToday.set(childId, status);
       rollCallNotesToday.set(childId, note||'');
+      scheduleSchoolAttendanceToGroup();
       return true;
     }
     // 點名標記事假／病假時，把原因同步寫回幼兒請假看板（child_leave_requests），
@@ -2223,6 +2250,7 @@
       errorBox.classList.remove('show');
       kids.forEach(child=>rollCallToday.set(child.id, '全到'));
       drawRollCallList();
+      scheduleSchoolAttendanceToGroup();
     });
     document.querySelector('#rollCallList').addEventListener('click', async e=>{
       const chip=e.target.closest('.rollcall-chip');

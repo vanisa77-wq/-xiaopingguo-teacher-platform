@@ -27,6 +27,38 @@ async function verifyLineIdToken(idToken: string): Promise<string> {
   return data.sub as string;
 }
 
+// 全校出缺勤文字（與 line-webhook「出勤」回覆格式相同）
+const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
+function toROCWithWeekday(dateKey: string): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${y - 1911}/${String(m).padStart(2, "0")}/${String(d).padStart(2, "0")}（${WEEKDAYS[dow]}）`;
+}
+function buildAttendanceText(summary: any, note: string): string {
+  const classes = summary?.classes || [];
+  const sum = (k: string) => classes.reduce((s: number, c: any) => s + (c[k] || 0), 0);
+  const unmarked = sum("unmarked"), late = sum("late"), early = sum("early_pickup");
+  const time = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(11, 16);
+  const lines: string[] = [];
+  lines.push(`■ 全校出缺勤 ${toROCWithWeekday(summary.date)}`);
+  lines.push(`（${time} ${note}）`);
+  lines.push("");
+  lines.push(`應到 ${sum("total")}｜已到 ${sum("present")}｜未到 ${sum("absent")}｜事假 ${sum("personal_leave")}｜病假 ${sum("sick_leave")}${unmarked ? `｜未點名 ${unmarked}` : ""}`);
+  if (late || early) lines.push(`（已到含：晚到 ${late}、提早接回 ${early}）`);
+  for (const c of classes) {
+    lines.push("");
+    lines.push(`${c.unmarked === 0 ? "✅" : "⏳"} ${c.class_name}　應到 ${c.total}／已到 ${c.present}`);
+    if (c.absent_names?.length) lines.push(`　未到：${c.absent_names.join("、")}`);
+    if (c.leave_names?.length) lines.push(`　請假：${c.leave_names.join("、")}`);
+    if (c.unmarked_names?.length) lines.push(`　未點名：${c.unmarked_names.join("、")}`);
+  }
+  const pending = classes.filter((c: any) => c.unmarked > 0).map((c: any) => c.class_name);
+  lines.push("");
+  lines.push(pending.length ? `⏳ 尚未點完名：${pending.join("、")}` : "✅ 各班皆已完成點名");
+  lines.push("之後若更改點名，主任可傳「出勤」看最新統計。");
+  return lines.join("\n");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -154,6 +186,36 @@ Deno.serve(async (req) => {
       const { data, error } = await supabase.rpc("school_attendance_summary", { p_date: body.date });
       if (error) throw error;
       return json({ ok: true, summary: data });
+    }
+
+    // 全校出缺勤「代發到群組」：老師在群組打開平台時呼叫，符合條件就搶下今天的發送權並回傳訊息文字，
+    // 由前端用 liff.sendMessages() 以老師本人身分發到群組（不扣官方帳號訊息額度）。
+    // 條件：今天還沒發過，且（各班都點完名，或台灣時間 10:00 後且今天已有點名紀錄）。
+    if (action === "attendance_group_claim") {
+      const date = body.date;
+      const { data: summary, error } = await supabase.rpc("school_attendance_summary", { p_date: date });
+      if (error) throw error;
+      const classes = summary?.classes || [];
+      const allDone = classes.length > 0 && classes.every((c: any) => c.unmarked === 0);
+      const taipeiHour = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCHours();
+      let fallback = false;
+      if (!allDone) {
+        if (taipeiHour < 10) return json({ ok: true, send: false });
+        const { count } = await supabase.from("roll_call_records").select("id", { count: "exact", head: true }).eq("roll_date", date);
+        if (!count) return json({ ok: true, send: false });
+        fallback = true;
+      }
+      const { data: claimed, error: claimError } = await supabase.rpc("claim_daily_summary_slot", { p_slot: "attendance_group", p_date: date });
+      if (claimError) throw claimError;
+      if (!claimed) return json({ ok: true, send: false });
+      return json({ ok: true, send: true, text: buildAttendanceText(summary, fallback ? "10:00 後尚有班級未點完名" : "各班已點完名") });
+    }
+
+    // 前端發送失敗時把今天的發送權還回去，下一位老師可以再發
+    if (action === "attendance_group_release") {
+      await supabase.from("daily_summary_sent").update({ sent_date: "2000-01-01" })
+        .eq("slot", "attendance_group").eq("sent_date", body.date);
+      return json({ ok: true });
     }
 
     if (action === "incident_create") {
