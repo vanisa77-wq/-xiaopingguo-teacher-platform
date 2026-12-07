@@ -261,6 +261,13 @@
       <section id="attendance" class="view active">
         <div class="card hello"><h1>早安，<span data-teacher-name>老師</span><span id="today" class="hello-date"></span></h1><span id="clockNow" class="clock-now-inline">--:--:--</span><span id="clockInBadge" class="badge" hidden>尚未打卡</span><span id="todayBadge" class="badge" hidden>尚未回報</span></div>
         <div id="clockDate" class="clock-date" hidden></div>
+        <div class="card" id="schoolAttendanceCard" hidden>
+          <h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span>今日全校出缺勤</span><button id="schoolAttendanceRefresh" class="secondary" type="button" style="width:auto;padding:6px 12px;font-size:13px;">重新整理</button></h2>
+          <p class="sub" id="schoolAttendanceUpdated">（僅主任可見）老師之後更改點名，按「重新整理」即為最新數字；也可在 LINE 官方帳號傳「出勤」查詢。</p>
+          <div id="schoolAttendanceTotals"></div>
+          <table><thead><tr><th>班級</th><th>應到</th><th>已到</th><th>未到</th><th>事假</th><th>病假</th><th>未點名</th></tr></thead><tbody id="schoolAttendanceRows"></tbody></table>
+          <div id="schoolAttendanceNames" style="margin-top:10px;"></div>
+        </div>
         <div class="card attendance-health-reminder">
           <h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;"><span><span class="step-badge">1</span>上班打卡</span><span id="attendanceState" class="attendance-state">今日尚未上班打卡</span></h2>
           <p class="sub">按下按鈕即可打卡，須在中心附近才能成功。</p>
@@ -1031,7 +1038,40 @@
       loadHandovers();
       loadChildLeaveBoard();
       loadLeaveBoard();
+      document.querySelector('#schoolAttendanceCard').hidden = !teacher.is_director;
+      if(teacher.is_director) loadSchoolAttendance();
     }
+    // ===== 主任專用：今日全校出缺勤（與 LINE 傳「出勤」的回覆共用同一個資料庫函式，數字一致；每次都即時計算）=====
+    async function loadSchoolAttendance(){
+      const rowsBody=document.querySelector('#schoolAttendanceRows');
+      const totalsBox=document.querySelector('#schoolAttendanceTotals');
+      const namesBox=document.querySelector('#schoolAttendanceNames');
+      const updatedBox=document.querySelector('#schoolAttendanceUpdated');
+      let summary;
+      try{
+        ({ summary } = await callClassApi({ action:'school_attendance_summary', date:dateKey }));
+      }catch(error){
+        console.error('讀取全校出缺勤失敗：',error);
+        rowsBody.innerHTML='<tr><td colspan="7">目前無法讀取，請稍後再按「重新整理」。</td></tr>';
+        return;
+      }
+      const classes=summary?.classes||[];
+      const sum=k=>classes.reduce((s,c)=>s+(c[k]||0),0);
+      const pending=classes.filter(c=>c.unmarked>0).map(c=>c.class_name);
+      totalsBox.innerHTML=`<p style="margin:6px 0 10px;font-weight:700;">應到 ${sum('total')}｜已到 ${sum('present')}｜未到 ${sum('absent')}｜事假 ${sum('personal_leave')}｜病假 ${sum('sick_leave')}｜未點名 ${sum('unmarked')}</p>`
+        + `<p class="sub" style="margin:0 0 8px;">${pending.length?`⏳ 尚未點完名：${pending.join('、')}`:'✅ 各班皆已完成點名'}${(sum('late')||sum('early_pickup'))?`　（已到含晚到 ${sum('late')}、提早接回 ${sum('early_pickup')}）`:''}</p>`;
+      rowsBody.innerHTML=classes.map(c=>`<tr><td style="white-space:nowrap;">${c.class_name}</td><td>${c.total}</td><td>${c.present}</td><td>${c.absent}</td><td>${c.personal_leave}</td><td>${c.sick_leave}</td><td>${c.unmarked?`<span class="pill missing">${c.unmarked}</span>`:'0'}</td></tr>`).join('') || '<tr><td colspan="7">目前沒有班級資料。</td></tr>';
+      namesBox.innerHTML=classes.map(c=>{
+        const parts=[];
+        if(c.absent_names.length) parts.push(`未到：${c.absent_names.join('、')}`);
+        if(c.leave_names.length) parts.push(`請假：${c.leave_names.join('、')}`);
+        if(c.unmarked_names.length) parts.push(`未點名：${c.unmarked_names.join('、')}`);
+        return parts.length?`<div class="teacher-row-code">・${c.class_name}　${parts.join('　')}</div>`:'';
+      }).join('');
+      const now=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+      updatedBox.textContent=`（僅主任可見）${now} 即時統計。老師之後更改點名，按「重新整理」即為最新；也可在 LINE 官方帳號傳「出勤」查詢。`;
+    }
+    document.querySelector('#schoolAttendanceRefresh').addEventListener('click', ()=>loadSchoolAttendance());
     // 打卡狀態一律以資料庫今天的實際紀錄為準，不再依賴手機本機暫存資料
     // （避免換裝置、清快取後對不上，或反過來被本機舊資料卡住無法重新打卡）
     async function loadTodayAttendanceFromServer(teacherId){

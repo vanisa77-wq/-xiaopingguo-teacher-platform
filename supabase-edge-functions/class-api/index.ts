@@ -148,6 +148,14 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // 全校出缺勤統計（只限主任）：與 LINE「出勤」關鍵字回覆共用同一個資料庫函式，數字一致
+    if (action === "school_attendance_summary") {
+      if (!teacher!.is_director) throw new Error("只有主任可以查看全校出缺勤");
+      const { data, error } = await supabase.rpc("school_attendance_summary", { p_date: body.date });
+      if (error) throw error;
+      return json({ ok: true, summary: data });
+    }
+
     if (action === "incident_create") {
       const { error } = await supabase.from("incident_reports").insert({
         child_id: childId,
