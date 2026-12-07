@@ -190,7 +190,7 @@ Deno.serve(async (req) => {
 
     // 全校出缺勤「代發到群組」：老師在群組打開平台時呼叫，符合條件就搶下今天的發送權並回傳訊息文字，
     // 由前端用 liff.sendMessages() 以老師本人身分發到群組（不扣官方帳號訊息額度）。
-    // 條件：今天還沒發過，且（各班都點完名，或台灣時間 10:00 後且今天已有點名紀錄）。
+    // 條件：今天還沒發過，且（各班都點完名，或台灣時間 11:00 後且今天已有點名紀錄）。
     if (action === "attendance_group_claim") {
       const date = body.date;
       const { data: summary, error } = await supabase.rpc("school_attendance_summary", { p_date: date });
@@ -200,7 +200,7 @@ Deno.serve(async (req) => {
       const taipeiHour = new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCHours();
       let fallback = false;
       if (!allDone) {
-        if (taipeiHour < 10) return json({ ok: true, send: false });
+        if (taipeiHour < 11) return json({ ok: true, send: false });
         const { count } = await supabase.from("roll_call_records").select("id", { count: "exact", head: true }).eq("roll_date", date);
         if (!count) return json({ ok: true, send: false });
         fallback = true;
@@ -208,7 +208,7 @@ Deno.serve(async (req) => {
       const { data: claimed, error: claimError } = await supabase.rpc("claim_daily_summary_slot", { p_slot: "attendance_group", p_date: date });
       if (claimError) throw claimError;
       if (!claimed) return json({ ok: true, send: false });
-      return json({ ok: true, send: true, text: buildAttendanceText(summary, fallback ? "10:00 後尚有班級未點完名" : "各班已點完名") });
+      return json({ ok: true, send: true, text: buildAttendanceText(summary, fallback ? "11:00 後尚有班級未點完名" : "各班已點完名") });
     }
 
     // 前端發送失敗時把今天的發送權還回去，下一位老師可以再發
