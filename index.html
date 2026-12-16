@@ -1187,13 +1187,19 @@
     }
     // 幼兒請假清單前面加班級簡稱，並依班級順序排列（跟 CLASS_ORDER 一致：貝比兔→兔、寶貝熊→熊、花園組→花、小瓢蟲→瓢、小蜜蜂→蜂、草原組→草）
     const CLASS_ABBR={'貝比兔':'兔','寶貝熊':'熊','花園組':'花','小瓢蟲':'瓢','小蜜蜂':'蜂','草原組':'草'};
+    // 群組訊息用的假別文字：只請某個時段時加上起訖時間（例：特休 15:00～18:00），整天則只顯示假別
+    function leaveTypeWithTime(r){
+      if(r.leave_start_time && r.leave_end_time) return `${r.leave_type} ${r.leave_start_time}～${r.leave_end_time}`;
+      if(r.leave_type==='提早下班' && r.early_leave_minutes) return `${r.leave_type} ${r.early_leave_minutes} 分鐘`;
+      return r.leave_type;
+    }
     async function buildDailyLeaveSummaryText(){
       async function sectionFor(key, label){
         const [teacherRes, childRes] = await Promise.all([
           callTeacherSelfApi({ action:'leave_approved_for_date', date:key }).catch(()=>({records:[]})),
           callClassApi({ action:'child_leave_list_month', monthStart:key, monthEnd:key }).catch(()=>({records:[]})),
         ]);
-        const teacherLines=(teacherRes.records||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${r.leave_type}）` : null).filter(Boolean);
+        const teacherLines=(teacherRes.records||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${leaveTypeWithTime(r)}）` : null).filter(Boolean);
         const childRecords=(childRes.records||[]).filter(r=>r.children).map(r=>{
           const cls=activeClasses.find(c=>c.id===r.children.class_id);
           const order=cls?CLASS_ORDER.indexOf(cls.name):-1;
@@ -1218,7 +1224,7 @@
       }catch(error){ return ''; }
       const data=result.records||[];
       if(!data.length) return '';
-      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${r.leave_type}，代理人：${r.handover_teacher.name}老師，請至「請假看板」完成職務交辦表簽名確認` : null).filter(Boolean);
+      const lines=data.map(r=> r.teachers && r.handover_teacher ? `・${r.teachers.name}老師 明日${leaveTypeWithTime(r)}，代理人：${r.handover_teacher.name}老師，請至「請假看板」完成職務交辦表簽名確認` : null).filter(Boolean);
       if(!lines.length) return '';
       return `\n\n■ 職務交接提醒\n${lines.join('\n')}`;
     }
