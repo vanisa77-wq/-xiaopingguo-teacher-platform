@@ -1,2 +1,14 @@
 .vercel
 .env*
+
+# macOS 系統檔（外接硬碟會產生大量 ._ 檔）
+._*
+.DS_Store
+
+# Supabase CLI 本機暫存
+supabase/.temp/
+
+# 本機暫存／一次性腳本（可能含真實資料，不進版本控制）
+script_0.js
+parent_script_0.js
+scratch_*.sql
