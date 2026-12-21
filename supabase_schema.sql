@@ -13,7 +13,7 @@ create extension if not exists pgcrypto;
 -- ============================================================
 create table if not exists teachers (
   id            uuid primary key default gen_random_uuid(),
-  teacher_code  text unique,                    -- 對應 index.html 裡 teacherRoster 的 code，例如 T001
+  teacher_code  text unique,                    -- 員工編號：T＋民國到職年3碼＋當年順序2碼，例如 T11601
   name          text not null,                 -- 老師姓名（畫面下拉選單顯示用）
   line_user_id  text unique,                    -- 綁定後填入，LINE 的 userId
   is_active     boolean not null default true,  -- 是否仍在職
@@ -24,7 +24,7 @@ comment on table teachers is '老師名單，供綁定與下拉選單使用';
 
 -- 老師名單請改到 Supabase Dashboard → Table Editor → teachers 手動新增，
 -- 避免真實姓名進入公開版本控制紀錄。範例格式（僅供參考，勿在此檔案內填入真實姓名）：
--- insert into teachers (teacher_code, name) values ('T001', '姓名') on conflict (teacher_code) do nothing;
+-- insert into teachers (teacher_code, name) values ('T11601', '姓名') on conflict (teacher_code) do nothing;
 
 -- ============================================================
 -- 2. 每日健康回報 health_reports

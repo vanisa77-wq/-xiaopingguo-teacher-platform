@@ -724,6 +724,9 @@
             <div id="teacherManageList"></div>
             <label for="newTeacherName">新增老師姓名</label>
             <input id="newTeacherName" placeholder="輸入姓名，例如：王小明" />
+            <label for="newTeacherCode">員工編號（可留空）</label>
+            <input id="newTeacherCode" placeholder="例如：T11601" maxlength="6" autocomplete="off" />
+            <p class="sub">編號規則：T＋民國到職年 3 碼＋當年到職順序 2 碼，一人一號，離職不回收。留空時依今年自動接續編號；再度到職的老師請直接在原本的名單中重新啟用，沿用原編號。</p>
             <button id="addTeacherButton" class="primary" type="button">新增老師</button>
             <div id="teacherManageMessage" class="success"></div>
           </div>
@@ -1023,8 +1026,22 @@
       const displayName=`${teacher.name}老師`;
       document.querySelectorAll('[data-teacher-name]').forEach(element=>element.textContent=displayName);
       document.querySelector('#calendarReminderManage')?.toggleAttribute('hidden', !teacher.is_director);
-      healthKey=`apple-health-report-${dateKey}-${teacher.teacher_code}`;
-      report=JSON.parse(localStorage.getItem(healthKey) || 'null');
+      // 用老師的內部 id 當 key（員工編號日後可能變更，id 不會變）。
+      // 找不到時，接回舊版以編號為 key、且姓名相同的當日紀錄，避免改編號當天顯示成未填。
+      healthKey=`apple-health-report-${dateKey}-${teacher.id}`;
+      let savedReport=localStorage.getItem(healthKey);
+      if(!savedReport){
+        const prefix=`apple-health-report-${dateKey}-`;
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);
+          if(!key||!key.startsWith(prefix)||key===healthKey) continue;
+          try{
+            const old=JSON.parse(localStorage.getItem(key)||'null');
+            if(old&&old.name===displayName){savedReport=JSON.stringify(old);localStorage.setItem(healthKey,savedReport);break;}
+          }catch(e){}
+        }
+      }
+      report=JSON.parse(savedReport || 'null');
       attendance={name:displayName,date:dateKey,clockIn:'',clockOut:'',clockInAt:null,clockOutAt:null};
       updateHealthReportBadges();
       drawAttendance();
@@ -4381,20 +4398,32 @@
         });
       });
     }
+    // 員工編號：T＋民國到職年 3 碼＋當年到職順序 2 碼（例 T11601＝116 年第 1 位），一人一號，離職不回收。
+    // 沒有手動填編號時，依今天的民國年，取同年已用過的最大順序＋1。
     function nextTeacherCode(){
-      const numbers = allTeachers.map(teacher=>Number((teacher.teacher_code||'').replace(/\D/g,''))||0);
-      const next = (numbers.length ? Math.max(...numbers) : 0) + 1;
-      return `T${String(next).padStart(3,'0')}`;
+      const rocYear = String(new Date().getFullYear()-1911);
+      const prefix = `T${rocYear}`;
+      const seqs = allTeachers
+        .map(teacher=>teacher.teacher_code||'')
+        .filter(code=>/^T\d{5}$/.test(code) && code.startsWith(prefix))
+        .map(code=>Number(code.slice(4)));
+      const next = (seqs.length ? Math.max(...seqs) : 0) + 1;
+      return `${prefix}${String(next).padStart(2,'0')}`;
     }
     async function addTeacher(){
       const nameInput=document.querySelector('#newTeacherName');
+      const codeInput=document.querySelector('#newTeacherCode');
       const name=nameInput.value.trim();
       const messageBox=document.querySelector('#teacherManageMessage');
       if(!name){alert('請輸入姓名。');return;}
-      const teacherCode=nextTeacherCode();
+      const manualCode=(codeInput?.value||'').trim().toUpperCase();
+      if(manualCode && !/^T\d{5}$/.test(manualCode)){alert('員工編號格式為 T＋5 碼數字，例如 T11601。');return;}
+      if(manualCode && allTeachers.some(teacher=>teacher.teacher_code===manualCode)){alert(`員工編號 ${manualCode} 已有人使用，一人一號不能重複。`);return;}
+      const teacherCode=manualCode || nextTeacherCode();
       const { error } = await sb.from('teachers').insert({ teacher_code: teacherCode, name, is_active: true });
       if(error){alert('新增失敗，請確認網路連線後再試一次。');console.error(error);return;}
       nameInput.value='';
+      if(codeInput) codeInput.value='';
       messageBox.textContent=`已新增「${name}老師」（代碼 ${teacherCode}）。`;
       messageBox.classList.add('show');
       await Promise.all([loadAllTeachers(), loadActiveTeachers()]);

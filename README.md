@@ -71,7 +71,7 @@ LINE / 瀏覽器 → index.html（Vercel 靜態託管）→ Supabase（資料庫
 
 | 資料表 | 用途 |
 |---|---|
-| `teachers` | 老師名單、`line_user_id`（LINE 綁定）、`binding_code`、`is_director`、`is_active` |
+| `teachers` | 老師名單、`teacher_code`（員工編號，見下方）、`line_user_id`（LINE 綁定）、`binding_code`、`is_director`、`is_active` |
 | `classes` | 班級與帶班老師 |
 | `children` | 幼兒名單（含退托日，退托後自動停用） |
 | `attendance_records` | 上下班打卡 |
@@ -87,6 +87,21 @@ LINE / 瀏覽器 → index.html（Vercel 靜態託管）→ Supabase（資料庫
 | `daily_summary_sent` | 每日摘要／全校出缺勤的發送紀錄（避免重發） |
 | `app_settings` | 系統設定（LINE 群組 ID），只有 Edge Function 能讀寫 |
 | `deposit_receipts` | 舊表，本平台未使用（定位金收據在薪資系統專案） |
+
+### 員工編號（`teachers.teacher_code`，2026/12/21 起）
+
+- 格式：**T＋民國到職年 3 碼＋當年到職順序 2 碼**，例如 T10101＝101 年第 1 位到職、T11601＝116 年第 1 位
+- 一人一號，離職不回收；再度到職沿用第一次到職時的編號（在名單中重新啟用，不要新增）
+- 與 work.smithapple.tw 新系統、員工編號對照表（含 114 年後離職人員共 37 人）同一套
+- 2026/12/21 由舊的 T001～T016 一次換成新編號。其他資料表都用 `teacher_id`（uuid）關聯，LINE 綁定用 `line_user_id`／`binding_code`，都不受編號影響
+- 前端只在三個地方用到編號：老師名單顯示、新增老師（可手填，留空依今年自動接續）、匯出報表。健康回報的手機暫存改用 `teacher.id` 當 key
+
+| 舊 | 新 | 舊 | 新 | 舊 | 新 | 舊 | 新 |
+|---|---|---|---|---|---|---|---|
+| T001 | T10901 | T005 | T11506 | T009 | T11411 | T013 | T10102 |
+| T002 | T10601 | T006 | T11412 | T010 | T10701 | T014 | T11305 |
+| T003 | T11505 | T007 | T11403 | T011 | T11203 | T015 | T11202 |
+| T004 | T10501 | T008 | T10101 | T012 | T11503 | T016 | T11507 |
 
 ### Edge Functions
 
