@@ -793,7 +793,7 @@
             <p class="sub">依「托育人員每日健康狀況監測表」格式，匯出當月體溫月報表、有症狀回報紀錄與主任摘要。</p>
             <label for="reportMonth">選擇月份</label>
             <input id="reportMonth" type="month" />
-            <label for="reportHolidays">國定假日（選好月份會自動帶入 2026 年官方假日；如有臨時休園日請自行用逗號加在後面，例如：2026-07-28,2026-07-29,2026-07-30）</label>
+            <label for="reportHolidays">國定假日（選好月份會自動帶入官方假日；如有臨時休園日請自行用逗號加在後面，例如：2026-07-28,2026-07-29,2026-07-30）</label>
             <input id="reportHolidays" placeholder="選擇月份後會自動帶入" />
             <button id="generateReportButton" class="primary" type="button">產生並下載月報表</button>
             <div id="reportMessage" class="success"></div>
@@ -1191,7 +1191,7 @@
     // 順便用免費的 liff.sendMessages() 帶出去，每天每節只送一次（用 daily_summary_sent 表記錄避免重複發送）=====
     // 下一個上班日（略過週六日、國定假日、休園日）；「明日」提醒若遇到週末/假日，要抓下一個真正上班日的資料
     function nextWorkDayKey(){
-      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園','2027-02-03':'休園'};
       let t=new Date(today.getTime()+24*60*60*1000);
       for(let i=0;i<14;i++){
         const dow=t.getDay();
@@ -1596,7 +1596,7 @@
       const firstWeekday=new Date(leaveFormCalYear, leaveFormCalMonth-1, 1).getDay();
       const todayKey=dateKey;
       const monthHolidays=HOLIDAYS_BY_MONTH[`${leaveFormCalYear}-${String(leaveFormCalMonth).padStart(2,'0')}`]||[];
-      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園','2027-02-03':'休園'};
       let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
       for(let i=0;i<firstWeekday;i++) html+='<div class="leave-pick-day empty"></div>';
       for(let d=1; d<=daysInMonth; d++){
@@ -1964,7 +1964,7 @@
       const firstWeekday=new Date(childLeaveFormCalYear, childLeaveFormCalMonth-1, 1).getDay();
       const todayKey=dateKey;
       const monthHolidays=HOLIDAYS_BY_MONTH[`${childLeaveFormCalYear}-${String(childLeaveFormCalMonth).padStart(2,'0')}`]||[];
-      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園','2027-02-03':'休園'};
       let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
       for(let i=0;i<firstWeekday;i++) html+='<div class="leave-pick-day empty"></div>';
       for(let d=1; d<=daysInMonth; d++){
@@ -2041,7 +2041,7 @@
       let html=['日','一','二','三','四','五','六'].map(w=>`<div class="leave-cal-weekday">${w}</div>`).join('');
       for(let i=0;i<firstWeekday;i++) html+='<div class="leave-cal-day empty"></div>';
       const monthHolidays=HOLIDAYS_BY_MONTH[`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}`]||[];
-      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園','2027-02-03':'休園'};
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${childLeaveCalendarYear}-${String(childLeaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const dowOfDay=new Date(childLeaveCalendarYear, childLeaveCalendarMonth-1, d).getDay();
@@ -3686,10 +3686,10 @@
       document.querySelector('#incidentForm').reset();
       document.querySelector('#incidentOccurredAt').value = new Date(Date.now() - today.getTimezoneOffset()*60000).toISOString().slice(0,16);
     });
-    // 115年（2026年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
+    // 115年（2026年）、116年（2027年）政府行政機關辦公日曆表，只列會落在平常上班日（週一～週五）的國定假日／補假；
     // 週六日本來就會自動排除，不用重複列在這裡。之後若有官方調整或本中心臨時休園日，仍可在畫面上手動增修。
     // 休園日也列在 HOLIDAYS_BY_MONTH（行事曆標紅），但老師當天要請假，請假天數與看板都要照算
-    const SCHOOL_CLOSURE_DATES = ['2026-07-29','2026-07-30','2026-07-31'];
+    const SCHOOL_CLOSURE_DATES = ['2026-07-29','2026-07-30','2026-07-31','2027-02-03'];
     const HOLIDAYS_BY_MONTH = {
       '2026-01': ['2026-01-01'],
       '2026-02': ['2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-27'],
@@ -3700,6 +3700,15 @@
       '2026-09': ['2026-09-25','2026-09-28'],
       '2026-10': ['2026-10-09','2026-10-26'],
       '2026-12': ['2026-12-25'],
+      // 116年（2027年）：依行政院核定之 116 年政府行政機關辦公日曆表（全年零補班）
+      '2027-01': ['2027-01-01'],
+      '2027-02': ['2027-02-03','2027-02-04','2027-02-05','2027-02-08','2027-02-09','2027-02-10'],
+      '2027-03': ['2027-03-01'],
+      '2027-04': ['2027-04-05','2027-04-06','2027-04-30'],
+      '2027-06': ['2027-06-09'],
+      '2027-09': ['2027-09-15','2027-09-28'],
+      '2027-10': ['2027-10-11','2027-10-25'],
+      '2027-12': ['2027-12-24','2027-12-31'],
     };
     // ===== 請假看板（行事曆） =====
     let leaveCalendarYear = today.getFullYear();
@@ -3840,7 +3849,7 @@
       const leaveTypeOrder={'特休':1,'事假':2,'病假':2,'育嬰留職停薪（以日申請）':3,'提早下班':4,'原住民歲時祭儀假':5};
       const leaveTypeClass={'特休':'annual','事假':'personal','病假':'sick','育嬰留職停薪（以日申請）':'childcare','提早下班':'early','原住民歲時祭儀假':'indigenous'};
       const monthHolidays=HOLIDAYS_BY_MONTH[`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}`]||[];
-      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園'};
+      const CLOSURE_LABELS={'2026-07-29':'休園','2026-07-30':'休園','2026-07-31':'休園','2027-02-03':'休園'};
       const isDirector = !!(currentTeacher && currentTeacher.is_director);
       for(let d=1; d<=daysInMonth; d++){
         const dateKeyOfDay=`${leaveCalendarYear}-${String(leaveCalendarMonth).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
