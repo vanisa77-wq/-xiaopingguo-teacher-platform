@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
 
     if (action === "leave_approved_for_date") {
       const { data, error } = await supabase.from("leave_requests")
-        .select("leave_type, early_leave_minutes, leave_start_time, leave_end_time, teachers!leave_requests_teacher_id_fkey(name)")
+        .select("leave_type, early_leave_minutes, leave_start_time, leave_end_time, teachers!leave_requests_teacher_id_fkey(name, is_director)")
         .eq("status", "approved").lte("start_date", date).gte("end_date", date);
       if (error) throw error;
       return json({ ok: true, records: data || [] });

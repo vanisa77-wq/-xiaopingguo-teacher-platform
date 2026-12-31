@@ -1216,7 +1216,7 @@
           callTeacherSelfApi({ action:'leave_approved_for_date', date:key }).catch(()=>({records:[]})),
           callClassApi({ action:'child_leave_list_month', monthStart:key, monthEnd:key }).catch(()=>({records:[]})),
         ]);
-        const teacherLines=(teacherRes.records||[]).map(r=> r.teachers ? `・${r.teachers.name}老師（${leaveTypeWithTime(r)}）` : null).filter(Boolean);
+        const teacherLines=(teacherRes.records||[]).map(r=> r.teachers ? `・${r.teachers.name}${r.teachers.is_director?'主任':'老師'}（${leaveTypeWithTime(r)}）` : null).filter(Boolean);
         const childRecords=(childRes.records||[]).filter(r=>r.children).map(r=>{
           const cls=activeClasses.find(c=>c.id===r.children.class_id);
           const order=cls?CLASS_ORDER.indexOf(cls.name):-1;
